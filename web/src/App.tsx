@@ -21,6 +21,7 @@ import { COPY } from './lib/i18n';
 import {
   clampMaxColorsForPalette,
   createDefaultParams,
+  isRestrictedPalette,
   normalizeParamsForPreset,
   validateImageFile,
 } from './lib/presets';
@@ -233,6 +234,7 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
   };
 
   const handlePaletteChange = (paletteId: PaletteId) => {
+    if (isRestrictedPalette(paletteId)) return;
     invalidateConversion();
     setParams((prev) => ({
       ...prev,
@@ -391,6 +393,8 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
                     copy={copy}
                     params={params}
                     palettes={palettes}
+                    health={health}
+                    apiMode={apiMode}
                     hasFile={Boolean(file)}
                     isConverting={isConverting}
                     onPresetChange={handlePresetChange}

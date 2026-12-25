@@ -19,6 +19,16 @@ export const ALL_PALETTE_IDS: readonly PaletteId[] = [
   'Adaptive Oklab K-Means',
 ];
 
+export const RESTRICTED_PALETTE_IDS: ReadonlySet<PaletteId> = new Set([
+  'Endesga 32',
+  'DawnBringer 32',
+  'Sweetie 16',
+]);
+
+export function isRestrictedPalette(paletteId: PaletteId): boolean {
+  return RESTRICTED_PALETTE_IDS.has(paletteId);
+}
+
 export const SCALE_FACTORS: readonly ScaleFactor[] = [2, 4, 8];
 
 export interface PresetSpec {
@@ -44,13 +54,7 @@ export const PRESET_SPECS: Record<PresetId, PresetSpec> = {
     id: 'avatar',
     grids: ['32x32', '48x48'],
     defaultGrid: '32x32',
-    palettes: [
-      'DuoKhata-32',
-      'Endesga 32',
-      'DawnBringer 32',
-      'Sweetie 16',
-      'Adaptive Oklab K-Means',
-    ],
+    palettes: ['DuoKhata-32', 'Adaptive Oklab K-Means'],
     defaultPalette: 'DuoKhata-32',
     maxColorsRange: () => ({ min: 12, max: 16 }),
     defaultMaxColors: 16,
@@ -84,12 +88,7 @@ export const PRESET_SPECS: Record<PresetId, PresetSpec> = {
     id: 'scene',
     grids: ['160x90', '256x144', '320x180'],
     defaultGrid: '256x144',
-    palettes: [
-      'DuoKhata-32',
-      'Endesga 32',
-      'DawnBringer 32',
-      'Adaptive Oklab K-Means',
-    ],
+    palettes: ['DuoKhata-32', 'Adaptive Oklab K-Means'],
     defaultPalette: 'DuoKhata-32',
     maxColorsRange: (paletteId) =>
       paletteId === 'Adaptive Oklab K-Means'

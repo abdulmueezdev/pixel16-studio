@@ -39,10 +39,20 @@ interface PixelStageProps {
 
 const ZOOM_OPTIONS: readonly ZoomFactor[] = [1, 2, 4, 8];
 
-function formatEngineLabel(mode: EngineMode): string {
-  if (mode === 'v2_neural') return 'v2 neural';
-  if (mode === 'v1_fallback') return 'v1 fallback';
-  return 'v1';
+function formatEngineLabel(mode: EngineMode, copy: CopyBundle): string {
+  if (mode === 'v2_neural') return copy.engineV2Neural;
+  if (mode === 'v1_fallback') return copy.engineV1Fallback;
+  return copy.engineV1Deterministic;
+}
+
+function engineBadgeClass(mode: EngineMode): string {
+  if (mode === 'v2_neural') {
+    return 'border-[var(--status-pass)] bg-[var(--surface-linen)] text-[var(--status-pass)]';
+  }
+  if (mode === 'v1_fallback') {
+    return 'border-[var(--ink-midnight)] bg-[var(--accent-gold-soft)] text-[var(--ink-midnight)]';
+  }
+  return 'border-[var(--ink-midnight)] bg-[var(--surface-cream)] text-[var(--ink-midnight)]';
 }
 
 export function PixelStage({
@@ -365,8 +375,15 @@ export function PixelStage({
               <span className="font-pixel-badge tabular-nums border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] px-2.5 py-1 text-xs font-bold text-[var(--ink-midnight)]">
                 {copy.colorsLabel} {conversion.telemetry.unique_colors}/{conversion.manifest.max_colors}
               </span>
-              <span className="font-pixel-badge border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] px-2.5 py-1 text-xs font-bold text-[var(--ink-midnight)]">
-                {copy.engineLabel}: {formatEngineLabel(conversion.telemetry.engine_mode)}
+              <span
+                data-testid="telemetry-engine-mode"
+                data-engine-mode={conversion.telemetry.engine_mode}
+                className={cn(
+                  'font-pixel-badge border-2 px-2.5 py-1 text-xs font-bold',
+                  engineBadgeClass(conversion.telemetry.engine_mode),
+                )}
+              >
+                {copy.engineLabel}: {formatEngineLabel(conversion.telemetry.engine_mode, copy)}
               </span>
               <span className="font-pixel-badge tabular-nums border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] px-2.5 py-1 text-xs font-bold text-[var(--ink-midnight)]">
                 {copy.ssimLabel} {conversion.telemetry.ssim_score.toFixed(2)}
@@ -375,6 +392,14 @@ export function PixelStage({
                 {copy.latencyLabel} {conversion.telemetry.latency_ms.toFixed(1)} ms
               </span>
             </div>
+            {conversion.telemetry.engine_mode === 'v1_fallback' && (
+              <p
+                role="status"
+                className="text-pretty text-xs font-semibold text-[var(--ink-midnight)]"
+              >
+                {copy.engineFallbackNote}
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
