@@ -1,0 +1,9 @@
+[package]
+name = "pixel16-decode"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+moxcms = "0.8.2"

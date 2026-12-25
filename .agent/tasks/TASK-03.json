@@ -20,25 +20,25 @@
       "step": 1,
       "description": "Bind routes",
       "details": "Implement POST /api/v1/convert and GET /api/v1/palettes, /api/v1/avatars/predefined and /api/v1/health with operation IDs and wire types from contracts/api_contract.json.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 2,
       "description": "Protect inputs",
       "details": "Check streaming and decoded limits, MIME and signature, animation, orientation, duplicate fields, invalid cross-field combinations and typed errors. Keep photo data transient.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 3,
       "description": "Connect engine",
       "details": "Return immutable tables, validated catalog metadata or empty list if absent, real loaded status and synchronized conversion. Test catalog with fixtures outside locked paths.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 4,
       "description": "Verify wire parity",
       "details": "Run integration pytest, validate mock parity and curl all routes on loopback. Record p95 and hand off to M5. Stop task processes after proof.",
-      "pass": false
+      "pass": true
     }
   ],
   "technicalNotes": [
