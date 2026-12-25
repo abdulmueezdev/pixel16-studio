@@ -1,6 +1,7 @@
 """CPU adapters for approved local ONNX files and a single deterministic retry."""
 
 import logging
+import os
 from pathlib import Path
 
 import numpy as np
@@ -17,7 +18,7 @@ NEURAL_PRESETS = frozenset({"avatar", "scene"})
 
 def _session(path: Path):
     options = ort.SessionOptions()
-    options.intra_op_num_threads = 2
+    options.intra_op_num_threads = min(4, max(2, (os.cpu_count() or 2) // 2))
     return ort.InferenceSession(
         path.read_bytes(), sess_options=options, providers=["CPUExecutionProvider"]
     )
@@ -48,10 +49,25 @@ def _faces(session, rgb):
     return faces
 
 
+def _bilinear_rgb(rgb, h, w):
+    src_h, src_w = rgb.shape[:2]
+    ys = np.clip((np.arange(h) + 0.5) * src_h / h - 0.5, 0.0, src_h - 1.0)
+    xs = np.clip((np.arange(w) + 0.5) * src_w / w - 0.5, 0.0, src_w - 1.0)
+    y0 = np.floor(ys).astype(int)
+    x0 = np.floor(xs).astype(int)
+    y1 = np.minimum(y0 + 1, src_h - 1)
+    x1 = np.minimum(x0 + 1, src_w - 1)
+    wy = (ys - y0).astype(np.float32)[:, None, None]
+    wx = (xs - x0).astype(np.float32)[None, :, None]
+    src = rgb.astype(np.float32)
+    top = src[y0[:, None], x0[None, :]] * (1.0 - wx) + src[y0[:, None], x1[None, :]] * wx
+    bot = src[y1[:, None], x0[None, :]] * (1.0 - wx) + src[y1[:, None], x1[None, :]] * wx
+    return top * (1.0 - wy) + bot * wy
+
+
 def _mask(session, rgb):
-    image = framing._resize(rgb, 1024, 1024).astype(np.float32)
-    image /= max(1.0, float(image.max()))
-    image -= (0.485, 0.456, 0.406)
+    # Match DIS/rembg IS-Net preprocessing: bilinear 1024x1024, (x/255 - 0.5).
+    image = _bilinear_rgb(rgb, 1024, 1024) / 255.0 - 0.5
     inputs = {session.get_inputs()[0].name: image.transpose(2, 0, 1)[None]}
     prediction = session.run([session.get_outputs()[0].name], inputs)[0][0, 0]
     span = np.ptp(prediction)
@@ -159,7 +175,7 @@ def render(frame, models, student, *, use_neural_for_icons: bool = False, **fiel
         result, score = framing.render(frame, models=models, **fields)
         return result, score, "v1_deterministic"
 
-    image, mask = framing.prepare(
+    image, mask, face_roi = framing.prepare_with_roi(
         frame,
         fields["preset"],
         fields["grid_size"],
@@ -168,10 +184,12 @@ def render(frame, models, student, *, use_neural_for_icons: bool = False, **fiel
         models,
     )
     try:
-        result, score = export.convert(image, mask=mask, student=student, **fields)
+        result, score = export.convert(
+            image, mask=mask, face_roi=face_roi, student=student, **fields
+        )
         if np.isfinite(score) and score >= SSIM_FLOORS[fields["preset"]]:
             return result, score, "v2_neural"
     except Exception:  # noqa: BLE001 - discard any partial candidate, including native runtime errors
         LOG.warning("Student conversion failed, retrying v1")
-    result, score = export.convert(image, mask=mask, **fields)
+    result, score = export.convert(image, mask=mask, face_roi=face_roi, **fields)
     return result, score, "v1_fallback"

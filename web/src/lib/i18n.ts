@@ -23,8 +23,12 @@ export interface CopyBundle {
   presetIcon: string;
   presetScene: string;
   gridLabel: string;
+  avatarGrid32: string;
+  avatarGrid48: string;
+  avatarGrid64: string;
   paletteLabel: string;
   adaptiveLabel: string;
+  adaptiveShort: string;
   paletteDisabledScene: string;
   paletteLockedIcon: string;
   paletteRestrictedTag: string;
@@ -132,8 +136,12 @@ export const COPY: Record<LocaleId, CopyBundle> = {
     presetIcon: 'UI Icon',
     presetScene: 'Scene Banner',
     gridLabel: 'Native grid',
+    avatarGrid32: '32×32 (Mini)',
+    avatarGrid48: '48×48 (Avatar — Default)',
+    avatarGrid64: '64×64 (Detailed Portrait)',
     paletteLabel: 'Palette',
     adaptiveLabel: 'Adaptive Oklab K-Means',
+    adaptiveShort: 'Adaptive Oklab',
     paletteDisabledScene: 'Sweetie 16 is disabled for Scene Banner.',
     paletteLockedIcon: 'UI Icon uses DuoKhata-32 only.',
     paletteRestrictedTag: 'rights pending',
@@ -241,8 +249,12 @@ export const COPY: Record<LocaleId, CopyBundle> = {
     presetIcon: 'UI Icon',
     presetScene: 'Scene Banner',
     gridLabel: 'Native grid',
+    avatarGrid32: '32×32 (Mini)',
+    avatarGrid48: '48×48 (Avatar — Default)',
+    avatarGrid64: '64×64 (Detailed Portrait)',
     paletteLabel: 'Palette',
     adaptiveLabel: 'Adaptive Oklab K-Means',
+    adaptiveShort: 'Adaptive Oklab',
     paletteDisabledScene: 'Scene Banner ke liye Sweetie 16 band hai.',
     paletteLockedIcon: 'UI Icon sirf DuoKhata-32 istemal karta hai.',
     paletteRestrictedTag: 'rights baqi',
@@ -350,8 +362,12 @@ export const COPY: Record<LocaleId, CopyBundle> = {
     presetIcon: 'آئیکن',
     presetScene: 'بینر',
     gridLabel: 'نیٹو گرڈ',
+    avatarGrid32: '32×32 (چھوٹا)',
+    avatarGrid48: '48×48 (اوتار — بنیادی)',
+    avatarGrid64: '64×64 (تفصیلی پورٹریٹ)',
     paletteLabel: 'پیلیٹ',
     adaptiveLabel: 'Adaptive Oklab K-Means',
+    adaptiveShort: 'Adaptive Oklab',
     paletteDisabledScene: 'بینر کے لیے Sweetie 16 بند ہے۔',
     paletteLockedIcon: 'آئیکن صرف DuoKhata-32 استعمال کرتا ہے۔',
     paletteRestrictedTag: 'حقوق زیر التواء',

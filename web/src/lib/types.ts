@@ -3,6 +3,7 @@ export type PresetId = 'avatar' | 'icon' | 'scene';
 export type GridSize =
   | '32x32'
   | '48x48'
+  | '64x64'
   | '16x16'
   | '24x24'
   | '160x90'
@@ -55,7 +56,7 @@ export interface PalettesResponse {
 export interface PredefinedAvatar {
   id: string;
   name: string;
-  grid_size: '32x32' | '48x48';
+  grid_size: '32x32' | '48x48' | '64x64';
   palette: LockedPaletteId;
   asset_url: string;
 }
@@ -127,7 +128,7 @@ export type RegistrationPayload =
       kind: 'predefined';
       avatar_id: string;
       name: string;
-      grid_size: '32x32' | '48x48';
+      grid_size: '32x32' | '48x48' | '64x64';
       palette: LockedPaletteId;
       asset_url: string;
       badge: BadgeTreatment;

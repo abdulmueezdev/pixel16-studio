@@ -29,25 +29,25 @@ test('mock mode converts all presets, enforces integer zoom, and downloads expor
 
   await expect(page.getByText('Zero-Mixel PASS')).toBeVisible();
   await expect(page.getByText('Binary Alpha PASS')).toBeVisible();
-  await expect(page.getByText('Colors 16/16')).toBeVisible();
+  await expect(page.getByText('Colors 15/16')).toBeVisible();
 
-  const sprite = page.getByAltText('Converted avatar sprite 32x32');
+  const sprite = page.getByAltText('Converted avatar sprite 48x48');
   await expect(sprite).toHaveCSS('image-rendering', /pixelated|crisp-edges/);
 
   let box = await sprite.boundingBox();
-  expect(box?.width).toBe(128);
-  expect(box?.height).toBe(128);
+  expect(box?.width).toBe(192);
+  expect(box?.height).toBe(192);
 
   const zoomGroup = page.getByRole('group', { name: 'Integer zoom' });
   await zoomGroup.getByRole('button', { name: '2x', exact: true }).click();
   box = await sprite.boundingBox();
-  expect(box?.width).toBe(64);
-  expect(box?.height).toBe(64);
+  expect(box?.width).toBe(96);
+  expect(box?.height).toBe(96);
 
   await zoomGroup.getByRole('button', { name: '8x', exact: true }).click();
   box = await sprite.boundingBox();
-  expect(box?.width).toBe(256);
-  expect(box?.height).toBe(256);
+  expect(box?.width).toBe(384);
+  expect(box?.height).toBe(384);
 
   const [dl1x] = await Promise.all([
     page.waitForEvent('download'),

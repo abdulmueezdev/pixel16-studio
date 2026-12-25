@@ -187,9 +187,9 @@ function differsFromSample(params: ConvertParams, fixture: ConversionResponse): 
     params.max_colors !== m.max_colors ||
     params.scale_factor !== m.scale_factor ||
     params.dither_strength !== 0 ||
-    params.remove_bg !== (params.preset === 'icon') ||
+    params.remove_bg !== (params.preset === 'avatar' || params.preset === 'icon') ||
     params.face_crop !== (params.preset === 'avatar') ||
-    params.outline_mode !== (params.preset === 'icon' ? 'sel-out' : 'none')
+    params.outline_mode !== (params.preset === 'scene' ? 'none' : 'sel-out')
   );
 }
 

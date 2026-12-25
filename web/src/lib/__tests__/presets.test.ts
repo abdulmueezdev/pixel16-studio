@@ -13,13 +13,15 @@ import { formatPaletteHexFile } from '../validation';
 describe('presets and OpenAPI rules', () => {
   it('enforces Avatar defaults and bounds', () => {
     const p = createDefaultParams('avatar');
-    expect(p.grid_size).toBe('32x32');
-    expect(p.palette_id).toBe('DuoKhata-32');
+    expect(p.grid_size).toBe('48x48');
+    expect(p.palette_id).toBe('Adaptive Oklab K-Means');
     expect(p.max_colors).toBe(16);
     expect(p.dither_strength).toBe(0);
     expect(p.face_crop).toBe(true);
-    expect(p.remove_bg).toBe(false);
-    expect(p.outline_mode).toBe('none');
+    expect(p.remove_bg).toBe(true);
+    expect(p.outline_mode).toBe('sel-out');
+    expect(clampMaxColorsForPalette('avatar', 'Adaptive Oklab K-Means', 24)).toBe(24);
+    expect(clampMaxColorsForPalette('avatar', 'Adaptive Oklab K-Means', 30)).toBe(24);
   });
 
   it('locks Icon to DuoKhata-32, sel-out, remove_bg true, face_crop false, dither 0', () => {
@@ -55,7 +57,7 @@ describe('presets and OpenAPI rules', () => {
           ...createDefaultParams('avatar'),
           palette_id: restricted,
         }).palette_id,
-      ).toBe('DuoKhata-32');
+      ).toBe('Adaptive Oklab K-Means');
       expect(
         normalizeParamsForPreset('scene', {
           ...createDefaultParams('avatar'),
@@ -99,7 +101,9 @@ describe('presets and OpenAPI rules', () => {
       'scale_factor',
     ]);
     expect(form.get('face_crop')).toBe('true');
-    expect(form.get('remove_bg')).toBe('false');
+    expect(form.get('remove_bg')).toBe('true');
+    expect(form.get('outline_mode')).toBe('sel-out');
+    expect(form.get('grid_size')).toBe('48x48');
     expect(form.get('dither_strength')).toBe('0');
     expect(form.get('max_colors')).toBe('16');
     expect(form.get('scale_factor')).toBe('4');

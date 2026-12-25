@@ -33,14 +33,18 @@ def fixture(preset, grid):
     rgb = frame[..., :3]
     table = color.brand()
     if preset == "avatar":
+        s = w / 32
         rgb[:] = table[4]
         rgb[(x - w // 2) ** 2 + (y - h // 2) ** 2 < (w * 0.39) ** 2] = table[12]
         rgb[(x - w // 2) ** 2 + (y - h // 2) ** 2 < (w * 0.38) ** 2] = table[13]
         rgb[
             ((x - w // 2) ** 2 + (y - h // 2) ** 2 < (w * 0.41) ** 2) & (y < h * 0.37)
         ] = table[1]
-        rgb[(abs(abs(x - w // 2) - 5) <= 1) & (abs(y - h // 2) <= 1)] = table[0]
-        rgb[(abs(x - w // 2) <= 3) & (y == h // 2 + 6)] = table[9]
+        rgb[
+            (abs(abs(x - w // 2) - round(5 * s)) <= round(s))
+            & (abs(y - h // 2) <= round(s))
+        ] = table[0]
+        rgb[(abs(x - w // 2) <= round(3 * s)) & (abs(y - (h // 2 + round(6 * s))) < max(1, round(s)))] = table[9]
     elif preset == "icon":
         frame[:] = 0
         frame[2:-2, 2:-2] = [*table[16], 255]
@@ -73,7 +77,7 @@ def test_tables(tmp_path, monkeypatch):
     assert data["colors"] == tables[0]["colors"]
     f = np.full((32, 32, 4), 255, np.uint8)
     f[..., :3] = color.brand()[0]
-    opts = options("avatar", "32x32")
+    opts = options("avatar", "32x32") | {"palette_id": "DuoKhata-32"}
     before = convert(f, **opts)[0]
     path = tmp_path / "palette.json"
     data["colors"][0] = "#0E1327"
@@ -115,7 +119,7 @@ def test_bayer(monkeypatch):
 @pytest.mark.parametrize("preset,grid", [(p, g) for p in GRIDS for g in GRIDS[p]])
 @pytest.mark.parametrize("n", [2, 4, 8])
 def test_exports(preset, grid, n):
-    opts = dict(options(preset, grid), scale_factor=n)
+    opts = dict(options(preset, grid), palette_id="DuoKhata-32", scale_factor=n)
     result, score = convert(fixture(preset, grid), **opts)
     assert np.isfinite(score)
     native = decode(result)
@@ -132,6 +136,36 @@ def test_exports(preset, grid, n):
         assert not native[0].any() and np.any(
             native[-3, 2:-2, :3] != native[-4, 2:-2, :3]
         )
+
+
+@pytest.mark.parametrize("grid,k", [("32x32", 16), ("48x48", 16), ("64x64", 20), ("64x64", 24)])
+def test_avatar_adaptive_silhouette(grid, k):
+    f = fixture("avatar", grid)
+    f[:4, :, 3] = 0
+    f[:, :4, 3] = 0
+    f[:, -4:, 3] = 0
+    result, score = convert(
+        f,
+        preset="avatar",
+        grid_size=grid,
+        palette_id=color.ADAPTIVE,
+        max_colors=k,
+        scale_factor=4,
+        dither_strength=0,
+        outline_mode="sel-out",
+        face_roi=(0.2, 0.25, 0.8, 0.75),
+    )
+    assert np.isfinite(score)
+    native = decode(result)
+    scaled = decode(result, "scaled_nx_png")
+    w, h = map(int, grid.split("x"))
+    table = np.array(
+        [list(bytes.fromhex(c[1:])) for c in result["palette_hex"]], np.uint8
+    )
+    verify(native, scaled, table, k, h, w, 4)
+    assert "#0E1326" in result["palette_hex"]
+    assert tuple(native[4, 4, :3]) == (0x0E, 0x13, 0x26)
+    assert len(result["palette_hex"]) <= k
 
 
 def test_adaptive():
@@ -155,7 +189,7 @@ def test_coverage():
     )
 
 
-@pytest.mark.parametrize("k", [0, 11, 17, 12.5])
+@pytest.mark.parametrize("k", [0, 11, 25, 12.5])
 def test_budget(k):
     with pytest.raises(ValueError):
         convert(
@@ -178,17 +212,26 @@ def test_corruption():
 
 
 @pytest.mark.parametrize(
-    "preset,grid", [("avatar", "32x32"), ("icon", "16x16"), ("scene", "160x90")]
+    "preset,grid",
+    [
+        ("avatar", "32x32"),
+        ("avatar", "48x48"),
+        ("avatar", "64x64"),
+        ("icon", "16x16"),
+        ("scene", "160x90"),
+    ],
 )
 def test_calibration(preset, grid, tmp_path):
     f = fixture(preset, grid).repeat(3, 0).repeat(3, 1)
-    result, score = convert(f, **options(preset, grid))
+    result, score = convert(
+        f, **dict(options(preset, grid), palette_id="DuoKhata-32", outline_mode="none" if preset == "avatar" else options(preset, grid)["outline_mode"])
+    )
     ref, _, visible = collapse(f, *[int(v) for v in grid.split("x")[::-1]])
     for key in ("native_1x_png", "scaled_nx_png"):
         (tmp_path / key).write_bytes(base64.b64decode(result[key]))
     rgb = decode(result)[..., :3] / 255
     shifted = ssim(ref, np.roll(rgb, rgb.shape[1] // 4, axis=1), visible)
-    print(preset, score, shifted, tmp_path)
+    print(preset, grid, score, shifted, tmp_path)
     assert score >= 0.71 > shifted
 
 

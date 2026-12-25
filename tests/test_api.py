@@ -77,8 +77,20 @@ def test_routes(tmp_path, monkeypatch):
         assert check(client.get(url), 500)["error"]["code"] == "catalog_unavailable"
 
 
+def circle_models():
+    def cutout(rgb):
+        h, w = rgb.shape[:2]
+        y, x = np.indices((h, w))
+        return (((x - w / 2) / (w * 0.42)) ** 2 + ((y - h / 2) / (h * 0.46)) ** 2 < 1.0).astype(
+            np.float32
+        )
+
+    return main.framing.Models(isnet_cpu=cutout)
+
+
 @pytest.mark.parametrize("preset", MOCK["formFields"])
-def test_conversion(preset):
+def test_conversion(preset, monkeypatch):
+    monkeypatch.setattr(main, "models", circle_models())
     result = check(post(preset), 200)
     fields = MOCK["formFields"][preset]
     manifest = result["manifest"]
@@ -100,6 +112,16 @@ def test_conversion(preset):
     )
 
 
+def test_avatar_64_max_colors_24(monkeypatch):
+    monkeypatch.setattr(main, "models", circle_models())
+    data = base64.b64decode(encode(fixture("avatar", "64x64").repeat(3, 0).repeat(3, 1)))
+    result = check(post("avatar", data=data, grid_size="64x64", max_colors=24), 200)
+    assert result["manifest"]["grid_size"] == "64x64"
+    assert result["manifest"]["max_colors"] == 24
+    assert "#0E1326" in result["palette_hex"]
+    assert decode(result).shape == (64, 64, 4)
+
+
 def chunk(name, data):
     return (
         struct.pack(">I", len(data))
@@ -117,13 +139,13 @@ def test_inputs(monkeypatch):
     )
     animated = png[:33] + chunk(b"acTL", struct.pack(">II", 2, 0)) + png[33:]
     for status, response in [
-        (400, post(data=png[:20])),
-        (400, post(data=animated)),
-        (413, post(data=huge)),
-        (413, post(data=b"x" * (upload.LIMIT + 1))),
-        (413, post(data=b"x" * upload.BODY_LIMIT)),
-        (415, post(mime="image/jpeg")),
-        (422, post(dither_strength=0.2)),
+        (400, post(data=png[:20], remove_bg=False)),
+        (400, post(data=animated, remove_bg=False)),
+        (413, post(data=huge, remove_bg=False)),
+        (413, post(data=b"x" * (upload.LIMIT + 1), remove_bg=False)),
+        (413, post(data=b"x" * upload.BODY_LIMIT, remove_bg=False)),
+        (415, post(mime="image/jpeg", remove_bg=False)),
+        (422, post(dither_strength=0.2, remove_bg=False)),
         (503, post(remove_bg=True)),
     ]:
         assert check(response, status) == MOCK["errors"][str(status)]
@@ -132,7 +154,7 @@ def test_inputs(monkeypatch):
         raise ValueError("secret")
 
     monkeypatch.setattr(main.framing, "render", fail)
-    assert check(post(), 500) == MOCK["errors"]["500"]
+    assert check(post(remove_bg=False), 500) == MOCK["errors"]["500"]
 
 
 def test_invalid_requests():
@@ -163,6 +185,7 @@ def test_orientation():
 
 
 def test_convert_concurrency_limit(monkeypatch):
+    monkeypatch.setattr(main, "models", circle_models())
     original = main.process
     lock = threading.Lock()
     entered = 0

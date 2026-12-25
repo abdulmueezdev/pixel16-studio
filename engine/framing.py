@@ -51,7 +51,9 @@ def _cutout(frame, models):
                 or mask.max() > 1
             ):
                 continue
-            coverage = np.rint(_resize(mask, *rgb.shape[:2]) * 255).astype(np.uint8)
+            coverage = np.where(_resize(mask, *rgb.shape[:2]) >= 0.5, 255, 0).astype(
+                np.uint8
+            )
             if (
                 coverage.min() < 128 <= coverage.max()
                 and (coverage.astype(float) * frame[..., 3] >= 255**2 / 2).any()
@@ -69,16 +71,16 @@ def _transparent(frame):
     return alpha.min() < 128 <= alpha.max()
 
 
-def _portrait(rgb, detector):
+def _portrait_with_face(rgb, detector):
     h, w = rgb.shape[:2]
     side = min(h, w)
     left, top = (w - side) // 2, (h - side) // 2
     if detector is None:
-        return top, left, side
+        return top, left, side, None
     try:
         faces = np.asarray(detector(rgb), float).reshape(-1, 15)
     except (ValueError, RuntimeError, OSError, TypeError):
-        return top, left, side
+        return top, left, side, None
     candidates = []
     for row in faces:
         x, y, a, b = row[:4]
@@ -86,13 +88,25 @@ def _portrait(rgb, detector):
             continue
         distance = (x + a / 2 - w / 2) ** 2 + (y + b / 2 - h / 2) ** 2
         candidates.append(((-a * b, distance, y, x), row))
-    if candidates:
-        face = min(candidates, key=lambda item: item[0])[1]
-        cx, cy = face[4:14].reshape(5, 2).mean(axis=0)
-        side = min(side, max(1, round(2 * max(face[2:4]))))
-        left = int(np.clip(round(cx - side / 2), 0, w - side))
-        top = int(np.clip(round(cy - side * 0.4), 0, h - side))
-    return top, left, side
+    if not candidates:
+        return top, left, side, None
+    face = min(candidates, key=lambda item: item[0])[1]
+    fx, fy, fw, fh = face[:4]
+    cx, cy = face[4:14].reshape(5, 2).mean(axis=0)
+    # Keep head and face at ~55-65% of the square frame with forehead headroom.
+    side = min(side, max(1, round(1.7 * max(fw, fh))))
+    left = int(np.clip(round(cx - side / 2), 0, w - side))
+    top = int(np.clip(round(min(cy - side * 0.48, fy - fh * 0.30)), 0, h - side))
+    y0 = float(np.clip((fy - top) / side, 0.0, 1.0))
+    x0 = float(np.clip((fx - left) / side, 0.0, 1.0))
+    y1 = float(np.clip((fy + fh - top) / side, 0.0, 1.0))
+    x1 = float(np.clip((fx + fw - left) / side, 0.0, 1.0))
+    face_roi = (y0, x0, y1, x1) if (y1 > y0 and x1 > x0) else None
+    return top, left, side, face_roi
+
+
+def _portrait(rgb, detector):
+    return _portrait_with_face(rgb, detector)[:3]
 
 
 def _contain(frame, n):
@@ -127,8 +141,38 @@ def _contain(frame, n):
     return out
 
 
-def prepare(frame, preset, grid_size, remove_bg, face_crop, models=Models()):
-    """Return registered RGBA and optional byte coverage for the requested grid."""
+def _rescue_dark_hair(crop_rgb, mask, face_roi):
+    """Restore dark crown hair clipped when dark hair meets a dark background."""
+    if mask is None or face_roi is None:
+        return mask
+    h, w = mask.shape
+    y0, x0, y1, x1 = face_roi
+    fh = y1 - y0
+    fw = x1 - x0
+    cy0 = max(0, int((y0 - 0.18 * fh) * h))
+    cy1 = min(h, max(cy0 + 1, int((y0 + 0.04 * fh) * h)))
+    cx0 = max(0, int((x0 + 0.12 * fw) * w))
+    cx1 = min(w, max(cx0 + 1, int((x1 - 0.12 * fw) * w)))
+    if (mask[cy0:cy1, cx0:cx1] >= 128).mean() >= 0.35:
+        return mask
+    yy, xx = np.indices((h, w), dtype=np.float32)
+    ecx = (x0 + x1) * 0.5 * w
+    ecy = (y0 + 0.26 * fh) * h
+    rx = max(1.0, 0.68 * fw * w)
+    ry = max(1.0, 0.56 * fh * h)
+    dome = ((xx - ecx) / rx) ** 2 + ((yy - ecy) / ry) ** 2 <= 1.0
+    luma = (
+        crop_rgb[..., 0] * 0.2126
+        + crop_rgb[..., 1] * 0.7152
+        + crop_rgb[..., 2] * 0.0722
+    ) / 255.0
+    rescued = mask.copy()
+    rescued[dome & (luma < 0.28)] = 255
+    return rescued
+
+
+def prepare_with_roi(frame, preset, grid_size, remove_bg, face_crop, models=Models()):
+    """Return registered RGBA, optional byte coverage, and normalized face ROI."""
     if (
         frame.dtype != np.uint8
         or frame.ndim != 3
@@ -142,25 +186,34 @@ def prepare(frame, preset, grid_size, remove_bg, face_crop, models=Models()):
     ):
         raise ValueError("Invalid framing controls or input")
     h, w = frame.shape[:2]
-    mask = _cutout(frame, models) if remove_bg else None
     if preset == "avatar":
-        y, x, s = _portrait(frame[..., :3], models.yunet if face_crop else None)
-        region = np.s_[y : y + s, x : x + s]
-        return frame[region], None if mask is None else mask[region]
+        y, x, s, face_roi = _portrait_with_face(
+            frame[..., :3], models.yunet if face_crop else None
+        )
+        cropped = frame[y : y + s, x : x + s]
+        mask = _cutout(cropped, models) if remove_bg else None
+        mask = _rescue_dark_hair(cropped[..., :3], mask, face_roi)
+        return cropped, mask, face_roi
+    mask = _cutout(frame, models) if remove_bg else None
     if preset == "icon":
         if mask is None and not _transparent(frame):
             raise ValueError("Icon requires transparent input")
         if mask is not None:
             frame = frame.copy()
             frame[..., 3] = np.rint(frame[..., 3] * (mask / 255)).astype(np.uint8)
-        return _contain(frame, int(grid_size.split("x")[0])), None
+        return _contain(frame, int(grid_size.split("x")[0])), None, None
     ch, cw = min(h, max(1, round(w * 9 / 16))), min(w, max(1, round(h * 16 / 9)))
     y, x = (h - ch) // 2, (w - cw) // 2
     result = frame[y : y + ch, x : x + cw].copy()
     alpha = result[..., 3:] / 255
     result[..., :3] = np.rint(result[..., :3] * alpha + CREAM * 255 * (1 - alpha))
     result[..., 3] = 255
-    return result, None
+    return result, None, None
+
+
+def prepare(frame, preset, grid_size, remove_bg, face_crop, models=Models()):
+    """Return registered RGBA and optional byte coverage for the requested grid."""
+    return prepare_with_roi(frame, preset, grid_size, remove_bg, face_crop, models)[:2]
 
 
 def render(
@@ -180,10 +233,13 @@ def render(
     """Route decoded ConvertRequest fields to verified artifacts and diagnostic SSIM."""
     if type(dither_strength) not in (float, int):
         raise ValueError("Invalid dither strength")
-    image, mask = prepare(frame, preset, grid_size, remove_bg, face_crop, models)
+    image, mask, face_roi = prepare_with_roi(
+        frame, preset, grid_size, remove_bg, face_crop, models
+    )
     return convert(
         image,
         mask=mask,
+        face_roi=face_roi,
         preset=preset,
         grid_size=grid_size,
         palette_id=palette_id,

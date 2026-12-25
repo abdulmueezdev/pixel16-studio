@@ -62,6 +62,16 @@ export function ConvertControls({
     : apiMode === 'live' && health?.yunet
       ? `${copy.capYunet}: ${copy.capActive}`
       : undefined;
+  const removeBgHint = !spec.allowRemoveBg
+    ? copy.removeBgLockedScene
+    : apiMode === 'live' && health?.cutout
+      ? `${copy.capCutout}: ${copy.capActive}`
+      : undefined;
+  const avatarGridLabels: Partial<Record<string, string>> = {
+    '32x32': copy.avatarGrid32,
+    '48x48': copy.avatarGrid48,
+    '64x64': copy.avatarGrid64,
+  };
 
   const presetLabels: Record<PresetId, string> = {
     avatar: copy.presetAvatar,
@@ -102,9 +112,14 @@ export function ConvertControls({
         <legend className="text-sm font-bold text-[var(--ink-midnight)]">
           {copy.gridLabel}
         </legend>
-        <div className="flex flex-wrap gap-2">
+        <div
+          className={
+            params.preset === 'avatar' ? 'grid grid-cols-1 gap-2' : 'flex flex-wrap gap-2'
+          }
+        >
           {spec.grids.map((grid) => {
             const active = params.grid_size === grid;
+            const label = params.preset === 'avatar' ? (avatarGridLabels[grid] ?? grid) : grid;
             return (
               <button
                 key={grid}
@@ -112,13 +127,14 @@ export function ConvertControls({
                 aria-pressed={active}
                 onClick={() => onParamsChange({ grid_size: grid })}
                 className={cn(
-                  'min-h-11 min-w-20 border-2 border-[var(--ink-midnight)] px-3 text-sm font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
+                  'min-h-11 border-2 border-[var(--ink-midnight)] px-3 text-sm font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
+                  params.preset === 'avatar' ? 'text-start' : 'min-w-20',
                   active
                     ? 'bg-[var(--ink-midnight)] text-[var(--surface-cream)]'
                     : 'bg-[var(--surface-cream)] text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
                 )}
               >
-                {grid}
+                {label}
               </button>
             );
           })}
@@ -132,6 +148,39 @@ export function ConvertControls({
         >
           {copy.paletteLabel}
         </label>
+        {params.preset === 'avatar' && (
+          <div
+            className="grid grid-cols-2 gap-2"
+            role="group"
+            aria-label={`${copy.paletteLabel} quick select`}
+          >
+            {(
+              [
+                ['Adaptive Oklab K-Means', copy.adaptiveShort, 'palette-quick-adaptive'],
+                ['DuoKhata-32', 'DuoKhata-32', 'palette-quick-duokhata'],
+              ] as const
+            ).map(([id, text, testId]) => {
+              const active = params.palette_id === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-testid={testId}
+                  aria-pressed={active}
+                  onClick={() => onPaletteChange(id)}
+                  className={cn(
+                    'min-h-11 border-2 border-[var(--ink-midnight)] px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
+                    active
+                      ? 'bg-[var(--ink-midnight)] text-[var(--surface-cream)]'
+                      : 'bg-[var(--surface-cream)] text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
+                  )}
+                >
+                  {text}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <select
           id="palette-select"
           value={params.palette_id}
@@ -216,7 +265,7 @@ export function ConvertControls({
         <SwitchRow
           id="remove-bg-switch"
           label={copy.removeBgLabel}
-          hint={!spec.allowRemoveBg ? copy.removeBgLockedScene : undefined}
+          hint={removeBgHint}
           checked={params.remove_bg}
           disabled={!spec.allowRemoveBg}
           onCheckedChange={(checked) => onParamsChange({ remove_bg: checked })}
