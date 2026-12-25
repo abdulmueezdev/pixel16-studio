@@ -84,19 +84,20 @@ describe('M7 telemetry and palette gating', () => {
     expect(screen.getByTestId('health-cap-v2')).toHaveAttribute('data-active', 'true');
   });
 
-  it('disables restricted reference palettes in ConvertControls', () => {
+  it('disables restricted reference palettes and shows avatar grid presets in ConvertControls', () => {
+    const onPaletteChange = vi.fn();
     render(
       <ConvertControls
         copy={COPY.en}
         params={createDefaultParams('avatar')}
         palettes={getBundledPalettes().palettes}
-        health={{ yunet: true, cutout: false, nafnet_student_v2: false }}
+        health={{ yunet: true, cutout: true, nafnet_student_v2: false }}
         apiMode="live"
         hasFile={true}
         isConverting={false}
         onPresetChange={vi.fn()}
         onParamsChange={vi.fn()}
-        onPaletteChange={vi.fn()}
+        onPaletteChange={onPaletteChange}
         onConvert={vi.fn()}
       />,
     );
@@ -110,6 +111,16 @@ describe('M7 telemetry and palette gating', () => {
     expect(option('Endesga 32').disabled).toBe(true);
     expect(option('DawnBringer 32').disabled).toBe(true);
     expect(option('Sweetie 16').disabled).toBe(true);
+    expect(screen.getByRole('button', { name: '32×32 (Mini)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '48×48 (Avatar — Default)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: '64×64 (Detailed Portrait)' })).toBeInTheDocument();
+    expect(screen.getByTestId('palette-quick-adaptive')).toHaveAttribute('aria-pressed', 'true');
+    screen.getByTestId('palette-quick-duokhata').click();
+    expect(onPaletteChange).toHaveBeenCalledWith('DuoKhata-32');
     expect(screen.getByText(/YuNet face-crop: Active/i)).toBeInTheDocument();
+    expect(screen.getByText(/Cutout: Active/i)).toBeInTheDocument();
   });
 });

@@ -1,17 +1,17 @@
-# Graph Report - pixel16-studio  (2026-12-25)
+# Graph Report - pixel16-studio  (2026-12-26)
 
 ## Corpus Check
-- 81 files · ~67,407 words
+- 81 files · ~70,069 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 18 file(s) not represented in the graph (top: (none) 16, .example 2)
 
 ## Summary
-- 891 nodes · 2092 edges · 51 communities (45 shown, 6 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 27 edges (avg confidence: 0.86)
+- 907 nodes · 2140 edges · 48 communities (42 shown, 6 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 28 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `af2783c2`
+- Built from commit: `3ce1584d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -44,40 +44,37 @@
 - prepare_smoke_sources.py
 - vite.config.ts
 - test_ml_pipeline.py
-- fetch_weights.py
+- framing.py
 - App
 - Telemetry.test.tsx
 - PixelStage
 - stage_colab.py
-- PairTarDataset
+- export.py
 - TarFile
 - pixel16-decode
 - PixelStage
 - vitest
-- brand
 - @reticlehq/react
 - neural.py
 - @testing-library/jest-dom
 - tsconfig.json
 - pixel16-decode
 - test_smoke_prep.py
-- hashlib
+- preflight.py
 - gen_pairs.py
-- losses.py
-- json
 - remote_weights.py
 - colab_job.py
 
 ## God Nodes (most connected - your core abstractions)
 1. `App()` - 27 edges
-2. `convert()` - 21 edges
-3. `generate_pairs()` - 21 edges
-4. `PairTarDataset` - 21 edges
-5. `train()` - 19 edges
-6. `compilerOptions` - 19 edges
-7. `preflight()` - 18 edges
-8. `NAFNetSmall` - 17 edges
-9. `fixture()` - 17 edges
+2. `convert()` - 22 edges
+3. `PairTarDataset` - 21 edges
+4. `generate_pairs()` - 21 edges
+5. `fixture()` - 20 edges
+6. `train()` - 19 edges
+7. `compilerOptions` - 19 edges
+8. `preflight()` - 18 edges
+9. `NAFNetSmall` - 17 edges
 10. `cn()` - 17 edges
 
 ## Surprising Connections (you probably didn't know these)
@@ -85,29 +82,29 @@
   api/main.py → engine/color.py
 - `palettes()` --calls--> `brand()`  [EXTRACTED]
   api/main.py → engine/color.py
-- `process()` --calls--> `render()`  [EXTRACTED]
-  api/main.py → engine/neural.py
-- `convert()` --references--> `post()`  [EXTRACTED]
-  api/main.py → tests/test_api.py
-- `test_orientation()` --calls--> `decode()`  [EXTRACTED]
-  tests/test_api.py → api/upload.py
+- `_palette_tensor()` --calls--> `brand()`  [EXTRACTED]
+  ml/train_student.py → engine/color.py
+- `fixture()` --calls--> `brand()`  [EXTRACTED]
+  tests/test_engine.py → engine/color.py
+- `test_exports()` --calls--> `brand()`  [EXTRACTED]
+  tests/test_engine.py → engine/color.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (51 total, 6 thin omitted)
+## Communities (48 total, 6 thin omitted)
 
 ### Community 0 - "test_api.py"
-Cohesion: 0.12
-Nodes (20): check(), chunk(), image(), post(), test_conversion(), test_convert_concurrency_limit(), test_inputs(), test_invalid_requests() (+12 more)
+Cohesion: 0.07
+Nodes (27): load_student(), verified(), verify_file(), fetch(), check(), chunk(), circle_models(), image() (+19 more)
 
 ### Community 1 - "main.py"
 Cohesion: 0.10
-Nodes (15): convert(), error(), gallery(), health(), palettes(), process(), Studio, bounded() (+7 more)
+Nodes (14): convert(), error(), gallery(), health(), palettes(), process(), Studio, bounded() (+6 more)
 
 ### Community 2 - "lpips_factory.py"
-Cohesion: 0.29
-Nodes (5): _gabor_3x3(), _mixing_weights(), MultiScalePerceptualNet, _normalize_kernel(), _stage1_weights()
+Cohesion: 0.20
+Nodes (7): build_multiscale_perceptual_features(), _gabor_3x3(), _mixing_weights(), MultiScalePerceptualNet, _normalize_kernel(), _stage1_weights(), write_cleanroom_lpips_bundle()
 
 ### Community 3 - "TASK-01.json"
 Cohesion: 0.16
@@ -122,16 +119,16 @@ Cohesion: 0.14
 Nodes (29): handleConvert(), ApiClientError, apiUrl(), convertImage(), DEFAULT_API_BASE_URL, differsFromSample(), displayApiTarget(), fetchHealth() (+21 more)
 
 ### Community 6 - "export_onnx.py"
-Cohesion: 0.15
-Nodes (8): export_model(), _fp16_convolution_weights(), main(), _prepare_canvas(), NAFNetSmall, parameter_count(), main(), test_nafnet_small_parameters_and_preset_shapes()
+Cohesion: 0.11
+Nodes (17): brand(), export_model(), _fp16_convolution_weights(), main(), _prepare_canvas(), LPIPSFeatureDistance, NAFNetSmall, parameter_count() (+9 more)
 
 ### Community 7 - "main.rs"
 Cohesion: 0.11
 Nodes (23): eslint, jsdom, tailwindcss, @testing-library/user-event, @types/node, @types/react, @types/react-dom, typescript (+15 more)
 
 ### Community 8 - "train_student.py"
-Cohesion: 0.16
-Nodes (8): _as_rgb(), _augment(), _autocast(), evaluate(), _palette_accuracy(), _palette_tensor(), _project_and_ssim(), train()
+Cohesion: 0.06
+Nodes (23): project(), _render_samples(), distillation_loss(), oklab_l1(), palette_ste_loss(), PatchDiscriminator, patchgan_discriminator_loss(), patchgan_generator_loss() (+15 more)
 
 ### Community 9 - "studio.spec.ts"
 Cohesion: 0.25
@@ -146,16 +143,16 @@ Cohesion: 0.10
 Nodes (20): compilerOptions, allowImportingTsExtensions, isolatedModules, jsx, lib, module, moduleDetection, moduleResolution (+12 more)
 
 ### Community 13 - "test_engine.py"
-Cohesion: 0.16
-Nodes (21): convert(), encode(), hex_file(), verify(), collapse(), ssim(), decode(), fixture() (+13 more)
+Cohesion: 0.29
+Nodes (15): convert(), hex_file(), verify(), decode(), fixture(), options(), test_adaptive(), test_avatar_adaptive_silhouette() (+7 more)
 
 ### Community 14 - "framing.py"
-Cohesion: 0.15
-Nodes (15): _contain(), _cutout(), CutoutUnavailable, Models, _portrait(), prepare(), render(), _transparent() (+7 more)
+Cohesion: 0.14
+Nodes (16): CutoutUnavailable, Models, prepare(), render(), ssim(), face(), test_avatar_cutout_64_sel_out(), test_framed_calibration() (+8 more)
 
 ### Community 15 - "numpy"
-Cohesion: 0.24
-Nodes (8): adaptive(), linear(), nearest(), oklab(), project(), srgb(), test_bayer(), test_color()
+Cohesion: 0.15
+Nodes (12): adaptive(), linear(), nearest(), oklab(), srgb(), _cel_smooth(), _clean_avatar_mask(), collapse() (+4 more)
 
 ### Community 16 - "vite.config.ts"
 Cohesion: 0.11
@@ -194,16 +191,20 @@ Cohesion: 0.12
 Nodes (15): acceptanceCriteria, category, dependencies, description, estimatedComplexity, execution, flows, id (+7 more)
 
 ### Community 25 - "prepare_smoke_sources.py"
-Cohesion: 0.21
-Nodes (15): pixel_hash(), _render_v1(), _assign_and_interleave(), _assign_and_interleave_medium(), _build_hf_manifests(), _crop_fit(), _download_oi_image(), _fetch_kenney_icons() (+7 more)
+Cohesion: 0.16
+Nodes (19): pixel_hash(), _render_v1(), _assign_and_interleave(), _assign_and_interleave_medium(), _build_hf_manifests(), canny_edges(), _canny_single(), _crop_fit() (+11 more)
 
 ### Community 26 - "vite.config.ts"
 Cohesion: 0.18
 Nodes (6): @reticlehq/vite-plugin, @reticlehq/vite-plugin@4.3.0, AVATAR_DIR, __dirname, predefinedAvatarsStaticPlugin(), serveAvatarAsset()
 
 ### Community 27 - "test_ml_pipeline.py"
-Cohesion: 0.27
+Cohesion: 0.20
 Nodes (11): _dir_manifest(), _group_for_split(), _make_source_pair(), MismatchTeacher, SameIdentity, SameTeacher, _source_entry(), test_max_pairs_and_max_attempts_budget_caps() (+3 more)
+
+### Community 28 - "framing.py"
+Cohesion: 0.19
+Nodes (10): _contain(), _cutout(), _portrait(), _portrait_with_face(), prepare_with_roi(), _rescue_dark_hair(), _resize(), _transparent() (+2 more)
 
 ### Community 29 - "App"
 Cohesion: 0.11
@@ -221,10 +222,6 @@ Nodes (9): clsx, react-dom, tailwind-merge, dependencies, @base-ui/react@^1.0.0,
 Cohesion: 0.22
 Nodes (8): @eslint/js, eslint-plugin-react-hooks, eslint-plugin-react-refresh, typescript-eslint, @eslint/js@^9.22.0, eslint-plugin-react-hooks@^5.1.0, eslint-plugin-react-refresh@^0.4.19, typescript-eslint@^8.26.0
 
-### Community 33 - "PairTarDataset"
-Cohesion: 0.15
-Nodes (3): _render_samples(), Pair, PairTarDataset
-
 ### Community 35 - "pixel16-decode"
 Cohesion: 0.25
 Nodes (8): scripts, build, dev, lint, preview, test, test:e2e, typecheck
@@ -237,65 +234,53 @@ Nodes (9): engineBadgeClass(), formatEngineLabel(), PixelStage(), handleDownload
 Cohesion: 0.40
 Nodes (4): @tailwindcss/vite, @vitejs/plugin-react, @tailwindcss/vite@^4.1.0, @vitejs/plugin-react@^4.3.4
 
-### Community 38 - "brand"
-Cohesion: 0.13
-Nodes (11): brand(), LPIPSFeatureDistance, PatchDiscriminator, test_all_five_loss_terms_backpropagate_finite_gradients(), test_cpu_one_step_and_fp16_onnx_runtime_parity(), test_pair_tar_dataset_indexes_once_and_reuses_handle(), test_sparse_ssim_and_nonfinite_rejection(), test_training_loop_reports_real_v1_baseline_and_parity() (+3 more)
-
 ### Community 39 - "@reticlehq/react"
 Cohesion: 0.40
 Nodes (4): @reticlehq/react, @reticlehq/react@4.3.0, ImportMeta, ImportMetaEnv
 
 ### Community 40 - "neural.py"
-Cohesion: 0.13
-Nodes (12): _resize(), _adapter(), _faces(), load_models(), load_student(), predict(), _mask(), _session() (+4 more)
+Cohesion: 0.16
+Nodes (7): _adapter(), _bilinear_rgb(), _faces(), load_models(), _mask(), render(), _session()
 
 ### Community 44 - "test_smoke_prep.py"
-Cohesion: 0.12
-Nodes (15): _split_for(), build_multiscale_perceptual_features(), write_cleanroom_lpips_bundle(), canny_edges(), _canny_single(), _nms_faces(), _group_for_split(), test_canny_edges_deterministic_opaque_and_transparent() (+7 more)
+Cohesion: 0.20
+Nodes (9): generate_pairs(), _split_for(), _group_for_split(), test_generate_pairs_rejects_degenerate_output_and_honors_custom_floors(), test_nms_faces_merges_overlapping_detections(), test_per_preset_dinov2_min_cosine_validation_and_enforcement(), test_preflight_accepts_remote_manifests_and_blocks_oversized_pixel_art(), test_validate_remote_manifest_enforces_pinning_and_license() (+1 more)
 
-### Community 45 - "hashlib"
-Cohesion: 0.19
-Nodes (6): main(), load_teacher(), SDXLLightningAdapterTeacher, sha256_file(), verify_artifact_manifest(), verify_directory_manifest()
+### Community 45 - "preflight.py"
+Cohesion: 0.14
+Nodes (10): validate_manifest_coverage(), validate_source_geometry(), main(), _path(), preflight(), _verify_dir_or_remote(), SDXLLightningAdapterTeacher, sha256_file() (+2 more)
 
 ### Community 46 - "gen_pairs.py"
-Cohesion: 0.13
-Nodes (9): DINOv2IdentityFloor, generate_pairs(), _load_rgba(), _native_identity_ssim(), _native_input(), _nonempty_str(), _resolve_asset(), validate_source_row() (+1 more)
-
-### Community 47 - "losses.py"
-Cohesion: 0.26
-Nodes (9): distillation_loss(), oklab_l1(), palette_ste_loss(), patchgan_discriminator_loss(), patchgan_generator_loss(), rgb_to_oklab(), sobel_l1(), _srgb_to_linear() (+1 more)
-
-### Community 48 - "json"
-Cohesion: 0.25
-Nodes (8): validate_manifest_coverage(), validate_source_geometry(), verify_dinov2_bundle(), main(), _path(), preflight(), _verify_dir_or_remote(), main()
+Cohesion: 0.16
+Nodes (8): _load_rgba(), _native_identity_ssim(), _native_input(), _nonempty_str(), _resolve_asset(), validate_source_row(), verify_dinov2_bundle(), _verify_source()
 
 ### Community 49 - "remote_weights.py"
 Cohesion: 0.27
 Nodes (6): ensure_job_weights(), ensure_remote_artifact(), ensure_remote_directory(), _safe_rel_path(), _stream_verified(), validate_remote_manifest()
 
 ### Community 50 - "colab_job.py"
-Cohesion: 0.22
-Nodes (4): main(), load_lpips(), verify_lpips_bundle(), test_lpips_manifest_validation_and_factory_allowlist()
+Cohesion: 0.17
+Nodes (8): main(), DINOv2IdentityFloor, main(), load_teacher(), load_lpips(), verify_lpips_bundle(), test_lpips_manifest_validation_and_factory_allowlist(), test_cleanroom_lpips_bundle_loads_and_backprops_all_preset_sizes()
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `pixel16-decode`
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 366 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 370 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **6 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `PairTarDataset` connect `PairTarDataset` to `brand`, `export_onnx.py`, `train_student.py`, `colab_job.py`, `test_ml_pipeline.py`?**
+- **Why does `PairTarDataset` connect `train_student.py` to `colab_job.py`, `export_onnx.py`?**
   _High betweenness centrality (0.013) - this node is a cross-community bridge._
 - **What connects `pixel16-decode` to the rest of the system?**
   _1 weakly-connected nodes found - possible missing edges._
 - **Should `test_api.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.11711711711711711 - nodes in this community are weakly interconnected._
-- **Why does `NAFNetSmall` connect `export_onnx.py` to `brand`, `train_student.py`, `LayerNorm2d`, `colab_job.py`, `test_ml_pipeline.py`?**
+  _Cohesion score 0.07017543859649122 - nodes in this community are weakly interconnected._
+- **Why does `NAFNetSmall` connect `export_onnx.py` to `train_student.py`, `colab_job.py`, `LayerNorm2d`?**
   _High betweenness centrality (0.009) - this node is a cross-community bridge._
 - **Should `main.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.0953058321479374 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09759759759759759 - nodes in this community are weakly interconnected._
 - **Why does `@base-ui/react` connect `TASK-01.json` to `PixelStage`, `App.tsx`, `main.rs`?**
-  _High betweenness centrality (0.009) - this node is a cross-community bridge._
+  _High betweenness centrality (0.008) - this node is a cross-community bridge._
 - **Should `TASK-03.json` be split into smaller, more focused modules?**
   _Cohesion score 0.1361344537815126 - nodes in this community are weakly interconnected._

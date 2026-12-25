@@ -23,14 +23,14 @@ describe('Pixel16 Studio App', () => {
       expect(screen.getByText('Zero-Mixel PASS')).toBeInTheDocument();
     });
     expect(screen.getByText('Binary Alpha PASS')).toBeInTheDocument();
-    expect(screen.getByText('Colors 16/16')).toBeInTheDocument();
+    expect(screen.getByText('Colors 15/16')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Use as Registration Avatar/i }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(onConfirm.mock.calls[0][0]).toMatchObject({
       kind: 'custom',
       preset: 'avatar',
-      grid_size: '32x32',
+      grid_size: '48x48',
     });
     expect(screen.getByText('Registration avatar confirmed')).toBeInTheDocument();
   });

@@ -57,14 +57,30 @@ def nearest(points, centers):
     return distances.argmin(axis=-1)
 
 
-def adaptive(points, k):
-    samples, counts = np.unique(points, axis=0, return_counts=True)
+def adaptive(points, k, weights=None):
+    samples, inv = np.unique(points, axis=0, return_inverse=True)
+    if weights is None:
+        counts = np.bincount(inv).astype(float)
+    else:
+        counts = np.bincount(inv, weights=weights).astype(float)
+    target = min(k, len(samples))
     rng = np.random.default_rng(0)
-    centers = samples[
-        rng.choice(
-            len(samples), min(k, len(samples)), replace=False, p=counts / counts.sum()
-        )
-    ]
+    # Deterministic K-Means++ spreads centers across skin, hair, eyes, and clothing.
+    first = int(rng.choice(len(samples), p=counts / counts.sum()))
+    chosen = [first]
+    min_dist = np.sum((samples - samples[first]) ** 2, axis=1)
+    while len(chosen) < target:
+        probs = counts * min_dist
+        total = probs.sum()
+        if total > 0:
+            nxt = int(rng.choice(len(samples), p=probs / total))
+        else:
+            remaining = np.setdiff1d(np.arange(len(samples)), chosen, assume_unique=True)
+            nxt = int(rng.choice(remaining))
+        chosen.append(nxt)
+        dist = np.sum((samples - samples[nxt]) ** 2, axis=1)
+        min_dist = np.minimum(min_dist, dist)
+    centers = samples[chosen].copy()
     for _ in range(24):
         labels = nearest(samples, centers)
         updated = centers.copy()
@@ -75,18 +91,34 @@ def adaptive(points, k):
         if np.array_equal(updated, centers):
             break
         centers = updated
-    # Bias shadow ramps toward indigo and highlights toward gold.
-    centers[:, 2] += 0.075 * (centers[:, 0] - 0.5)
-    centers[:, 1] += 0.012
+    # Cool deep shadows toward indigo and gently warm highlights without green-shifting skin.
+    centers[:, 2] += 0.018 * np.maximum(0.0, centers[:, 0] - 0.55) - 0.022 * np.maximum(
+        0.0, 0.45 - centers[:, 0]
+    )
+    centers[:, 1] += 0.005 * np.maximum(0.0, 0.45 - centers[:, 0])
     return np.unique(np.rint(srgb(centers) * 255).astype(np.uint8), axis=0)
 
 
-def project(rgb, visible, k, palette, strength, outline):
+def project(rgb, visible, k, palette, strength, outline, *, preset=None, face_mask=None):
     """Snap native normalized RGB to a budgeted table and return indices and bytes."""
     lab = oklab(rgb)
     points = lab[visible]
+    avatar_silhouette = preset == "avatar" and outline and not visible.all()
     if palette == ADAPTIVE:
-        table = adaptive(points, k)
+        weights = None
+        if face_mask is not None:
+            in_face = face_mask[visible]
+            if in_face.any() and (~in_face).any():
+                frac = float(in_face.mean())
+                boost = float(np.clip(1.2 * (1.0 - frac) / max(frac, 0.05), 1.5, 4.0))
+                weights = np.where(in_face, boost, 1.0)
+        if avatar_silhouette:
+            anchor = brand()[0]
+            base = adaptive(points, max(1, k - 1), weights=weights)
+            base = base[np.any(base != anchor, axis=1)]
+            table = np.vstack([anchor[None], base])[:k]
+        else:
+            table = adaptive(points, k, weights=weights)
     elif palette == "DuoKhata-32":
         table = brand()
         votes = np.bincount(nearest(points, oklab(table / 255)), minlength=len(table))
@@ -103,12 +135,24 @@ def project(rgb, visible, k, palette, strength, outline):
     tones = oklab(table / 255)
     ids = nearest(lab, tones)
     if outline:
-        # Shade only exposed lower and right edges, one native texel deep.
-        padded = np.pad(visible, 1)
-        edge = visible & ~(padded[2:, 1:-1] & padded[1:-1, 2:])
-        original = ids.copy()
-        for i, tone in enumerate(tones):
-            darker = np.flatnonzero(tones[:, 0] < tone[0] - 0.06)
-            if darker.size:
-                ids[edge & (original == i)] = darker[nearest(tone, tones[darker])]
+        if preset == "avatar":
+            if avatar_silhouette:
+                # Edge padding avoids drawing an artificial bar where shoulders meet the frame edge.
+                padded = np.pad(visible, 1, mode="edge")
+                silhouette = visible & ~(
+                    padded[:-2, 1:-1]
+                    & padded[2:, 1:-1]
+                    & padded[1:-1, :-2]
+                    & padded[1:-1, 2:]
+                )
+                ids[silhouette] = 0
+        else:
+            # Shade only exposed lower and right edges, one native texel deep.
+            padded = np.pad(visible, 1)
+            edge = visible & ~(padded[2:, 1:-1] & padded[1:-1, 2:])
+            original = ids.copy()
+            for i, tone in enumerate(tones):
+                darker = np.flatnonzero(tones[:, 0] < tone[0] - 0.06)
+                if darker.size:
+                    ids[edge & (original == i)] = darker[nearest(tone, tones[darker])]
     return ids, table

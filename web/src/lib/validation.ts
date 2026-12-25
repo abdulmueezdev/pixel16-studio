@@ -147,8 +147,8 @@ export function validateGalleryResponse(raw: unknown): GalleryResponse {
     if (typeof item.name !== 'string' || item.name.length < 1) {
       throw new Error('Gallery avatar name is required.');
     }
-    if (item.grid_size !== '32x32' && item.grid_size !== '48x48') {
-      throw new Error('Gallery avatar grid_size must be 32x32 or 48x48.');
+    if (item.grid_size !== '32x32' && item.grid_size !== '48x48' && item.grid_size !== '64x64') {
+      throw new Error('Gallery avatar grid_size must be 32x32, 48x48, or 64x64.');
     }
     if (typeof item.asset_url !== 'string' || !AVATAR_URL_RE.test(item.asset_url)) {
       throw new Error('Gallery avatar asset_url must point to /assets/predefined-avatars/*.png.');

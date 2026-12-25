@@ -314,7 +314,8 @@ export function PixelStage({
               <div className="flex items-center gap-3">
                 <div
                   className={cn(
-                    'flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--ink-midnight)]',
+                    'flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--ink-midnight)]',
+                    nativeSize.width >= 64 ? 'size-32' : 'size-24',
                     badge === 'parchment' ? 'bg-[var(--surface-cream)]' : 'checker-cream',
                   )}
                 >

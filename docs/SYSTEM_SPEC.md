@@ -8,7 +8,7 @@ All multipart fields are explicit. Grid strings use ASCII `WxH`. K is a cap on d
 
 | Preset | Grid and K | Controls and defaults | Background and framing |
 | --- | --- | --- | --- |
-| `avatar` · registration | **32x32** or 48x48, K 12–16 (16) | Any locked table or Adaptive Oklab K-Means. Default DuoKhata-32. Dither 0, outline none or sel-out (none). | YuNet on by default. Optional centered crop override. Keep photo by default, or request cutout. Offer a flat parchment badge behind a cutout in registration preview. |
+| `avatar` · registration | 32x32, **48x48** or 64x64, K 12–24 (16) | Adaptive Oklab K-Means (default) or DuoKhata-32. Dither 0, outline none or 1 px `#0E1326` sel-out (sel-out default). | YuNet head-and-shoulders crop on by default. Optional centered crop override. IS-Net cutout on by default with strict `{0, 255}` binary alpha. Offer a flat parchment badge behind a cutout in registration preview. |
 | `icon` · micro-icons | **16x16** or 24x24, K 6–12 (12) | DuoKhata-32 only, dither 0, 1 px sel-out required. | No face crop. Transparent margin ≥1 px after outlining. Default remove_bg true. With false require usable source alpha. Empty or fully opaque result fails. |
 | `scene` · banners | 160x90, **256x144** or 320x180, K 24–32 (32), adaptive up to 64 | DuoKhata-32 by default, Endesga 32, DawnBringer 32 or adaptive. Dither off by default or Bayer 4×4 at 15–30%. No outline. | Center-cover, no face crop or cutout. Flatten incoming transparency on parchment before quantization. Opaque output. |
 

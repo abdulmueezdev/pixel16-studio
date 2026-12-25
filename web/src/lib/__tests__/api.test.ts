@@ -34,7 +34,7 @@ describe('API client mock and live behavior', () => {
 
     const modified = await convertImage('mock', file, {
       ...createDefaultParams('avatar'),
-      grid_size: '48x48',
+      grid_size: '64x64',
     });
     expect(modified.mockSampleDiffers).toBe(true);
 

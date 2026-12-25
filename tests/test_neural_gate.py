@@ -70,20 +70,26 @@ def test_unpinned_and_tampered_student_rejected(tmp_path, monkeypatch):
     assert neural.load_student(tmp_path) is not None
 
 
+def post_gate(preset="avatar", **changes):
+    if preset == "avatar":
+        changes.setdefault("remove_bg", False)
+    return post(preset, **changes)
+
+
 def test_missing_and_invalid_student(tmp_path, monkeypatch):
     for invalid in (False, True):
         if invalid:
             (tmp_path / "student_fp16.onnx").write_bytes(b"invalid")
         monkeypatch.setattr(main, "student", neural.load_student(tmp_path))
         assert not client.get("/api/v1/health").json()["nafnet_student_v2"]
-        assert check(post(), 200)["telemetry"]["engine_mode"] == "v1_deterministic"
+        assert check(post_gate(), 200)["telemetry"]["engine_mode"] == "v1_deterministic"
 
 
 @pytest.mark.parametrize("preset", MOCK["formFields"])
 def test_real_fp16_session_passes_projection(tmp_path, monkeypatch, preset):
     monkeypatch.setattr(main, "student", student_graph(tmp_path))
     assert client.get("/api/v1/health").json()["nafnet_student_v2"]
-    body = check(post(preset), 200)
+    body = check(post_gate(preset), 200)
     expected_mode = "v1_deterministic" if preset == "icon" else "v2_neural"
     assert body["telemetry"]["engine_mode"] == expected_mode
     assert body["telemetry"]["ssim_score"] >= SSIM_FLOORS[preset]
@@ -99,7 +105,7 @@ def test_real_fp16_session_passes_projection(tmp_path, monkeypatch, preset):
 
 
 def assert_fallback(baseline):
-    body = check(post(), 200)
+    body = check(post_gate(), 200)
     assert body["telemetry"].pop("engine_mode") == "v1_fallback"
     baseline["telemetry"].pop("engine_mode")
     for result in (body, baseline):
@@ -108,7 +114,7 @@ def assert_fallback(baseline):
 
 
 def test_projected_drift_retries_once(tmp_path, monkeypatch):
-    baseline = check(post(), 200)
+    baseline = check(post_gate(), 200)
     student = student_graph(tmp_path, "Sub")
     assert student is not None
     monkeypatch.setattr(main, "student", student)
@@ -130,14 +136,14 @@ def test_exact_floor_and_next_float_below(preset, monkeypatch):
     floor = SSIM_FLOORS[preset]
     scores = Mock(side_effect=[floor, np.nextafter(floor, 0), 0.55])
     monkeypatch.setattr(export, "ssim", scores)
-    assert check(post(preset), 200)["telemetry"]["engine_mode"] == "v2_neural"
-    retry = check(post(preset), 200)["telemetry"]
+    assert check(post_gate(preset), 200)["telemetry"]["engine_mode"] == "v2_neural"
+    retry = check(post_gate(preset), 200)["telemetry"]
     assert retry["engine_mode"] == "v1_fallback" and retry["ssim_score"] == 0.55
 
 
 @pytest.mark.parametrize("bad", [RuntimeError("runtime failure"), np.nan, 1.1])
 def test_student_error_or_invalid_values(monkeypatch, bad):
-    baseline = check(post(), 200)
+    baseline = check(post_gate(), 200)
 
     def predict(rgb, preset):
         if isinstance(bad, Exception):
@@ -150,7 +156,7 @@ def test_student_error_or_invalid_values(monkeypatch, bad):
 
 @pytest.mark.parametrize("failure", ["block", "alpha", "palette", "both"])
 def test_invariant_rejection_and_failed_retry(monkeypatch, failure):
-    baseline = check(post(), 200)
+    baseline = check(post_gate(), 200)
     monkeypatch.setattr(main, "student", lambda rgb, preset: rgb)
     original = export.verify
     calls = 0
@@ -168,7 +174,7 @@ def test_invariant_rejection_and_failed_retry(monkeypatch, failure):
 
     monkeypatch.setattr(export, "verify", corrupt)
     if failure == "both":
-        assert check(post(), 500) == MOCK["errors"]["500"]
+        assert check(post_gate(), 500) == MOCK["errors"]["500"]
     else:
         assert_fallback(baseline)
     assert calls == 2

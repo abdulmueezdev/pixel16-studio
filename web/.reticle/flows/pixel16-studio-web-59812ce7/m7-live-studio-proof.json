@@ -30,8 +30,18 @@
             }
           },
           {
+            "kind": "element",
+            "query": {
+              "testid": "health-cap-cutout"
+            }
+          },
+          {
             "kind": "text",
             "contains": "YuNet face-crop: Active"
+          },
+          {
+            "kind": "text",
+            "contains": "Cutout: Active"
           },
           {
             "kind": "text",
@@ -67,6 +77,10 @@
           {
             "kind": "text",
             "contains": "YuNet face-crop: Active"
+          },
+          {
+            "kind": "text",
+            "contains": "Cutout: Active"
           }
         ]
       },
@@ -84,7 +98,7 @@
         ]
       },
       "args": {
-        "path": "/home/alucard/projects/pixel16-studio-ui/web/tests/fixtures/live-portrait.png"
+        "path": "/home/alucard/projects/pixel16-studio/web/tests/fixtures/live-portrait.png"
       },
       "action": "upload",
       "source": {
@@ -206,9 +220,86 @@
       },
       "expect": {
         "kind": "text",
-        "contains": "32x32 @ 2x = 64x64px"
+        "contains": "48x48 @ 2x = 96x96px"
       },
       "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "64×64 (Detailed Portrait)",
+        "within": [
+          "group",
+          "region",
+          "tabpanel"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/ConvertControls.tsx",
+        "line": 124
+      },
+      "expect": {
+        "kind": "element",
+        "query": {
+          "role": "button",
+          "name": "64×64 (Detailed Portrait)"
+        },
+        "state": "pressed"
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Convert to 16-Bit",
+        "within": [
+          "region",
+          "tabpanel"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/ConvertControls.tsx",
+        "line": 304
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "urlContains": "/api/v1/convert",
+            "status": 200
+          },
+          {
+            "kind": "text",
+            "contains": "Zero-Mixel PASS"
+          },
+          {
+            "kind": "text",
+            "contains": "Binary Alpha PASS"
+          },
+          {
+            "kind": "text",
+            "contains": "64x64 @ 2x = 128x128px"
+          },
+          {
+            "kind": "console",
+            "level": "error",
+            "absent": true
+          }
+        ]
+      },
+      "timeoutMs": 15000,
+      "page": "/",
+      "writes": true
     },
     {
       "tool": "reticle_act",
@@ -330,7 +421,7 @@
   ],
   "startPath": "/",
   "startLang": "en",
-  "intent": "Live M7 studio proves Urdu RTL + YuNet active health chip, disables restricted palettes, converts portrait HTTP 200 with v1 deterministic telemetry, scales 2x in PixelStage, and registers updated DuoKhata-32 Copper Teapot with zero /api/v1/convert calls",
+  "intent": "Live studio proves Urdu RTL + YuNet and Cutout active chips, disables restricted palettes, converts portrait HTTP 200 at default 48x48 and 64x64 with Zero-Mixel and Binary Alpha PASS, and registers updated DuoKhata-32 Copper Teapot with zero /api/v1/convert calls",
   "requires": [
     {
       "kind": "route",

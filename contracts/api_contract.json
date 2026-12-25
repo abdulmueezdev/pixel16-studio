@@ -136,7 +136,7 @@
         "properties": {
           "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
           "name": {"type": "string", "minLength": 1},
-          "grid_size": {"enum": ["32x32", "48x48"]},
+          "grid_size": {"enum": ["32x32", "48x48", "64x64"]},
           "palette": {"$ref": "#/components/schemas/LockedId"},
           "asset_url": {"type": "string", "pattern": "^/assets/predefined-avatars/[a-z0-9-]+[.]png$"}
         }
@@ -185,7 +185,7 @@
         "properties": {
           "image": {"type": "string", "format": "binary", "description": "One still PNG or JPEG. At most 10485760 bytes and 16777216 decoded pixels."},
           "preset": {"enum": ["avatar", "icon", "scene"]},
-          "grid_size": {"enum": ["32x32", "48x48", "16x16", "24x24", "160x90", "256x144", "320x180"]},
+          "grid_size": {"enum": ["32x32", "48x48", "64x64", "16x16", "24x24", "160x90", "256x144", "320x180"]},
           "palette_id": {"enum": ["DuoKhata-32", "Endesga 32", "DawnBringer 32", "Sweetie 16", "Adaptive Oklab K-Means"]},
           "max_colors": {"type": "integer", "minimum": 6, "maximum": 64},
           "dither_strength": {"type": "number", "minimum": 0, "maximum": 0.3},
@@ -199,8 +199,8 @@
           {
             "properties": {
               "preset": {"enum": ["avatar"]},
-              "grid_size": {"enum": ["32x32", "48x48"]},
-              "max_colors": {"type": "integer", "minimum": 12, "maximum": 16},
+              "grid_size": {"enum": ["32x32", "48x48", "64x64"]},
+              "max_colors": {"type": "integer", "minimum": 12, "maximum": 24},
               "dither_strength": {"enum": [0]}
             }
           },
@@ -246,7 +246,7 @@
         "required": ["preset", "grid_size", "scale_factor", "palette_id", "max_colors", "palette_hex"],
         "properties": {
           "preset": {"enum": ["avatar", "icon", "scene"]},
-          "grid_size": {"enum": ["32x32", "48x48", "16x16", "24x24", "160x90", "256x144", "320x180"]},
+          "grid_size": {"enum": ["32x32", "48x48", "64x64", "16x16", "24x24", "160x90", "256x144", "320x180"]},
           "scale_factor": {"enum": [2, 4, 8]},
           "palette_id": {"enum": ["DuoKhata-32", "Endesga 32", "DawnBringer 32", "Sweetie 16", "Adaptive Oklab K-Means"]},
           "max_colors": {"type": "integer", "minimum": 6, "maximum": 64},
