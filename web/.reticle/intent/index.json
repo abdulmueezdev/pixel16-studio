@@ -1,0 +1,41 @@
+{
+  "entries": [
+    {
+      "id": "flow:drive-uploading-a-png-file-populates-the-source-previe",
+      "statement": "Uploading a PNG file populates the source preview and enables Convert t…",
+      "status": "proposed",
+      "subject": "drive-uploading-a-png-file-populates-the"
+    },
+    {
+      "id": "inline:uploading-a-png-file-populates-the-source-previe-d8707a83",
+      "statement": "Uploading a PNG file populates the source preview and enables Convert t…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "live-avatar-convert",
+      "statement": "Uploading a PNG portrait in Live mode posts to /api/v1/convert, returns…",
+      "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
+      "id": "live-export-confirm",
+      "statement": "Export buttons (1x Native PNG, 4x Crisp PNG, .hex Palette, Manifest JSO…",
+      "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
+      "id": "live-gallery-select",
+      "statement": "Predefined Pixel Avatars loads all 6 sprites from /api/v1/avatars/prede…",
+      "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
+      "id": "live-preset-palette-switch",
+      "statement": "Switching to UI Icon or Scene Banner with an allowed palette triggers l…",
+      "status": "proposed",
+      "subject": "unsorted"
+    }
+  ],
+  "version": 1
+}

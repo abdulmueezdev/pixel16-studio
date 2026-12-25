@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
+import { reticle } from '@reticlehq/vite-plugin';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const AVATAR_DIR = path.resolve(__dirname, '../assets/predefined-avatars');
 const AVATAR_FILE_RE = /^[a-z0-9-]+\.(png|json)$/;
@@ -61,7 +62,7 @@ function predefinedAvatarsStaticPlugin(): Plugin {
 const proxyTarget = process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), predefinedAvatarsStaticPlugin()],
+  plugins: [reticle(), react(), tailwindcss(), predefinedAvatarsStaticPlugin()],
   server: {
     host: '127.0.0.1',
     port: 5173,

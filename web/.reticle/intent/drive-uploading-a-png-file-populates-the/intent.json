@@ -1,0 +1,21 @@
+{
+  "intents": {
+    "flow:drive-uploading-a-png-file-populates-the-source-previe": {
+      "binding": {
+        "flow": "drive-uploading-a-png-file-populates-the-source-previe"
+      },
+      "declaredAt": 1798167324287,
+      "id": "flow:drive-uploading-a-png-file-populates-the-source-previe",
+      "state": "bound",
+      "statement": "Uploading a PNG file populates the source preview and enables Convert to 16-Bit.",
+      "status": "proposed",
+      "subject": "drive-uploading-a-png-file-populates-the",
+      "surface": {
+        "flow": "drive-uploading-a-png-file-populates-the-source-previe"
+      },
+      "updatedAt": 1798167324312
+    }
+  },
+  "subject": "drive-uploading-a-png-file-populates-the",
+  "version": 1
+}

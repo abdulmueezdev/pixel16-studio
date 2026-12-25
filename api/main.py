@@ -4,6 +4,7 @@ import json
 from time import perf_counter
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from jsonschema import ValidationError
 from starlette.concurrency import run_in_threadpool
@@ -19,6 +20,17 @@ class Studio(FastAPI):
 
 
 app = Studio(docs_url=None, redoc_url=None)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+        "http://127.0.0.1:4173",
+        "http://localhost:4173",
+    ],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
 models = framing.Models()
 catalog = ROOT / "assets/predefined-avatars/catalog.json"
 fixtures = json.loads((ROOT / "contracts/mock_responses.json").read_text())
