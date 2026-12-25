@@ -23,7 +23,7 @@ Other paths are read-only. Use the isolated worktrees in A09. Codex runs only on
 
 ## 3. Module status board
 
-Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`. Branch/SHA records the tested base until a subsequent sync can cite the resulting commit. Phase A is separate from M0.
+Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 also uses `CODE_AND_SMOKE_VERIFIED_READY_FOR_COLAB` for the local gate. Branch/SHA records the tested base until a subsequent sync can cite the resulting commit. Phase A is separate from M0.
 
 | Module | Status | Owner | Branch / SHA | Gate proof |
 | --- | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`. Branch/SHA records
 | M3 · API | VERIFIED | Codex | feat/codex-backend / 061f363 | 76 tests, JPEG, loopback and p95 in B04 |
 | M4 · registration | BUILT_MOCK_VERIFIED | Antigravity | feat/antigravity-ui / 7498445 | tsc + eslint + vite build + 13 vitest + 4 playwright PASS |
 | M5 · live | TODO | Antigravity | master / — | Reticle pending |
-| M6 · distillation | TODO | Codex host | feat/codex-backend / 66634eb | Google AI Pro included L4/T4 units; `google-colab-cli`, `colab stop`, session check pending |
+| M6 · distillation | CODE_AND_SMOKE_VERIFIED_READY_FOR_COLAB | Codex | feat/m6-ml-student / 4c9a3fd6 | 81 tests passed with warnings as errors; CPU train/export/ONNX Runtime parity passed; Colab remains gated on reviewed bundles and CTO sign-off |
 | M7 · integration | TODO | shared | feat/codex-backend / 66634eb | pytest + Reticle pending |
 
 ## 4. Decisions and invariants · append only
@@ -85,6 +85,8 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
   - `uv pip install -r requirements-test.txt`, then `python -m pytest -q` passed 76 with one Starlette httpx deprecation warning. `cargo test --locked --release --manifest-path api/decoder/Cargo.toml` passed JPEG. `ruff check api engine tests`, `mypy --check-untyped-defs --ignore-missing-imports api engine tests`, `openapi-spec-validator contracts/api_contract.json` passed. Reviewed decoded 1×/4× eyes, icon margin and stepped horizon. Graphify update, code-only, restored missing index links and cluster-only produced 317 nodes and 584 edges. Python audit verified 8 dependencies, 4 operation links, 27 refs and 16 response cases.
   - `PYTHONPATH=. python tests/api_smoke.py` curled all four routes. CPU-only Linux x86_64 Intel Xeon, 8 logical CPUs, Python 3.14.11, Rust 1.101.0 release, one Uvicorn worker. Sequential server latency_ms nearest-rank p95, 2 warmups then 20 per preset, 3× synthetic PNGs with fixture form fields. Avatar 96×96 443 B 32.60 ms, icon 48×48 155 B 29.21 ms, scene 768×432 4701 B 980.72 ms.
 - A03-M4 | Antigravity → Codex | M4 | BUILT_MOCK_VERIFIED | Original Antigravity A03 handoff: built standalone React + Vite + TS + Tailwind + Base UI Studio in `web/` with Mock/Live toggle, EN/Roman/Urdu RTL, exact preset constraints, integer zoom, telemetry badges, 4 exports, and 6 approved predefined avatars + provenance in `assets/predefined-avatars/`. Local-only branch `feat/antigravity-ui` has no upstream remote (skipped `git pull --rebase` per §6). Ready for M5 live Reticle proof once M3 merges. API contract note: `assets/predefined-avatars/catalog.json` exposes 6 sprites (`chai`, `lantern`, `rooftop-moon`, `khata-ledger`, `dhaba-teapot`, `marigold-coin`); `dhaba-teapot` uses the `Sweetie 16` palette while the other 5 use `DuoKhata-32`. `mock_responses.json#/listPredefinedAvatars` still lists only 2 entries (`chai`, `lantern`) while `catalog.json` is the live source of truth. | `cd web && npx tsc --noEmit && npm run lint && npm run build && npm test && npm run test:e2e` -> 0 errors/warnings, 13/13 vitest, 4/4 playwright @ base `e722fa4`
+- A03-M4 | Codex → Antigravity | M3/M4 handoff | RESOLVED | Mock `listPredefinedAvatars` now mirrors all 6 catalog IDs; Sweetie 16 is flagged in `SYSTEM_SPEC.md` as contract-only pending written rights clearance or remap; Starlette's TestClient deprecation is cleared by using `httpx2`. | Full `pytest -q -W error`: 81 passed; API fixtures and contract unchanged beyond the six-item parity fix.
+- B05 | Codex → both | M6 | CODE_AND_SMOKE_VERIFIED_READY_FOR_COLAB | Local modular pipeline and CPU smoke gate passed; no cloud GPU allocated. Width-24 student has 4,422,075 parameters; dummy opset-18 FP16-convolution ONNX is 9,115,938 bytes with CPU parity max abs error 0.000097. | Full suite with `-W error` passed; refreshed `graphify . --code-only` -> 704 nodes / 1503 edges. Verified teacher, DINOv2 and LPIPS bundles plus 5,000 unique licensed sources still must pass `ml/preflight.py` before Colab allocation.
 
 ## 6. Sync protocol
 

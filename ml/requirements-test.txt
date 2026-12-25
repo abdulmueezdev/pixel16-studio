@@ -1,0 +1,6 @@
+# CPU-only local gate. Install with: uv pip install --torch-backend cpu -r requirements-test.txt
+torch==2.16.0
+onnx==1.24.0
+onnxruntime==1.32.0
+onnxscript==0.7.2
+Pillow==13.0.0
