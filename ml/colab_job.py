@@ -17,9 +17,9 @@ def main() -> None:
 
     from ml.export_onnx import export_model
     from ml.gen_pairs import DINOv2IdentityFloor, generate_pairs
+    from ml.losses import PatchDiscriminator
     from ml.model import NAFNetSmall
     from ml.teachers import load_teacher
-    from ml.losses import PatchDiscriminator
     from ml.train_student import load_lpips, train, verify_lpips_bundle
 
     config_path = Path("/content/m6/config.json")
@@ -37,8 +37,9 @@ def main() -> None:
         local_path(config["dinov2_bundle"]), local_path(config["dinov2_manifest"]),
         device=teacher_config.get("device", "cuda"),
     )
+    dataset = local_path(config["dataset"])
     pair_report = generate_pairs(
-        local_path(config["source_manifest"]), local_path(config["dataset"]), teacher=teacher,
+        local_path(config["source_manifest"]), dataset, teacher=teacher,
         identity_scorer=identity, identity_floor=config.get("identity_floor", 0.72),
         min_pairs=config.get("min_pairs", 5000), seed=config.get("seed", 2026),
     )
@@ -47,12 +48,12 @@ def main() -> None:
     discriminator = PatchDiscriminator().to(device)
     resume_checkpoint = None
     if config.get("resume"):
-        resume_checkpoint = torch.load(local_path(config["resume"]), map_location=device, weights_only=False)
+        resume_checkpoint = torch.load(local_path(config["resume"]), map_location=device, weights_only=True)
         model.load_state_dict(resume_checkpoint["model"])
         discriminator.load_state_dict(resume_checkpoint["discriminator"])
     lpips = load_lpips(local_path(config["lpips_bundle"]), local_path(config["lpips_manifest"]), device)
     training_report = train(
-        config["dataset"], model=model, discriminator=discriminator, lpips=lpips,
+        dataset, model=model, discriminator=discriminator, lpips=lpips,
         device=device, epochs=config.get("epochs", 50), batch_size=config.get("batch_size", 16),
         checkpoint_dir=local_path(config["checkpoint_dir"]), seed=config.get("seed", 2026),
         resume_checkpoint=resume_checkpoint,

@@ -22,7 +22,10 @@ cleanup() {
   result=$?
   trap - EXIT
   colab stop -s "$SESSION" || result=1
-  if colab sessions | grep -Fq "$SESSION"; then
+  if ! sessions=$(colab sessions); then
+    printf 'Could not confirm session cleanup: %s\n' "$SESSION" >&2
+    result=1
+  elif grep -Fq "$SESSION" <<<"$sessions"; then
     printf 'Colab session remains after stop: %s\n' "$SESSION" >&2
     result=1
   fi

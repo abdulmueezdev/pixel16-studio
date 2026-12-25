@@ -61,6 +61,7 @@ def convert(
     dither_strength=0,
     outline_mode="none",
     mask=None,
+    student=None,
 ):
     """Convert framed uint8 RGBA and optional byte mask to artifacts and diagnostic SSIM."""
     k, n = max_colors, scale_factor
@@ -98,6 +99,15 @@ def convert(
         raise ValueError("Scene requires flattened input")
     if preset == "icon" and (visible[[0, -1]].any() or visible[:, [0, -1]].any()):
         raise ValueError("Missing transparent margin")
+    if student is not None:
+        rgb = student(np.where(visible[..., None], rgb, 0), preset)
+        if (
+            rgb.shape != ref.shape
+            or not np.isfinite(rgb).all()
+            or rgb.min() < 0
+            or rgb.max() > 1
+        ):
+            raise ValueError("Invalid native student RGB")
     ids, table = project(rgb, visible, k, palette_id, dither_strength, outline)
     native = np.zeros((h, w, 4), np.uint8)
     native[visible, :3] = table[ids[visible]]

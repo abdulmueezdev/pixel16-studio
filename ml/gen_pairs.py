@@ -21,7 +21,6 @@ from engine.export import GRIDS
 from engine.spatial import SSIM_FLOORS, collapse, ssim
 from ml.teachers import load_teacher
 
-
 ALLOWED_CODE_LICENSES = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0"}
 OPEN_IMAGES_LICENSE = "CC-BY-2.0"
 PROHIBITED_SOURCES = {"FFHQ", "CelebA", "ImageNet", "RMBG-1.4", "RMBG-2.0", "RMBG-3.0",
@@ -193,7 +192,7 @@ def generate_pairs(
     split_groups: dict[str, str] = {}
     source_groups: dict[str, str] = {}
     accepted = 0
-    rejected = defaultdict(int)
+    rejected: dict[str, int] = defaultdict(int)
     with tempfile.TemporaryDirectory(prefix="pixel16-pairs-") as temporary:
         work = Path(temporary)
         records_path = work / "pairs.jsonl"

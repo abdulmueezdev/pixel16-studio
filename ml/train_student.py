@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import argparse
-import importlib
 import hashlib
+import importlib
 import json
 import random
 import tarfile
 from collections import defaultdict
 from contextlib import nullcontext
 from pathlib import Path
+from typing import TypedDict
 
 import numpy as np
 import torch
@@ -25,7 +26,13 @@ from ml.losses import (
     distillation_loss,
     patchgan_discriminator_loss,
 )
-from ml.model import NAFNetSmall, PRESETS
+from ml.model import PRESETS, NAFNetSmall
+
+
+class Pair(TypedDict):
+    preset: str
+    input: torch.Tensor
+    clean: torch.Tensor
 
 
 class PairTarDataset(Dataset):
@@ -48,9 +55,9 @@ class PairTarDataset(Dataset):
     def __len__(self) -> int:
         return len(self.records)
 
-    def __getitem__(self, index: int) -> dict[str, torch.Tensor | str]:
+    def __getitem__(self, index: int) -> Pair:
         record = self.records[index]
-        result = {"preset": record["preset"]}
+        result: dict[str, torch.Tensor] = {}
         with tarfile.open(self.archive, "r:") as stream:
             for name in ("input", "clean"):
                 data = stream.extractfile(record["files"][name])
@@ -62,7 +69,7 @@ class PairTarDataset(Dataset):
                 result[name] = tensor
         if result["input"].shape != result["clean"].shape:
             raise ValueError("input and clean native grids must match")
-        return result
+        return Pair(preset=record["preset"], input=result["input"], clean=result["clean"])
 
 
 def verify_lpips_bundle(path: str | Path, manifest_path: str | Path) -> dict:
@@ -216,7 +223,7 @@ def _augment(source: torch.Tensor, target: torch.Tensor, *, rng: random.Random, 
 def train(
     archive: str | Path,
     *,
-    model: NAFNetSmall,
+    model: torch.nn.Module,
     discriminator: PatchDiscriminator,
     lpips,
     device: torch.device,
@@ -230,7 +237,7 @@ def train(
     if epochs < 1 or batch_size < 1:
         raise ValueError("epochs and batch size must be positive")
     torch.manual_seed(seed)
-    random.seed(seed)
+    rng = random.Random(seed)
     dataset = PairTarDataset(archive, "train")
     validation = PairTarDataset(archive, "validation")
     model.to(device)
@@ -260,21 +267,21 @@ def train(
     step = int(resume_checkpoint.get("step", 0)) if resume_checkpoint else 0
     for epoch in range(first_epoch, epochs + 1):
         model.train()
-        for preset in buckets:
-            indices = buckets[preset].copy()
-            random.shuffle(indices)
+        for bucket in buckets.values():
+            indices = bucket.copy()
+            rng.shuffle(indices)
             for start in range(0, len(indices), batch_size):
                 rows = [dataset[index] for index in indices[start : start + batch_size]]
                 source = torch.stack([row["input"] for row in rows]).to(device)
                 target = torch.stack([row["clean"] for row in rows]).to(device)
                 preset_batch = [row["preset"] for row in rows]
                 source_rgb, target_rgb = _as_rgb(source), _as_rgb(target)
-                source_rgb, target_rgb = zip(*[
-                    _augment(source_rgb[i], target_rgb[i], rng=random, palette=palette)
+                sources, targets = zip(*[
+                    _augment(source_rgb[i], target_rgb[i], rng=rng, palette=palette)
                     for i in range(len(rows))
                 ])
-                source_rgb = torch.stack(source_rgb)
-                target_rgb = torch.stack(target_rgb)
+                source_rgb = torch.stack(sources)
+                target_rgb = torch.stack(targets)
                 optimizer.zero_grad(set_to_none=True)
                 discriminator_optimizer.zero_grad(set_to_none=True)
                 with autocast:
@@ -333,7 +340,7 @@ def main() -> None:
     discriminator = PatchDiscriminator().to(device)
     checkpoint = None
     if args.resume:
-        checkpoint = torch.load(args.resume, map_location=device, weights_only=False)
+        checkpoint = torch.load(args.resume, map_location=device, weights_only=True)
         model.load_state_dict(checkpoint["model"])
         discriminator.load_state_dict(checkpoint["discriminator"])
     lpips = load_lpips(args.lpips_bundle, args.lpips_manifest, device)

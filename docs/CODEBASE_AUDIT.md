@@ -1,10 +1,11 @@
 # Pixel16 Studio · merged v1 and M6 audit
 
-**BLOCKED** for commercial release and paid training. Local v1 conversion passed. Snapshot `7ec6f272` after the two non-fast-forward merges, before Wave 3 changes.
+**BLOCKED** for commercial release and paid training. Local v1 conversion and M7 CPU backend/YuNet verification passed. Snapshot `7ec6f272` after the two non-fast-forward merges; M7 backend/security updates mark `01`, `02`, `16`, and `S1` resolved.
 
-| CRITICAL | HIGH | MEDIUM | LOW |
-| ---: | ---: | ---: | ---: |
-| 2 | 6 | 6 | 2 |
+| Snapshot / Open | CRITICAL | HIGH | MEDIUM | LOW |
+| --- | ---: | ---: | ---: | ---: |
+| Snapshot `7ec6f272` | 2 | 6 | 6 | 2 |
+| Remaining open (+ M7 security `S2`–`S3`) | 0 | 6 | 8 | 1 |
 
 The studio converts a PNG or JPEG to palette-limited pixel art and offers gallery avatars for registration. The offline pipeline builds supervised pairs for an optional student. Assumed load is one local API worker, overlapping uploads from a few tabs and one operator launching one GPU job. Critical findings can waste a paid run even with correctly prepared inputs. Counts describe the audited snapshot.
 
@@ -12,8 +13,8 @@ The studio converts a PNG or JPEG to palette-limited pixel art and offers galler
 
 | ID | Severity | Category | Owner | File:Line | Concrete issue | Minimal recommended fix |
 | --- | --- | --- | --- | --- | --- | --- |
-| 01 | CRITICAL | Colab startup | Codex | `ml/colab_job.py:40-55`, `ml/COLAB_RUNBOOK.md:10`, `ml/requirements-colab.txt:3-10`, `engine/export.py:5` | With the documented relative `pairs.tar` and cwd `/content`, generation writes under `/content/m6` then training opens `/content/pairs.tar` after paying for all teacher calls. A clean runtime also lacks the imported `png` dependency. | Resolve the dataset once for both calls and pin PyPNG in Colab. |
-| 02 | CRITICAL | Compute cleanup | Codex | `ml/COLAB_RUNBOOK.md:21-33` | If stop returns success but listing sessions fails, the conditional pipeline is false and cleanup exits zero without confirming absence. An outstanding session can go unnoticed. | Check listing status separately and fail closed on error or a remaining job. Retain EXIT, INT and TERM traps. |
+| 01 | CRITICAL | Colab startup | Codex | `ml/colab_job.py:40-55`, `ml/COLAB_RUNBOOK.md:10`, `ml/requirements-colab.txt:3-10`, `engine/export.py:5` | **RESOLVED** — With the documented relative `pairs.tar` and cwd `/content`, generation previously wrote under `/content/m6` then training opened `/content/pairs.tar`; `pypng` was also missing. | Resolved: `ml/colab_job.py` resolves `dataset = local_path(config["dataset"])` once for both calls and `ml/requirements-colab.txt` pins `pypng==0.20220715.0`. |
+| 02 | CRITICAL | Compute cleanup | Codex | `ml/COLAB_RUNBOOK.md:21-33` | **RESOLVED** — If stop returned success while listing sessions failed, the conditional pipeline exited zero without confirming absence. | Resolved: `ml/COLAB_RUNBOOK.md` checks `colab sessions` exit status separately and fails closed on listing error or remaining session while keeping `EXIT`/`INT`/`TERM` traps. |
 | 03 | HIGH | Asset rights | Antigravity | `assets/predefined-avatars/PROVENANCE.md:13-16`, `assets/predefined-avatars/catalog.json:35`, `contracts/mock_responses.json:42` | Registration exposes `dhaba-teapot.png` with Sweetie 16 despite pending rights. Decoding found eight opaque colors outside DuoKhata. | Remap the PNG to DuoKhata, update hash and catalog, coordinate the frozen mock with Codex. |
 | 04 | HIGH | Provenance | Codex | `ml/gen_pairs.py:41-54,257-264`, `ml/train_student.py:71-80` | Calling `_verify_source({"license":"CC0-1.0"})` succeeds with no source evidence. The archive drops the required Open Images image ID. LPIPS accepts omitted training data when the license field alone is present. | Require evidence and identified lineage, preserve the image ID and control provenance in the tar. |
 | 05 | HIGH | Target quality | Codex | `ml/teachers.py:139-148`, `ml/gen_pairs.py:69-76,222-232` | A 512² teacher avatar goes into a 32² target at 16× reduction. There is no 1.5× guard for already pixelated art. A size mismatch adds Lanczos before collapse. SSIM alone cannot certify retained texels. | Separate photographic inputs from pixel targets. Reject oversized pixel targets and misregistered teacher output before resampling. |
@@ -27,11 +28,11 @@ The studio converts a PNG or JPEG to palette-limited pixel art and offers galler
 | 13 | MEDIUM | CPU latency | Codex | `AI_MEMORY.md:86`, `engine/spatial.py:53-65`, `engine/color.py:54-57` | B04 measured 980.72 ms p95 on 768×432 scenes over 20 warm requests. Four full-resolution neighbor passes and a distance stack per palette are concrete allocation sites. | Profile the same fixture before optimizing. Compare peak RSS and p95 with byte-identical exports. |
 | 14 | MEDIUM | Dependency policy | Antigravity | `web/package-lock.json:61-66,3011-3030` | The lock includes ISC lru-cache and CC-BY-4.0 caniuse-lite in dev tooling. Both fall outside the literal repository allowlist. Neither label itself indicates noncommercial use. | Document reviewed tooling exceptions or replace the affected dependency chains before claiming full clearance. |
 | 15 | LOW | Task index | Codex | `.agent/tasks.json:60,72,84,94`, `AI_MEMORY.md:34-36` | TASK-05 still says false after the M5 live verdict. Automation sees an unmet M7 dependency. M6 has only CPU proof. | Reconcile M4/M5 evidence at owner sync and leave M6 pending until trained evidence exists. |
-| 16 | LOW | Test isolation | Codex | `tests/test_api.py:56-58,122` | Installing YuNet breaks the all-false health assertion. Installing a working segmenter makes unconditional 503 dependent on the machine. | Inject empty adapters in absence tests and verify installed capabilities separately. |
+| 16 | LOW | Test isolation | Codex | `tests/test_api.py:56-58,122` | **RESOLVED** — Installing YuNet broke the all-false health assertion, and installing a working segmenter could affect unconditional 503 tests. | Resolved: `tests/test_api.py` monkeypatches empty `framing.Models()` and `student = None` in absence/input tests, and `tests/test_neural_gate.py` covers neural adapters in isolation. |
 
 ## Colab launch readiness gate
 
-**Do not allocate.** Resolve 01–02, 04–06, 08 and 12 before spending units. Address 10–11 before a full run or release decision.
+**Do not allocate.** `01`–`02` are resolved; resolve `04`–`06`, `08` and `12` before spending units. Address `10`–`11` before a full run or release decision. (`ml/gen_pairs.py` only enforces `min_pairs`, with no `max_pairs` cap yet.)
 
 - Supply reviewed SDXL-Lightning four-step base and UNet with Open RAIL++-M evidence, matching Apache-2.0 T2I-Adapter, DINOv2-S/14 bundle and verified LPIPS weights, training lineage and importable factory. Supply all digest manifests. No model or dataset is bundled.
 - Stage local JSONL with image, matching Canny or depth control, depth derivation where used, preset, identity group and rights evidence. Open Images V7 needs per-photo CC-BY-2.0 verification, ID, source and license URLs and attribution. Exclude annotations and registration photos. Use verified CC0-1.0 Kenney assets. No source downloader is in `ml/gen_pairs.py:288-302`.
@@ -45,3 +46,21 @@ The studio converts a PNG or JPEG to palette-limited pixel art and offers galler
 - FastAPI OPTIONS probes accepted localhost:5173 and 127.0.0.1:4173 and rejected an unrelated origin. The six catalog rows equal the mock. All six PNG SHA-256 values and binary alpha checks passed. The three mode strings, SSIM range and latency match `contracts/api_contract.json:259-266` and `web/src/lib/validation.ts:91-110`. Merged serving still hardcodes v1 at `api/main.py:53,102` pending M7.
 - Inspected the CPU smoke ONNX initializers. Output norm and RGB head stayed FP32. Other converted Conv weights are FP16 storage cast back for FP32 computation. Training augmentation uses flips, palette swaps and nearest crop expansion at `ml/train_student.py:182-212`. No blur, free rotation or JPEG augmentation found.
 - Scanned tracked paths and prohibited names in runtime code, scripts, tests, manifests and assets. Found no bundled prohibited weights or datasets. Denylists and rejection tests are intentional. Findings 03, 04 and 14 prevent blanket clearance. Ignored build caches and decoder output stayed unstaged. UI worktree already had untracked `web/.reticle/flows/`. No UI edits, fresh browser run, independent historical art attribution review, exhaustive transitive license certification, cloud training or GPU benchmarks.
+
+## Security & Supply-Chain Audit (M7 Backend + Weights)
+
+**Verdict:** **CAUTION** — Safe for local v1/M7 CPU inference with pinned YuNet weights; hold paid Colab training and commercial/v2 release until open HIGH findings (`03`–`08`) and guardrails `S2`–`S3` are resolved.
+
+**Method:** `skillspector` CLI is not installed on the host. Completed a manual static pattern scan (`rg`) and line-by-line semantic review across `scripts/fetch_weights.py`, `engine/weights.py`, `engine/neural.py`, `engine/export.py`, `engine/framing.py`, `api/upload.py`, `api/main.py`, `api/decoder/src/main.rs`, and `ml/*.py`. No untrusted external scripts were executed.
+
+| Surface | Status | Review summary |
+| --- | --- | --- |
+| `scripts/fetch_weights.py`, `engine/weights.py` | PASS | HTTPS-only pinned URLs with explicit runtime `https://` scheme guard; exact byte-size cap during streaming download plus pinned SHA-256 verification before atomic `temp.replace()` and before `onnxruntime` load; zero path traversal (`RELEASES` dict keys only); License Firewall clean (MIT YuNet pinned commit `48b10fa5...`, optional Apache-2.0 IS-Net; zero RMBG/AnimeGAN/WuZongWei/`pixel-art-xl`/FFHQ/CelebA/ImageNet). |
+| `api/upload.py`, `api/main.py`, `api/decoder/src/main.rs` | PASS (`#07` open) | 10 MiB file cap + 64 KiB multipart overhead, streamed `bounded()` body check, `max_files=1`/`max_fields=9`/`max_part_size=256`, duplicate field rejection, PNG/JPEG magic-byte + trailer + APNG rejection, 16.77 MP dimension cap before full decode in Rust, 15 s timeout, list-argv `subprocess.run([DECODER])` with `shell=False` (zero shell injection), strict loopback-only CORS (`127.0.0.1`/`localhost` ports `5173`/`4173`), `docs_url=None`, `Cache-Control: no-store`. Concurrent 4096² float64 memory peak remains open under HIGH `#07`. |
+| `engine/neural.py`, `ml/*.py` | CAUTION (`S2`–`S3`) | No hardcoded tokens/secrets and no `eval`/`exec`/`os.system`; `ml/stage_colab.py` blocks tar path traversal and special/link entries; `PairTarDataset` reads in memory without extracting to disk. |
+
+| ID | Severity | Status | Location | Finding and remediation |
+| --- | --- | --- | --- | --- |
+| S1 | HIGH | **RESOLVED** | `ml/colab_job.py:51`, `ml/train_student.py:343`, `ml/export_onnx.py:127`, `tests/test_ml_pipeline.py:179` | `torch.load(..., weights_only=False)` allowed arbitrary pickle execution on untrusted checkpoints. Switched all four calls to `weights_only=True` and verified against saved `train()` checkpoints. |
+| S2 | MEDIUM | OPEN | `engine/neural.py:92-120` | `load_student()` loads `models/student_fp16.onnx` without a pinned SHA-256 digest check (unlike YuNet/IS-Net via `engine.weights.verified`). No exposure while `student_fp16.onnx` is absent; pin its SHA-256 and byte length in `engine/weights.py` before promoting a trained M6 student. |
+| S3 | MEDIUM | OPEN | `ml/train_student.py:91-96` | `load_lpips()` imports `manifest["factory"]` via `importlib.import_module`. Only pass human-reviewed offline `lpips_manifest` files (never untrusted manifests). |

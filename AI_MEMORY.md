@@ -34,7 +34,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 also uses `CODE
 | M4 · registration | BUILT_MOCK_VERIFIED | Antigravity | feat/antigravity-ui / 7498445 | tsc + eslint + vite build + 13 vitest + 4 playwright PASS |
 | M5 · live | VERIFIED_LIVE | Antigravity | feat/m5-live-reticle / 4c9a3fd | Reticle 21/21 verified:yes + gate PASS + 13 vitest + 4 playwright + 7 pytest |
 | M6 · distillation | CODE_AND_SMOKE_VERIFIED_READY_FOR_COLAB | Codex | feat/m6-ml-student / 4c9a3fd6 | 81 tests passed with warnings as errors; CPU train/export/ONNX Runtime parity passed; Colab remains gated on reviewed bundles and CTO sign-off |
-| M7 · integration | TODO | shared | feat/codex-backend / 66634eb | pytest + Reticle pending |
+| M7 · integration | IN_PROGRESS | shared | feat/m7-neural-and-weights | YuNet SHA-256 verified (health yunet:true), neural fallback gate + 96 pytest PASS (0 warnings), Security Audit CAUTION (S1 weights_only=True resolved); UI polish + trained student pending |
 
 ## 4. Decisions and invariants · append only
 
@@ -92,6 +92,8 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
 - B06 | Codex → both | M5 + M6 | MERGED | Local-only master has no upstream. Preserved M5 live and M6 smoke verdicts and both handoffs. | b0e0ba5 + 50bb7a1, no conflict markers.
 
 - B07 | Codex → both | merged audit | BLOCKED | docs/CODEBASE_AUDIT.md, 2 CRITICAL and 6 HIGH. Owner: Antigravity 03, 09, 14. Coordinate teapot catalog and mock. | Local-only 7ec6f272, python -m pytest -W error -q passed 81, Graphify 712 nodes / 1514 edges.
+
+- B08 | Antigravity → both | M7 backend + security | VERIFIED_BACKEND | Finalized YuNet weights, neural fallback gate (`v1_deterministic` / `v2_neural` / byte-identical `v1_fallback`), `ruff` + `mypy` cleanup, `weights_only=True` across all `torch.load` calls, and HTTPS URL guard in `scripts/fetch_weights.py`. Security Audit Verdict: `CAUTION` (IDs `01`, `02`, `16`, and `S1` resolved; open `S2` student SHA-256 pin before v2 promotion, `S3` LPIPS factory review). `colab` CLI absent; `ml/gen_pairs.py` enforces `min_pairs` only (no `max_pairs` yet, `#08` open). Next `Owner: Antigravity` audit IDs for `feat/m7-ui-polish`: `03` (HIGH: remap `dhaba-teapot.png` from Sweetie 16 to DuoKhata-32 + update catalog/mock), `09` (MEDIUM: disable uncleared palettes in live UI with rights hint), `14` (MEDIUM: document or replace ISC `lru-cache` / CC-BY-4.0 `caniuse-lite` dev tooling exception). | `pytest -W error -q`: 96 passed in 18.86s; `ruff` clean; `mypy` core/ml/all clean; live `/api/v1/health`: `{"yunet":true,"cutout":false,"nafnet_student_v2":false}`; `api_smoke.py` PASS (avatar p95 33.11 ms, icon 7.07 ms, scene 422.08 ms) @ base `a511d39`
 
 ## 6. Sync protocol
 

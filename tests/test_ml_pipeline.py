@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import json
 import io
+import json
 import tarfile
 
 import numpy as np
@@ -10,12 +10,12 @@ import torch
 from PIL import Image, ImageDraw
 from torch import nn
 
+from engine.color import brand
 from ml.export_onnx import export_model
 from ml.gen_pairs import generate_pairs
 from ml.losses import LPIPSFeatureDistance, PatchDiscriminator, distillation_loss
 from ml.model import NAFNetSmall, parameter_count
 from ml.train_student import train
-from engine.color import brand
 
 
 class TinyLPIPSFeatures(nn.Module):
@@ -118,7 +118,9 @@ def test_pair_tar_exact_dedupe_and_license_firewall(tmp_path):
     assert result["accepted"] == 1
     assert result["rejected"]["exact_pixel_duplicate"] == 1
     with tarfile.open(archive, "r:") as stream:
-        records = [json.loads(line) for line in stream.extractfile("pairs.jsonl").read().decode().splitlines()]
+        member = stream.extractfile("pairs.jsonl")
+        assert member is not None
+        records = [json.loads(line) for line in member]
     assert records[0]["split"] in {"train", "validation", "test"}
     assert {"input", "source", "teacher", "clean"} == set(records[0]["files"])
     entry["license"] = "All Rights Reserved"
@@ -174,5 +176,5 @@ def test_training_loop_reports_all_preset_floors_and_saves_resumable_state(tmp_p
     assert set(report["validation"]["by_preset"]["avatar"]) == {
         "lpips", "ssim", "palette_accuracy", "ssim_floor", "structural_pass"
     }
-    checkpoint = torch.load(tmp_path / "checkpoints/student-epoch-005.pt", weights_only=False)
+    checkpoint = torch.load(tmp_path / "checkpoints/student-epoch-005.pt", weights_only=True)
     assert {"optimizer", "discriminator_optimizer", "scheduler", "scaler"} <= checkpoint.keys()

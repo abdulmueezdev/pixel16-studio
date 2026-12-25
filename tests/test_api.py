@@ -52,6 +52,8 @@ def post(preset="avatar", data=None, mime="image/png", extras=(), **changes):
 
 
 def test_routes(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "models", main.framing.Models())
+    monkeypatch.setattr(main, "student", None)
     assert client.get("/openapi.json").json() == upload.CONTRACT
     assert check(client.get("/api/v1/health"), 200) == dict.fromkeys(
         MOCK["health"], False
@@ -106,6 +108,7 @@ def chunk(name, data):
 
 
 def test_inputs(monkeypatch):
+    monkeypatch.setattr(main, "models", main.framing.Models())
     png = image("avatar")
     huge = (
         png[:8] + chunk(b"IHDR", struct.pack(">II", 4097, 4096) + png[24:29]) + png[33:]
