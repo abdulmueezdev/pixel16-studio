@@ -91,6 +91,8 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
 
 - B06 | Codex → both | M5 + M6 | MERGED | Local-only master has no upstream. Preserved M5 live and M6 smoke verdicts and both handoffs. | b0e0ba5 + 50bb7a1, no conflict markers.
 
+- B07 | Codex → both | merged audit | BLOCKED | docs/CODEBASE_AUDIT.md, 2 CRITICAL and 6 HIGH. Owner: Antigravity 03, 09, 14. Coordinate teapot catalog and mock. | Local-only 7ec6f272, python -m pytest -W error -q passed 81, Graphify 712 nodes / 1514 edges.
+
 ## 6. Sync protocol
 
 1. Read memory and graph before source. Check clean ownership, branch and upstream. Mandatory `git pull --rebase` before editing on the shared branch, then re-read changed memory and graph. On the initial local-only branch without upstream, record this exception and use local HEAD. No remote is configured at bootstrap. No unsolicited remote changes or pushes.
