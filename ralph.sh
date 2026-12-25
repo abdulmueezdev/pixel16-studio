@@ -370,6 +370,17 @@ Read the whole file first, then follow it exactly."
     exit $EXIT_COMPLETE
   fi
 
+  # --once is also used as a single-task smoke gate. Task prompts end with a
+  # TASK-*:DONE signal rather than the session-level COMPLETE signal, so treat
+  # that successful task as complete when the caller explicitly requested one
+  # iteration. Without this, a clean one-task run is misreported as maxed out.
+  if [ "$ONCE_FLAG" = true ] && echo "$SIGNAL_TEXT" | grep -qE "$PROMISE_TASK_DONE_PATTERN"; then
+    echo ""
+    echo -e "  ✅ ${GR}Single-task run completed successfully${R}"
+    display_session_step_totals
+    exit $EXIT_COMPLETE
+  fi
+
   # Check for BLOCKED tag - agent needs human help
   if has_blocked_tag "$SIGNAL_TEXT"; then
     BLOCKED_REASON=$(extract_blocked_reason "$SIGNAL_TEXT")
