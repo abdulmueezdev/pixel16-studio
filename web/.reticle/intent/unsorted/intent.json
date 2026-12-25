@@ -1,0 +1,97 @@
+{
+  "intents": {
+    "inline:uploading-a-png-file-populates-the-source-previe-d8707a83": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "contains": "live-portrait.png",
+            "kind": "text",
+            "visible": true
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798167078917,
+      "id": "inline:uploading-a-png-file-populates-the-source-previe-d8707a83",
+      "provenBy": {
+        "at": 1798167080410,
+        "grade": "presence",
+        "runId": "drive-fad8783f106384c1",
+        "verdictId": "reticle_act_and_wait:1798167080410"
+      },
+      "state": "proved",
+      "statement": "Uploading a PNG file populates the source preview and enables Convert to 16-Bit.",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/PhotoDropzone.tsx"
+        ]
+      },
+      "updatedAt": 1798167080440
+    },
+    "live-avatar-convert": {
+      "declaredAt": 1798167064554,
+      "id": "live-avatar-convert",
+      "state": "declared",
+      "statement": "Uploading a PNG portrait in Live mode posts to /api/v1/convert, returns HTTP 200 with Zero-Mixel and Binary Alpha passing, and renders the crisp pixelated 32x32 avatar sprite with no console errors.",
+      "status": "proposed",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798167097669
+    },
+    "live-export-confirm": {
+      "declaredAt": 1798167064554,
+      "id": "live-export-confirm",
+      "state": "declared",
+      "statement": "Export buttons (1x Native PNG, 4x Crisp PNG, .hex Palette, Manifest JSON) and Use as Registration Avatar work on a live converted avatar and render the confirmed registration receipt with zero console errors.",
+      "status": "proposed",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/PixelStage.tsx"
+        ]
+      },
+      "updatedAt": 1798167201726
+    },
+    "live-gallery-select": {
+      "declaredAt": 1798167064554,
+      "id": "live-gallery-select",
+      "state": "declared",
+      "statement": "Predefined Pixel Avatars loads all 6 sprites from /api/v1/avatars/predefined and confirms the chosen stable avatar ID with zero POST /api/v1/convert calls and zero console errors.",
+      "status": "proposed",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/RegistrationReceipt.tsx"
+        ]
+      },
+      "updatedAt": 1798167289967
+    },
+    "live-preset-palette-switch": {
+      "declaredAt": 1798167064554,
+      "id": "live-preset-palette-switch",
+      "state": "declared",
+      "statement": "Switching to UI Icon or Scene Banner with an allowed palette triggers live HTTP 200 reconversion with color count within budget; requesting a license-blocked palette (Endesga 32) surfaces HTTP 422 cleanly without crashing and recovers on DuoKhata-32.",
+      "status": "proposed",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798167111071
+    }
+  },
+  "subject": "unsorted",
+  "version": 1
+}
