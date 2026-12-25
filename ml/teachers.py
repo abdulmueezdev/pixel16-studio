@@ -77,9 +77,15 @@ class SDXLLightningAdapterTeacher:
         adapter_kind: str,
         dtype: str = "float16",
         device: str = "cuda",
+        strength: float = 0.40,
+        adapter_conditioning_scale: float = 0.80,
     ) -> None:
         if adapter_kind not in {"canny", "depth"}:
             raise ValueError("T2I-Adapter kind must be canny or depth")
+        if not 0.0 < strength <= 1.0:
+            raise ValueError("teacher SDEdit strength must be in (0, 1]")
+        if not 0.0 < adapter_conditioning_scale <= 2.0:
+            raise ValueError("adapter_conditioning_scale must be in (0, 2]")
         verify_artifact_manifest(unet_checkpoint, "CreativeML Open RAIL++-M")
         base_manifest = verify_directory_manifest(base_dir, base_license_manifest, "CreativeML Open RAIL++-M")
         adapter_manifest = verify_directory_manifest(adapter_dir, adapter_license_manifest, "Apache-2.0")
@@ -100,29 +106,50 @@ class SDXLLightningAdapterTeacher:
             raise RuntimeError("teacher generation requires the optional diffusers stack") from exc
 
         torch_dtype = getattr(torch, dtype)
+        use_fp16_variant = dtype in {"float16", "bfloat16"}
+        adapter_variant = (
+            "fp16"
+            if use_fp16_variant and (Path(adapter_dir) / "diffusion_pytorch_model.fp16.safetensors").is_file()
+            else None
+        )
+        base_variant = (
+            "fp16"
+            if use_fp16_variant and (Path(base_dir) / "vae" / "diffusion_pytorch_model.fp16.safetensors").is_file()
+            else None
+        )
         base_unet_config = json.loads((Path(base_dir) / "unet" / "config.json").read_text())
         adapter = T2IAdapter.from_pretrained(
-            str(adapter_dir), torch_dtype=torch_dtype, local_files_only=True
+            str(adapter_dir), torch_dtype=torch_dtype, variant=adapter_variant, local_files_only=True
         )
-        unet = UNet2DConditionModel.from_config(base_unet_config).to(device=device, dtype=torch_dtype)
-        unet.load_state_dict(load_file(str(unet_checkpoint), device=device), strict=True)
+        unet = UNet2DConditionModel.from_config(base_unet_config)
+        # Load UNet weights on CPU before casting to avoid transient GPU VRAM spikes.
+        unet.load_state_dict(load_file(str(unet_checkpoint), device="cpu"), strict=True)
+        unet = unet.to(device=device, dtype=torch_dtype)
         self.pipeline = StableDiffusionXLAdapterPipeline.from_pretrained(
             str(base_dir),
             unet=unet,
             adapter=adapter,
             torch_dtype=torch_dtype,
+            variant=base_variant,
             local_files_only=True,
         ).to(device)
+        # Upcast SDXL VAE under fp16 (T4 fallback) to prevent black/NaN decodes.
+        if dtype == "float16":
+            self.pipeline.vae.to(dtype=torch.float32)
         self.pipeline.scheduler = EulerDiscreteScheduler.from_config(
             self.pipeline.scheduler.config, timestep_spacing="trailing"
         )
         self.adapter_kind = adapter_kind
+        self.strength = float(strength)
+        self.adapter_conditioning_scale = float(adapter_conditioning_scale)
         self.provenance = {
             "base": {key: base_manifest.get(key) for key in ("artifact", "source_url", "revision", "license", "files")},
             "lightning_unet": {key: json.loads(Path(str(unet_checkpoint) + ".license.json").read_text()).get(key)
                                for key in ("artifact", "source_url", "revision", "license", "sha256")},
             "adapter": {key: adapter_manifest.get(key) for key in ("artifact", "source_url", "revision", "license", "files")},
             "adapter_kind": adapter_kind,
+            "strength": self.strength,
+            "adapter_conditioning_scale": self.adapter_conditioning_scale,
         }
 
     def generate(
@@ -133,23 +160,79 @@ class SDXLLightningAdapterTeacher:
         prompt: str,
         seed: int,
     ) -> Image.Image:
+        import numpy as np
         import torch
 
         if control.size != source.size:
             raise ValueError(
                 f"control size {control.size} does not match source size {source.size}"
             )
-        generator = torch.Generator(device=self.pipeline._execution_device).manual_seed(seed)
-        image = self.pipeline(
-            prompt=prompt,
-            image=control.convert("RGB"),
-            num_inference_steps=4,
-            guidance_scale=0.0,
-            adapter_conditioning_scale=0.7,
-            generator=generator,
-            height=source.height,
-            width=source.width,
-        ).images[0]
+        device = self.pipeline._execution_device
+        generator = torch.Generator(device=device).manual_seed(seed)
+        if 0.0 < self.strength < 1.0:
+            with torch.inference_mode():
+                prompt_embeds, _, pooled_prompt_embeds, _ = self.pipeline.encode_prompt(
+                    prompt=prompt,
+                    device=device,
+                    num_images_per_prompt=1,
+                    do_classifier_free_guidance=False,
+                )
+                unet_dtype = self.pipeline.unet.dtype
+                vae_dtype = self.pipeline.vae.dtype
+                prompt_embeds = prompt_embeds.to(device=device, dtype=unet_dtype)
+                pooled_prompt_embeds = pooled_prompt_embeds.to(device=device, dtype=unet_dtype)
+                h, w = source.height, source.width
+                add_time_ids = torch.tensor([[h, w, 0, 0, h, w]], device=device, dtype=unet_dtype)
+                src_arr = np.asarray(source.convert("RGB"), dtype=np.float32) / 127.5 - 1.0
+                src_tensor = torch.from_numpy(src_arr).permute(2, 0, 1).unsqueeze(0).to(device=device, dtype=vae_dtype)
+                init_latents = self.pipeline.vae.encode(src_tensor).latent_dist.mean * self.pipeline.vae.config.scaling_factor
+                init_latents = init_latents.to(device=device, dtype=unet_dtype)
+                ctrl_arr = np.asarray(control.convert("RGB"), dtype=np.float32) / 255.0
+                ctrl_tensor = torch.from_numpy(ctrl_arr).permute(2, 0, 1).unsqueeze(0).to(
+                    device=device, dtype=self.pipeline.adapter.dtype
+                )
+                adapter_state = [
+                    state.to(dtype=unet_dtype) * self.adapter_conditioning_scale
+                    for state in self.pipeline.adapter(ctrl_tensor)
+                ]
+                scheduler = self.pipeline.scheduler
+                scheduler.set_timesteps(4, device=device)
+                scheduler._step_index = None
+                timesteps = scheduler.timesteps
+                start_idx = max(
+                    0,
+                    min(len(timesteps) - 1, len(timesteps) - max(1, round(len(timesteps) * self.strength))),
+                )
+                noise = torch.randn(init_latents.shape, generator=generator, device=device, dtype=unet_dtype)
+                latents = scheduler.add_noise(init_latents, noise, timesteps[start_idx : start_idx + 1])
+                for t in timesteps[start_idx:]:
+                    latent_input = scheduler.scale_model_input(latents, t)
+                    noise_pred = self.pipeline.unet(
+                        latent_input,
+                        t,
+                        encoder_hidden_states=prompt_embeds,
+                        down_intrablock_additional_residuals=[state.clone() for state in adapter_state],
+                        added_cond_kwargs={"text_embeds": pooled_prompt_embeds, "time_ids": add_time_ids},
+                    ).sample
+                    latents = scheduler.step(noise_pred, t, latents, return_dict=False)[0]
+                decoded = self.pipeline.vae.decode(
+                    (latents / self.pipeline.vae.config.scaling_factor).to(dtype=vae_dtype), return_dict=False
+                )[0]
+                if not bool(torch.isfinite(decoded).all()):
+                    raise ValueError("teacher decoded non-finite image")
+                pixels = (decoded[0].float().clamp(-1.0, 1.0) * 0.5 + 0.5).permute(1, 2, 0).cpu().numpy()
+                image = Image.fromarray(np.rint(pixels * 255.0).astype(np.uint8))
+        else:
+            image = self.pipeline(
+                prompt=prompt,
+                image=control.convert("RGB"),
+                num_inference_steps=4,
+                guidance_scale=0.0,
+                adapter_conditioning_scale=self.adapter_conditioning_scale,
+                generator=generator,
+                height=source.height,
+                width=source.width,
+            ).images[0]
         if image.size != source.size:
             raise ValueError(
                 f"teacher output size {image.size} does not match expected {source.size}"
@@ -176,4 +259,6 @@ def load_teacher(config: dict, root: str | Path | None = None) -> SDXLLightningA
         adapter_kind=config["adapter_kind"],
         dtype=config.get("dtype", "float16"),
         device=config.get("device", "cuda"),
+        strength=float(config.get("strength", 0.40)),
+        adapter_conditioning_scale=float(config.get("adapter_conditioning_scale", 0.80)),
     )

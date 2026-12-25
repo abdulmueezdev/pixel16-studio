@@ -112,7 +112,10 @@ class NAFNetSmall(nn.Module):
         )
         self.middle = nn.Sequential(*(NAFBlock(channels[-1]) for _ in range(middle_blocks)))
         self.up = nn.ModuleList(
-            nn.Sequential(nn.Conv2d(channels[i + 1], channels[i] * 4, 1), nn.PixelShuffle(2))
+            nn.Sequential(
+                nn.Upsample(scale_factor=2, mode="nearest"),
+                nn.Conv2d(channels[i + 1], channels[i], 3, padding=1),
+            )
             for i in reversed(range(3))
         )
         self.decoder = nn.ModuleList(
@@ -122,6 +125,10 @@ class NAFNetSmall(nn.Module):
         self.film = nn.ModuleList(PresetFiLM(16, c) for c in channels)
         self.output_norm = LayerNorm2d(width)
         self.rgb_head = nn.Conv2d(width, 3, 3, padding=1)
+        # Zero-init residual head so epoch 0 starts at exact input identity.
+        nn.init.zeros_(self.rgb_head.weight)
+        if self.rgb_head.bias is not None:
+            nn.init.zeros_(self.rgb_head.bias)
 
     @staticmethod
     def _preset_ids(preset: str | int | torch.Tensor, batch: int, device: torch.device):
@@ -169,7 +176,8 @@ class NAFNetSmall(nn.Module):
             level = len(self.up) - index - 1
             x = up(x) + skips[level]
             x = self.film[level](block(x), condition)
-        result = torch.sigmoid(self.rgb_head(self.output_norm(x)))
+        delta = self.rgb_head(self.output_norm(x))
+        result = torch.clamp(image + delta, 0.0, 1.0)
         return result[..., :original_h, :original_w]
 
 

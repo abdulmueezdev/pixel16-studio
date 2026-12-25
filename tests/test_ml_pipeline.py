@@ -46,12 +46,14 @@ def test_nafnet_small_parameters_and_preset_shapes():
     count = parameter_count(model)
     assert 4_000_000 <= count <= 5_000_000
     assert abs(count - 4_460_000) < 350_000
+    assert not any(isinstance(module, nn.PixelShuffle) for module in model.modules())
     assert all(isinstance(module.norm, nn.LayerNorm) for module in model.modules()
                if module.__class__.__name__ == "LayerNorm2d")
     image = torch.rand(1, 3, 17, 19)
     with torch.inference_mode():
         outputs = [model(image, preset) for preset in ("avatar", "icon", "scene")]
     assert all(output.shape == image.shape for output in outputs)
+    assert all(torch.allclose(output, image, atol=1e-6) for output in outputs)
     ids = torch.tensor([0, 1, 2])
     batch = torch.rand(3, 3, 16, 24)
     with torch.inference_mode():
@@ -97,7 +99,7 @@ def test_cpu_one_step_and_fp16_onnx_runtime_parity(tmp_path):
     report = export_model(model, output, height=16, width=24)
     assert report["params"] == parameter_count(model)
     assert report["fp16_conv_tensors"] > 0
-    assert report["bytes"] == output.stat().st_size
+    assert report["bytes"] == output.stat().st_size <= 12_000_000
     assert report["parity"]["allclose"] is True
 
 
@@ -335,6 +337,8 @@ def test_training_loop_reports_real_v1_baseline_and_parity(tmp_path):
         checkpoint_dir=tmp_path / "checkpoints",
     )
     assert report["steps"] == 15
+    assert 1 <= report["best_epoch"] <= 5
+    assert (tmp_path / "checkpoints/student-best.pt").is_file()
     assert set(report["validation"]["by_preset"]) == {"avatar", "icon", "scene"}
     assert set(report["validation"]["by_preset"]["avatar"]) == {
         "lpips", "ssim", "palette_accuracy", "ssim_floor", "structural_pass"
