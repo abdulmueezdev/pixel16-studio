@@ -13,7 +13,7 @@ Every headless `codex exec` starts with discarded context. Read these instructio
 ## Execute and prove
 
 - Mark own memory row IN_PROGRESS. Enforce `$ponytail` with bounded reads, zero fluff, minimal owned diffs, reuse before abstraction. Inspect only needed spec, contract and research sections. No skipped validation, tests, accessibility, error handling, invariant or license gates.
-- Only MIT, Apache-2.0, BSD, CC0 and verified Open RAIL++-M with recorded provenance. Never use RMBG-1.4/2.0/3.0, AnimeGANv2/v3, WuZongWei6/Pixelization, FFHQ, CelebA, ImageNet or `nerijs/pixel-art-xl`. No secrets, heavy weights or private images in Git.
+- Enforce the **Commercial License Firewall**: only MIT, Apache-2.0, BSD, CC0 and verified Open RAIL++-M with recorded provenance. Never use RMBG-1.4/2.0/3.0, AnimeGANv2/v3, WuZongWei6/Pixelization, FFHQ, CelebA, ImageNet or `nerijs/pixel-art-xl`. No secrets, heavy weights or private images in Git.
 - Enforce all five rules in `docs/SYSTEM_SPEC.md`. Check integer nearest-neighbor Zero-Mixel, binary alpha, hue-shifted budget ≤K, Oklab matching and pixel craft without diffusion worms or pillow shading. Keep the frozen API. Request contract changes through memory.
 - Complete one spec and its tests. Run relevant pytest, lint/type checks, integration and smoke gates. Record actual commands, results and fixture evidence. Stop processes you started by PID. A failed or unavailable gate keeps passes false. Record BLOCKED with actionable reason in memory and end with `<promise>BLOCKED:specific failure</promise>`. For an irreversible scope or license decision end with `<promise>DECIDE:specific decision</promise>`. Never commit incomplete work.
 

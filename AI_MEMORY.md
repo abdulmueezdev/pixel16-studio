@@ -27,14 +27,14 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`. Branch/SHA records
 
 | Module | Status | Owner | Branch / SHA | Gate proof |
 | --- | --- | --- | --- | --- |
-| M0 · audit | TODO | Codex | feat/codex-backend / a64f466 | clean branch baseline pending |
-| M1 · core | TODO | Codex | feat/codex-backend / a64f466 | pytest and SSIM fixture calibration pending |
-| M2 · framing | TODO | Codex | feat/codex-backend / a64f466 | preset SSIM calibration pending |
-| M3 · API | TODO | Codex | feat/codex-backend / a64f466 | contract + p95 pending |
+| M0 · audit | TODO | Codex | feat/codex-backend / 66634eb | clean branch baseline pending |
+| M1 · core | TODO | Codex | feat/codex-backend / 66634eb | pytest and SSIM fixture calibration pending |
+| M2 · framing | TODO | Codex | feat/codex-backend / 66634eb | preset SSIM calibration pending |
+| M3 · API | TODO | Codex | feat/codex-backend / 66634eb | contract + p95 pending |
 | M4 · registration | TODO | Antigravity | feat/antigravity-ui / e722fa4 | mock build + a11y pending |
 | M5 · live | TODO | Antigravity | feat/antigravity-ui / e722fa4 | Reticle pending |
-| M6 · distillation | TODO | Codex host | feat/codex-backend / a64f466 | Google AI Pro included L4/T4 units; `google-colab-cli`, `colab stop`, session check pending |
-| M7 · integration | TODO | shared | feat/codex-backend / a64f466 | pytest + Reticle pending |
+| M6 · distillation | TODO | Codex host | feat/codex-backend / 66634eb | Google AI Pro included L4/T4 units; `google-colab-cli`, `colab stop`, session check pending |
+| M7 · integration | TODO | shared | feat/codex-backend / 66634eb | pytest + Reticle pending |
 
 ## 4. Decisions and invariants · append only
 
