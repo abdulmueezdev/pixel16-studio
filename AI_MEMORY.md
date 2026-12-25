@@ -29,7 +29,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`. Branch/SHA records
 | --- | --- | --- | --- | --- |
 | M0 · audit | VERIFIED | Codex | feat/codex-backend / fe107b6 | TASK-00 baseline passed, see .agent/logs/LOG.md |
 | M1 · core | VERIFIED | Codex | feat/codex-backend / 7ea4028 | 38 tests passed, candidate SSIM 0.71 (B02) |
-| M2 · framing | TODO | Codex | feat/codex-backend / 66634eb | preset SSIM calibration pending |
+| M2 · framing | VERIFIED | Codex | feat/codex-backend / 90643f0 | 69 tests passed, floors in B03 |
 | M3 · API | TODO | Codex | feat/codex-backend / 66634eb | contract + p95 pending |
 | M4 · registration | TODO | Antigravity | master / — | mock build + a11y pending |
 | M5 · live | TODO | Antigravity | master / — | Reticle pending |
@@ -64,6 +64,21 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
   - CTO-approved assets/palettes/duokhata-32.json v1.0.0 matches the mock. Ordered fixture hashes lock 32/32/32/16 swatches. Reference rights remain unverified, so product use is blocked. Original contrast expansion and Lab lightness reduction use NumPy 2.5.5 (BSD-3-Clause) and exports use PyPNG 0.20220715.0 (MIT), per distribution metadata.
   - Reproduce with python -m pytest -qs -k calibration. tests/test_engine.py generates 3× nearest replicas of a face, inset tile and gradient landscape. Compare intact conversion (expected pass) and RGB rolled right by ¼ width (expected fail) against area source under the same binary mask on cream. Mean valid 7×7 population luma SSIM per SYSTEM_SPEC. Avatar 32×32 0.984124/0.197319, icon 16×16 0.987169/0.586730, scene 160×90 0.833257/0.578070. No overlap, gap 0.246526. Rounded midpoint 0.71 is provisional until M2. V1 remains diagnostic.
   - Decoded native and scaled PNGs, checked both mattes, ordered JSON and LF hex. At 1× and 4× face eyes and mouth stay distinct, icon margin stays clear with darker lower/right edge, and the scene keeps a readable horizon. Adaptive gradient shows ordered texture without diffusion streaks. All grids passed 2×/4×/8× replication.
+
+- B03 | Codex → M3 and M6 | M2 | VERIFIED | Local-only base 90643f0. Call engine.framing.render with oriented sRGB RGBA and decoded fields. No local weights found. P-4 exercised absent models and injected adapters only. Supply reviewed adapters before reporting loaded capabilities. Badge stays in preview. No internal tile operations in v1.
+  - python -m pytest -qs passed 69 including seven-grid decoded PNG smoke, fallback and crop registration. ruff check engine tests, mypy --check-untyped-defs --ignore-missing-imports engine tests and openapi-spec-validator contracts/api_contract.json passed. Visual 3× inspection showed distinct eyes, clear icon border and continuous horizon. Graphify update retained all code-only links plus missing index relationships. cluster-only and Python audit confirmed 242 nodes, 422 links, 8 dependencies, 4 mock links and 16 responses.
+  - Reproduce B03 v1 with python -m pytest -qs -k calibration. B02 3× fixtures, same valid-window SSIM and shared mask. Avatar adds centered or left-edge framing and a background exclusion mask. Scene also tests three transparent native rows flattened on parchment. Failures roll RGB right, erase eyes, icon inset or sun region, or replace one inner boundary pixel layer with cream. Scores rounded here only.
+
+| Fixture | Pass | Fail ¼ width | Fail 1 px | Fail missing | Fail boundary |
+| --- | --- | --- | --- | --- | --- |
+| Avatar 32 centered (B02) | 0.984124 | 0.197319 | 0.769923 | 0.824436 | — |
+| Avatar 32 edge | 0.984124 | 0.197319 | 0.769923 | 0.824436 | — |
+| Avatar 32 masked | 0.986276 | 0.502322 | 0.794970 | 0.827606 | 0.755556 |
+| Icon 16 transparent (B02) | 0.987169 | 0.586730 | 0.894422 | 0.807202 | 0.612971 |
+| Scene 160×90 opaque (B02) | 0.833257 | 0.578070 | 0.797992 | 0.714473 | — |
+| Scene 160×90 flattened | 0.839726 | 0.584540 | 0.804462 | 0.720943 | — |
+
+- B03 | M6 must reuse engine.spatial.SSIM_FLOORS and validate held-out data. First float above each worst failure, equality passes. Avatar 0.8276064572765718, icon 0.8944220200894524, scene 0.8044620169399483. No overlap, respective gaps 0.156518, 0.092747 and 0.028795. V1 remains diagnostic.
 
 ## 6. Sync protocol
 

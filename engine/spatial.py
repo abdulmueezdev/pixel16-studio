@@ -6,6 +6,13 @@ from .color import linear
 CREAM = np.array([247, 243, 234]) / 255
 LUMA = np.array([0.2126, 0.7152, 0.0722])
 
+# First float above each maximum structural failure in TASK-02.
+SSIM_FLOORS = {
+    "avatar": 0.8276064572765718,
+    "icon": 0.8944220200894524,
+    "scene": 0.8044620169399483,
+}
+
 
 def area(image, h, w):
     """Integrate piecewise constant samples over fractional destination cells."""
