@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from jsonschema import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from engine import color, framing
+from engine import color, framing, neural
 
 from .upload import CONTRACT, ROOT, Failure, decode, read_form, validator
 
@@ -31,7 +31,8 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
-models = framing.Models()
+models = neural.load_models()
+student = neural.load_student()
 catalog = ROOT / "assets/predefined-avatars/catalog.json"
 fixtures = json.loads((ROOT / "contracts/mock_responses.json").read_text())
 
@@ -50,7 +51,7 @@ async def error(request: Request, exc: Failure):
 
 @app.get("/api/v1/health", operation_id="health")
 def health():
-    return dict(models.capabilities, nafnet_student_v2=False)
+    return dict(models.capabilities, nafnet_student_v2=student is not None)
 
 
 @app.get("/api/v1/palettes", operation_id="listPalettes")
@@ -87,7 +88,7 @@ def process(data, mime, fields, start):
     if fields["palette_id"] not in ("DuoKhata-32", color.ADAPTIVE):
         raise Failure(field="palette_id")
     try:
-        result, score = framing.render(frame, models=models, **fields)
+        result, score, mode = neural.render(frame, models, student, **fields)
     except framing.CutoutUnavailable:
         raise Failure(503) from None
     except ValueError as exc:
@@ -99,7 +100,7 @@ def process(data, mime, fields, start):
         "binary_alpha_pass": True,
         "unique_colors": len(result["palette_hex"]),
         "ssim_score": float(score),
-        "engine_mode": "v1_deterministic",
+        "engine_mode": mode,
         "latency_ms": (perf_counter() - start) * 1000,
     }
     validator("Conversion").validate(result)

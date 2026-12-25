@@ -9,7 +9,13 @@ from pathlib import Path
 
 from PIL import Image
 
-from ml.gen_pairs import _load_rgba, _resolve_asset, _verify_source, pixel_hash, verify_dinov2_bundle
+from ml.gen_pairs import (
+    _load_rgba,
+    _resolve_asset,
+    _verify_source,
+    pixel_hash,
+    verify_dinov2_bundle,
+)
 from ml.teachers import verify_artifact_manifest, verify_directory_manifest
 from ml.train_student import verify_lpips_bundle
 

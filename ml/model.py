@@ -12,7 +12,6 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-
 PRESETS = {"avatar": 0, "icon": 1, "scene": 2}
 WIDTH = 24
 ENCODER_BLOCKS = (1, 1, 2, 8)

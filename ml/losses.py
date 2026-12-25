@@ -12,7 +12,6 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-
 LOSS_WEIGHTS = {"oklab": 10.0, "lpips": 2.0, "patchgan": 0.5, "sobel": 1.5, "palette": 0.5}
 
 
@@ -185,5 +184,5 @@ def distillation_loss(
         "sobel": sobel_l1(prediction, target),
         "palette": palette_ste_loss(prediction, target, palette, target_histogram),
     }
-    terms["total"] = sum(LOSS_WEIGHTS[name] * terms[name] for name in LOSS_WEIGHTS)
+    terms["total"] = sum((weight * terms[name] for name, weight in LOSS_WEIGHTS.items()), prediction.new_zeros(()))
     return terms

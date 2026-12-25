@@ -1,6 +1,7 @@
 # Runtime licenses from distribution metadata (BSD-3-Clause and MIT).
 numpy==2.5.5
 pypng==0.20220715.0
+onnxruntime==1.32.0
 # Local API (MIT, BSD-3-Clause and Apache-2.0)
 fastapi==0.168.4
 starlette==1.11.2

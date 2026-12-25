@@ -72,12 +72,14 @@ def export_model(
     model = model.eval().cpu().float()
     sample = torch.rand(1, 3, height, width, dtype=torch.float32)
     preset_ids = torch.zeros(1, dtype=torch.long)
-    export_args = dict(
+    onnx_program = torch.onnx.export(
+        model, (sample, preset_ids), dynamo=True,
         input_names=["image", "preset_id"],
         output_names=["simplified_rgb"],
         opset_version=opset,
     )
-    onnx_program = torch.onnx.export(model, (sample, preset_ids), dynamo=True, **export_args)
+    if onnx_program is None:
+        raise RuntimeError("ONNX export returned no program")
     onnx_program.save(str(output_path))
     graph = onnx.load(str(output_path))
     conv_count = _fp16_convolution_weights(graph)
@@ -122,7 +124,7 @@ def main() -> None:
     parser.add_argument("--height", type=int, default=256)
     parser.add_argument("--width", type=int, default=256)
     args = parser.parse_args()
-    checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
+    checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
     model = NAFNetSmall()
     model.load_state_dict(checkpoint.get("model", checkpoint))
     print(json.dumps(export_model(model, args.output, height=args.height, width=args.width,
