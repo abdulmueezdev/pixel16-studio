@@ -187,7 +187,12 @@ Read the whole file first, then follow it exactly."
   fi
   AGENT_COMMAND=$(build_agent_command "$RALPH_AGENT" "$RALPH_SANDBOX_NAME" "$SANDBOX_EXISTS" "$(sbx_resource_flags)")
   ITER_START_SHA=$(git rev-parse HEAD 2>/dev/null || true)
-  script -q "$OUTPUT_FILE" bash -c "$AGENT_COMMAND" >/dev/null 2>&1 &
+  if [[ "$OSTYPE" == linux* ]]; then
+    # util-linux needs -c for the command and -e to propagate its exit status.
+    SHELL=/bin/bash script -qefc "$AGENT_COMMAND" /dev/null >"$OUTPUT_FILE" 2>&1 &
+  else
+    script -q "$OUTPUT_FILE" bash -c "$AGENT_COMMAND" >/dev/null 2>&1 &
+  fi
   AGENT_PID=$!
 
   # Track position in output file for incremental reading

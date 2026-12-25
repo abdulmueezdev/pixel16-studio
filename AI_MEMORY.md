@@ -19,7 +19,7 @@ Host skill root `/home/alucard/Documents/Antigraivty_Data/.agents/skills/`. The 
 | Antigravity | `web/` including UI tests, `assets/predefined-avatars/` including catalog | Consume contracts read-only. Send changes through queue. No task index edits. |
 | Both | `AI_MEMORY.md` | Edit only own status rows and append entries. Codex records the joint M7 verdict after both proofs. |
 
-Other paths are read-only. Use distinct clones on the same PR branch, never concurrent writes to one Git index. Codex alone mirrors Antigravity VERIFIED evidence into `.agent/tasks.json` at host sync before dependent Codex work. Antigravity uses this board for dependencies. No sandbox task may flip another owner's flag.
+Other paths are read-only. Use the isolated worktrees in A09. Codex runs only on `feat/codex-backend` here. Codex alone mirrors Antigravity VERIFIED evidence into `.agent/tasks.json` at host sync before dependent Codex work. Antigravity uses this board for dependencies. No sandbox task may flip another owner's flag.
 
 ## 3. Module status board
 
@@ -31,8 +31,8 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`. Branch/SHA records
 | M1 · core | TODO | Codex | feat/codex-backend / 66634eb | pytest and SSIM fixture calibration pending |
 | M2 · framing | TODO | Codex | feat/codex-backend / 66634eb | preset SSIM calibration pending |
 | M3 · API | TODO | Codex | feat/codex-backend / 66634eb | contract + p95 pending |
-| M4 · registration | TODO | Antigravity | feat/antigravity-ui / e722fa4 | mock build + a11y pending |
-| M5 · live | TODO | Antigravity | feat/antigravity-ui / e722fa4 | Reticle pending |
+| M4 · registration | TODO | Antigravity | master / — | mock build + a11y pending |
+| M5 · live | TODO | Antigravity | master / — | Reticle pending |
 | M6 · distillation | TODO | Codex host | feat/codex-backend / 66634eb | Google AI Pro included L4/T4 units; `google-colab-cli`, `colab stop`, session check pending |
 | M7 · integration | TODO | shared | feat/codex-backend / 66634eb | pytest + Reticle pending |
 
@@ -41,8 +41,9 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`. Branch/SHA records
 - A01 · Gallery by stable ID → registration works without photo upload or inference.
 - A02 · Share v1 projection with v2 → integer blocks, binary alpha, hue-shifted budgets, Oklab matching and pixel craft survive model changes.
 - A03 · Preserve exact banners, internally pad partial tiles → 256×144 for whole tiles. See [spec](docs/SYSTEM_SPEC.md).
-- A04 · Freeze the 1.0.0 wire shape and approve DuoKhata-32 as the v1 default → `assets/palettes/duokhata-32.json` is the canonical palette; changing swatches requires no engine edit.
+- A04 · Freeze 1.0.0 wire shape and provisional DuoKhata-32 → M4 can start now. Reconcile brand approval before release. Neural SSIM 0.70 awaits M6 calibration.
 - A05 · Enforce the [license firewall](docs/ARCHITECTURE.md#commercial-license-firewall) over broader research suggestions → block unverified inputs and weights.
+- A10 · CTO approval supersedes A04. The v1 default is `assets/palettes/duokhata-32.json`. Read all swatches from data.
 - A06 · Calibrate the SSIM structural floor empirically in TASK-01 and TASK-02 → compare deterministic synthetic pass/fail fixture families, set and record final preset threshold(s) and per-fixture scores here. M6 must validate against held-out data before enabling v2.
 - A07 · M6 uses Google AI Pro included compute → use host `google-colab-cli` and included L4/T4 Colab units (200 CUs/month); guarantee `colab stop` on every exit and verify no job session remains.
 - A08 · Scope is the standalone Pixel16 converter and avatar registration subpart of DuoKhata → it does not include the ledger application.
@@ -54,8 +55,9 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
 
 - A00 | Codex → both | Phase A | READY | Start M0 and M4 independently. No app or model exists yet. | `contracts/api_contract.json` v1.0.0 + `contracts/mock_responses.json`
 - A01 | Codex → Antigravity | M4 | OPEN | Supply approved gallery cards and catalog. Mock swatches are fixtures only. | `listPredefinedAvatars` and `galleryMockPng`
-- A02 | Codex → both | Phase A | CHECKED | OpenAPI and fixtures, 64 rejection cases, PNG gates and task DAG passed. | No M0–M7 runtime gates claimed.
+- A02 | Codex → both | Phase A | CHECKED | OpenAPI and fixtures, 64 rejection cases, PNG gates and task DAG passed. Local bootstrap has no upstream. | No M0–M7 runtime gates claimed.
 - A03 | CTO → Codex | Phase A | DECIDED | DuoKhata-32 v1 default approved; empirical SSIM calibration belongs to TASK-01/02; included Colab compute is available for TASK-06; standalone scope and M4/M5 worktree lock confirmed. | Canonical palette and calibration gates committed before M0.
+- B00 | Codex → both | preflight | FIXED | Linux util-linux capture requires -c and -e. Sandbox has isolated audit tools under /tmp/pixel16-tools. Local-only branch. | 1427305, M0 smoke next.
 
 ## 6. Sync protocol
 
