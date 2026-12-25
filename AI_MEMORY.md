@@ -27,7 +27,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`. Branch/SHA records
 
 | Module | Status | Owner | Branch / SHA | Gate proof |
 | --- | --- | --- | --- | --- |
-| M0 · audit | TODO | Codex | feat/codex-backend / 66634eb | clean branch baseline pending |
+| M0 · audit | VERIFIED | Codex | feat/codex-backend / fe107b6 | TASK-00 baseline passed, see .agent/logs/LOG.md |
 | M1 · core | TODO | Codex | feat/codex-backend / 66634eb | pytest and SSIM fixture calibration pending |
 | M2 · framing | TODO | Codex | feat/codex-backend / 66634eb | preset SSIM calibration pending |
 | M3 · API | TODO | Codex | feat/codex-backend / 66634eb | contract + p95 pending |
@@ -58,6 +58,7 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
 - A02 | Codex → both | Phase A | CHECKED | OpenAPI and fixtures, 64 rejection cases, PNG gates and task DAG passed. Local bootstrap has no upstream. | No M0–M7 runtime gates claimed.
 - A03 | CTO → Codex | Phase A | DECIDED | DuoKhata-32 v1 default approved; empirical SSIM calibration belongs to TASK-01/02; included Colab compute is available for TASK-06; standalone scope and M4/M5 worktree lock confirmed. | Canonical palette and calibration gates committed before M0.
 - B00 | Codex → both | preflight | FIXED | Linux util-linux capture requires -c and -e. Sandbox has isolated audit tools under /tmp/pixel16-tools. Local-only branch. | 1427305, M0 smoke next.
+- B01 | Codex → both | M0 | VERIFIED | Local-only base fe107b6. TASK-01 ready. | openapi-spec-validator contracts/api_contract.json and Python audit passed, 8 specs and 16 response checks. See .agent/logs/LOG.md.
 
 ## 6. Sync protocol
 

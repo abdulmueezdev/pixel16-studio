@@ -20,25 +20,25 @@
       "step": 1,
       "description": "Check the mount",
       "details": "Read memory and graph first. Inspect git status --short --branch, git log -1, remotes, graphify --version, jq, Python, pytest and available configs. Record any missing sandbox capability.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 2,
       "description": "Audit the skeleton",
       "details": "Check engine, api, ml, web, assets/palettes, assets/predefined-avatars and tests through the Git tree only. Check ignored .env, .venv, node_modules, datasets and ONNX probes. Verify tracked docs, contracts and graph paths.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 3,
       "description": "Check handoff integrity",
       "details": "Parse JSON, resolve OpenAPI references, check mocks against response schemas, validate spec IDs, dependencies, owners and execution filters. Do not execute host tooling.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 4,
       "description": "Log baseline",
       "details": "Run available non-UI checks and a bounded graph query. Log exact findings and missing suites in .agent/logs/LOG.md. No model downloads or app scaffolding beyond the existing placeholders.",
-      "pass": false
+      "pass": true
     }
   ],
   "technicalNotes": [
