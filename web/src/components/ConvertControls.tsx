@@ -1,9 +1,11 @@
 import { Switch } from '@base-ui/react/switch';
 import { cn } from '../lib/cn';
 import type { CopyBundle } from '../lib/i18n';
-import { ALL_PALETTE_IDS, PRESET_SPECS, SCALE_FACTORS } from '../lib/presets';
+import { isRestrictedPalette, PRESET_SPECS, SCALE_FACTORS } from '../lib/presets';
 import type {
+  ApiMode,
   ConvertParams,
+  HealthResponse,
   LockedPaletteId,
   PaletteEntry,
   PaletteId,
@@ -14,6 +16,8 @@ interface ConvertControlsProps {
   copy: CopyBundle;
   params: ConvertParams;
   palettes: PaletteEntry[];
+  health?: HealthResponse | null;
+  apiMode?: ApiMode;
   hasFile: boolean;
   isConverting: boolean;
   onPresetChange: (preset: PresetId) => void;
@@ -34,6 +38,8 @@ export function ConvertControls({
   copy,
   params,
   palettes,
+  health,
+  apiMode,
   hasFile,
   isConverting,
   onPresetChange,
@@ -44,9 +50,18 @@ export function ConvertControls({
   const spec = PRESET_SPECS[params.preset];
   const colorRange = spec.maxColorsRange(params.palette_id);
   const activeSwatches = getLockedSwatches(palettes, params.palette_id);
+  const paletteOptions: PaletteId[] = [
+    ...palettes.map((entry) => entry.id),
+    'Adaptive Oklab K-Means',
+  ];
   const isDitherLocked = spec.ditherSteps.length === 1;
   const isOutlineLocked = spec.allowedOutlines.length === 1;
   const pointer = copy.dir === 'rtl' ? '◀' : '▶';
+  const faceCropHint = !spec.allowFaceCrop
+    ? copy.faceCropLocked
+    : apiMode === 'live' && health?.yunet
+      ? `${copy.capYunet}: ${copy.capActive}`
+      : undefined;
 
   const presetLabels: Record<PresetId, string> = {
     avatar: copy.presetAvatar,
@@ -121,36 +136,32 @@ export function ConvertControls({
           id="palette-select"
           value={params.palette_id}
           onChange={(e) => onPaletteChange(e.target.value as PaletteId)}
-          aria-describedby={
-            params.preset === 'icon' || params.preset === 'scene'
-              ? 'palette-constraint'
-              : undefined
-          }
+          aria-describedby="palette-constraint"
           className="min-h-11 w-full border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] px-3 text-sm font-semibold text-[var(--ink-midnight)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]"
         >
-          {ALL_PALETTE_IDS.map((paletteId) => {
-            const disabled = !spec.palettes.includes(paletteId);
+          {paletteOptions.map((paletteId) => {
+            const restricted = isRestrictedPalette(paletteId);
+            const presetDisabled = !spec.palettes.includes(paletteId);
+            const disabled = restricted || presetDisabled;
             const label =
               paletteId === 'Adaptive Oklab K-Means' ? copy.adaptiveLabel : paletteId;
+            const tag = restricted
+              ? copy.paletteRestrictedTag
+              : presetDisabled
+                ? copy.paletteDisabledTag
+                : null;
             return (
               <option key={paletteId} value={paletteId} disabled={disabled}>
                 {label}
-                {disabled ? ' (disabled)' : ''}
+                {tag ? ` (${tag})` : ''}
               </option>
             );
           })}
         </select>
 
-        {params.preset === 'icon' && (
-          <p id="palette-constraint" className="text-xs text-[var(--ink-muted)]">
-            {copy.paletteLockedIcon}
-          </p>
-        )}
-        {params.preset === 'scene' && (
-          <p id="palette-constraint" className="text-xs text-[var(--ink-muted)]">
-            {copy.paletteDisabledScene}
-          </p>
-        )}
+        <p id="palette-constraint" className="text-pretty text-xs text-[var(--ink-muted)]">
+          {params.preset === 'icon' ? copy.paletteLockedIcon : copy.paletteRestrictedNote}
+        </p>
 
         {activeSwatches.length > 0 && (
           <div
@@ -197,7 +208,7 @@ export function ConvertControls({
         <SwitchRow
           id="face-crop-switch"
           label={copy.faceCropLabel}
-          hint={!spec.allowFaceCrop ? copy.faceCropLocked : undefined}
+          hint={faceCropHint}
           checked={params.face_crop}
           disabled={!spec.allowFaceCrop}
           onCheckedChange={(checked) => onParamsChange({ face_crop: checked })}

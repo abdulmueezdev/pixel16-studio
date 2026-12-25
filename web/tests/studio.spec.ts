@@ -84,11 +84,25 @@ test('mock mode converts all presets, enforces integer zoom, and downloads expor
   await page.getByRole('button', { name: /Convert to 16-Bit/i }).click();
   await expect(page.getByAltText('Converted icon sprite 16x16')).toBeVisible();
 
+  await page.getByRole('button', { name: 'Avatar', exact: true }).click();
+  for (const restricted of ['Endesga 32', 'DawnBringer 32', 'Sweetie 16']) {
+    expect(
+      await page.locator(`#palette-select option[value="${restricted}"]`).isDisabled(),
+    ).toBe(true);
+  }
+  expect(
+    await page.locator('#palette-select option[value="DuoKhata-32"]').isDisabled(),
+  ).toBe(false);
+  expect(
+    await page.locator('#palette-select option[value="Adaptive Oklab K-Means"]').isDisabled(),
+  ).toBe(false);
+
   await page.getByRole('button', { name: 'Scene Banner' }).click();
-  const sweetieDisabled = await page
-    .locator('#palette-select option[value="Sweetie 16"]')
-    .isDisabled();
-  expect(sweetieDisabled).toBe(true);
+  for (const restricted of ['Endesga 32', 'DawnBringer 32', 'Sweetie 16']) {
+    expect(
+      await page.locator(`#palette-select option[value="${restricted}"]`).isDisabled(),
+    ).toBe(true);
+  }
   await page.getByRole('button', { name: /Convert to 16-Bit/i }).click();
   await expect(page.getByAltText('Converted scene sprite 256x144')).toBeVisible();
 
@@ -117,6 +131,10 @@ test('gallery selects predefined avatar by keyboard without calling convert', as
     );
     expect(complete).toBe(true);
   }
+
+  await expect(
+    page.getByRole('radio', { name: /Copper Teapot/i }),
+  ).toContainText('DuoKhata-32');
 
   const firstRadio = page.getByRole('radio', { name: /Chai Kulhad/i });
   await firstRadio.focus();

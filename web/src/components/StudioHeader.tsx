@@ -185,20 +185,68 @@ export function StudioHeader({
           role="status"
           className="border-t-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] px-4 py-1.5 sm:px-6"
         >
-          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-[var(--status-pass)]">
-            <span>{copy.healthReady}</span>
-            <span className="tabular-nums text-[var(--ink-muted)]">
-              YuNet: {health.yunet ? 'ON' : 'OFF'}
+          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 text-xs font-semibold">
+            <span
+              data-testid="health-status"
+              className="font-pixel-badge border-2 border-[var(--status-pass)] bg-[var(--status-pass)] px-2 py-0.5 font-bold text-[var(--surface-cream)]"
+            >
+              {copy.healthReady}
             </span>
-            <span className="tabular-nums text-[var(--ink-muted)]">
-              Cutout: {health.cutout ? 'ON' : 'OFF'}
-            </span>
-            <span className="tabular-nums text-[var(--ink-muted)]">
-              v2: {health.nafnet_student_v2 ? 'ON' : 'OFF'}
-            </span>
+            <CapabilityChip
+              testId="health-cap-yunet"
+              label={copy.capYunet}
+              active={health.yunet}
+              activeText={copy.capActive}
+              inactiveText={copy.capInactive}
+            />
+            <CapabilityChip
+              testId="health-cap-cutout"
+              label={copy.capCutout}
+              active={health.cutout}
+              activeText={copy.capActive}
+              inactiveText={copy.capInactive}
+            />
+            <CapabilityChip
+              testId="health-cap-v2"
+              label={copy.capV2}
+              active={health.nafnet_student_v2}
+              activeText={copy.capActive}
+              inactiveText={copy.capInactive}
+            />
           </div>
         </div>
       )}
     </header>
+  );
+}
+
+interface CapabilityChipProps {
+  testId: string;
+  label: string;
+  active: boolean;
+  activeText: string;
+  inactiveText: string;
+}
+
+function CapabilityChip({
+  testId,
+  label,
+  active,
+  activeText,
+  inactiveText,
+}: CapabilityChipProps) {
+  return (
+    <span
+      data-testid={testId}
+      data-active={String(active)}
+      className={cn(
+        'font-pixel-badge tabular-nums border-2 px-2 py-0.5 font-bold',
+        active
+          ? 'border-[var(--status-pass)] bg-[var(--surface-cream)] text-[var(--status-pass)]'
+          : 'border-[var(--ink-midnight)] bg-[var(--surface-linen)] text-[var(--ink-muted)]',
+      )}
+    >
+      {label}: {active ? activeText : inactiveText}
+    </span>
   );
 }

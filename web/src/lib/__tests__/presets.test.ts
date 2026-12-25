@@ -3,6 +3,7 @@ import {
   buildConvertFormData,
   clampMaxColorsForPalette,
   createDefaultParams,
+  isRestrictedPalette,
   MAX_IMAGE_BYTES,
   normalizeParamsForPreset,
   validateImageFile,
@@ -46,7 +47,26 @@ describe('presets and OpenAPI rules', () => {
     });
   });
 
-  it('disables Sweetie 16 on Scene and widens Adaptive K range to 64', () => {
+  it('disables restricted palettes across presets and widens Adaptive K range to 64 on Scene', () => {
+    for (const restricted of ['Endesga 32', 'DawnBringer 32', 'Sweetie 16'] as const) {
+      expect(isRestrictedPalette(restricted)).toBe(true);
+      expect(
+        normalizeParamsForPreset('avatar', {
+          ...createDefaultParams('avatar'),
+          palette_id: restricted,
+        }).palette_id,
+      ).toBe('DuoKhata-32');
+      expect(
+        normalizeParamsForPreset('scene', {
+          ...createDefaultParams('avatar'),
+          palette_id: restricted,
+          max_colors: 16,
+        }).palette_id,
+      ).toBe('DuoKhata-32');
+    }
+    expect(isRestrictedPalette('DuoKhata-32')).toBe(false);
+    expect(isRestrictedPalette('Adaptive Oklab K-Means')).toBe(false);
+
     const next = normalizeParamsForPreset('scene', {
       ...createDefaultParams('avatar'),
       palette_id: 'Sweetie 16',

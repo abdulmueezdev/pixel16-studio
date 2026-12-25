@@ -39,7 +39,7 @@
       {"id": "lantern", "name": "Dhaba Lantern", "grid_size": "32x32", "palette": "DuoKhata-32", "asset_url": "/assets/predefined-avatars/lantern.png"},
       {"id": "rooftop-moon", "name": "Rooftop Moon", "grid_size": "32x32", "palette": "DuoKhata-32", "asset_url": "/assets/predefined-avatars/rooftop-moon.png"},
       {"id": "khata-ledger", "name": "Khata Ledger", "grid_size": "32x32", "palette": "DuoKhata-32", "asset_url": "/assets/predefined-avatars/khata-ledger.png"},
-      {"id": "dhaba-teapot", "name": "Copper Teapot", "grid_size": "32x32", "palette": "Sweetie 16", "asset_url": "/assets/predefined-avatars/dhaba-teapot.png"},
+      {"id": "dhaba-teapot", "name": "Copper Teapot", "grid_size": "32x32", "palette": "DuoKhata-32", "asset_url": "/assets/predefined-avatars/dhaba-teapot.png"},
       {"id": "marigold-coin", "name": "Marigold Coin", "grid_size": "48x48", "palette": "DuoKhata-32", "asset_url": "/assets/predefined-avatars/marigold-coin.png"}
     ]
   },

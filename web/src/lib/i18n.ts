@@ -27,6 +27,9 @@ export interface CopyBundle {
   adaptiveLabel: string;
   paletteDisabledScene: string;
   paletteLockedIcon: string;
+  paletteRestrictedTag: string;
+  paletteDisabledTag: string;
+  paletteRestrictedNote: string;
   maxColorsLabel: string;
   faceCropLabel: string;
   faceCropLocked: string;
@@ -63,6 +66,10 @@ export interface CopyBundle {
   binaryAlphaPass: string;
   colorsLabel: string;
   engineLabel: string;
+  engineV1Deterministic: string;
+  engineV2Neural: string;
+  engineV1Fallback: string;
+  engineFallbackNote: string;
   ssimLabel: string;
   latencyLabel: string;
   swatchesLabel: string;
@@ -94,6 +101,11 @@ export interface CopyBundle {
   fileEmpty: string;
   healthReady: string;
   healthUnavailable: string;
+  capYunet: string;
+  capCutout: string;
+  capV2: string;
+  capActive: string;
+  capInactive: string;
 }
 
 export const COPY: Record<LocaleId, CopyBundle> = {
@@ -124,6 +136,10 @@ export const COPY: Record<LocaleId, CopyBundle> = {
     adaptiveLabel: 'Adaptive Oklab K-Means',
     paletteDisabledScene: 'Sweetie 16 is disabled for Scene Banner.',
     paletteLockedIcon: 'UI Icon uses DuoKhata-32 only.',
+    paletteRestrictedTag: 'rights pending',
+    paletteDisabledTag: 'disabled',
+    paletteRestrictedNote:
+      'Only DuoKhata-32 and Adaptive Oklab K-Means are cleared for registration; reference palettes are disabled pending rights.',
     maxColorsLabel: 'Max colors (K)',
     faceCropLabel: 'Smart face crop',
     faceCropLocked: 'Available on Avatar only.',
@@ -161,6 +177,10 @@ export const COPY: Record<LocaleId, CopyBundle> = {
     binaryAlphaPass: 'Binary Alpha PASS',
     colorsLabel: 'Colors',
     engineLabel: 'Engine',
+    engineV1Deterministic: 'v1 deterministic',
+    engineV2Neural: 'v2 neural',
+    engineV1Fallback: 'v1 fallback',
+    engineFallbackNote: 'Neural pass missed structural gate; retried with deterministic v1.',
     ssimLabel: 'SSIM',
     latencyLabel: 'Latency',
     swatchesLabel: 'Used swatches',
@@ -192,6 +212,11 @@ export const COPY: Record<LocaleId, CopyBundle> = {
     fileEmpty: 'The selected file is empty.',
     healthReady: 'Live API ready',
     healthUnavailable: 'Offline',
+    capYunet: 'YuNet face-crop',
+    capCutout: 'Cutout',
+    capV2: 'NAFNet v2',
+    capActive: 'Active',
+    capInactive: 'Inactive',
   },
   'ur-Latn': {
     dir: 'ltr',
@@ -220,6 +245,10 @@ export const COPY: Record<LocaleId, CopyBundle> = {
     adaptiveLabel: 'Adaptive Oklab K-Means',
     paletteDisabledScene: 'Scene Banner ke liye Sweetie 16 band hai.',
     paletteLockedIcon: 'UI Icon sirf DuoKhata-32 istemal karta hai.',
+    paletteRestrictedTag: 'rights baqi',
+    paletteDisabledTag: 'band',
+    paletteRestrictedNote:
+      'Registration ke liye sirf DuoKhata-32 aur Adaptive Oklab K-Means khule hain; baqi palettes rights pending hone ki wajah se band hain.',
     maxColorsLabel: 'Zyada se zyada rang (K)',
     faceCropLabel: 'Smart face crop',
     faceCropLocked: 'Sirf Avatar par dastiyab hai.',
@@ -257,6 +286,10 @@ export const COPY: Record<LocaleId, CopyBundle> = {
     binaryAlphaPass: 'Binary Alpha PASS',
     colorsLabel: 'Rang',
     engineLabel: 'Engine',
+    engineV1Deterministic: 'v1 deterministic',
+    engineV2Neural: 'v2 neural',
+    engineV1Fallback: 'v1 fallback',
+    engineFallbackNote: 'Neural pass gate se neeche raha; deterministic v1 se dobara banaya gaya.',
     ssimLabel: 'SSIM',
     latencyLabel: 'Latency',
     swatchesLabel: 'Istemal shuda rang',
@@ -288,6 +321,11 @@ export const COPY: Record<LocaleId, CopyBundle> = {
     fileEmpty: 'Muntakhib file khali hai.',
     healthReady: 'Live API tayar hai',
     healthUnavailable: 'Offline',
+    capYunet: 'YuNet face-crop',
+    capCutout: 'Cutout',
+    capV2: 'NAFNet v2',
+    capActive: 'Active',
+    capInactive: 'Inactive',
   },
   ur: {
     dir: 'rtl',
@@ -316,6 +354,10 @@ export const COPY: Record<LocaleId, CopyBundle> = {
     adaptiveLabel: 'Adaptive Oklab K-Means',
     paletteDisabledScene: 'بینر کے لیے Sweetie 16 بند ہے۔',
     paletteLockedIcon: 'آئیکن صرف DuoKhata-32 استعمال کرتا ہے۔',
+    paletteRestrictedTag: 'حقوق زیر التواء',
+    paletteDisabledTag: 'بند',
+    paletteRestrictedNote:
+      'رجسٹریشن کے لیے صرف DuoKhata-32 اور Adaptive Oklab K-Means دستیاب ہیں؛ حوالہ جاتی پیلیٹس حقوق زیر التواء ہونے کی وجہ سے بند ہیں۔',
     maxColorsLabel: 'زیادہ سے زیادہ رنگ (K)',
     faceCropLabel: 'چہرے کا سمارٹ کراپ',
     faceCropLocked: 'صرف اوتار کے لیے دستیاب ہے۔',
@@ -353,6 +395,10 @@ export const COPY: Record<LocaleId, CopyBundle> = {
     binaryAlphaPass: 'Binary Alpha PASS',
     colorsLabel: 'رنگ',
     engineLabel: 'انجن',
+    engineV1Deterministic: 'v1 deterministic',
+    engineV2Neural: 'v2 neural',
+    engineV1Fallback: 'v1 fallback',
+    engineFallbackNote: 'نیورل نتیجہ معیار کے دروازے سے کم رہا؛ v1 سے دوبارہ تیار کیا گیا۔',
     ssimLabel: 'SSIM',
     latencyLabel: 'وقت',
     swatchesLabel: 'استعمال شدہ رنگ',
@@ -384,5 +430,10 @@ export const COPY: Record<LocaleId, CopyBundle> = {
     fileEmpty: 'منتخب فائل خالی ہے۔',
     healthReady: 'لائیو API تیار ہے',
     healthUnavailable: 'بند',
+    capYunet: 'YuNet face-crop',
+    capCutout: 'Cutout',
+    capV2: 'NAFNet v2',
+    capActive: 'Active',
+    capInactive: 'Inactive',
   },
 };
