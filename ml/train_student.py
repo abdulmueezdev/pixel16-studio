@@ -285,23 +285,9 @@ def evaluate(model, dataset: PairTarDataset, lpips, device: torch.device, palett
 
 
 def _augment(source: torch.Tensor, target: torch.Tensor, *, rng: random.Random, palette: torch.Tensor):
+    del palette
     if rng.random() < 0.5:
         source, target = source.flip(-1), target.flip(-1)
-    # Exact palette entry swaps: any matched byte-valued swatch stays on-table.
-    if rng.random() < 0.15:
-        left, right = rng.sample(range(len(palette)), 2)
-        a = (palette[left] * 255).round().to(torch.uint8)
-        b = (palette[right] * 255).round().to(torch.uint8)
-        def swap(image):
-            pixels = (image[:3] * 255).round().to(torch.uint8)
-            is_a = (pixels == a[:, None, None]).all(0)
-            is_b = (pixels == b[:, None, None]).all(0)
-            swapped = pixels.clone()
-            swapped[:, is_a], swapped[:, is_b] = b[:, None], a[:, None]
-            result = image.clone()
-            result[:3] = swapped.float() / 255
-            return result
-        source, target = swap(source), swap(target)
     # Integer crop and nearest expansion preserve the pixel lattice exactly.
     if rng.random() < 0.15 and min(target.shape[-2:]) >= 12:
         h, w = target.shape[-2:]
@@ -370,7 +356,7 @@ def train(
         for index, record in enumerate(dataset.records):
             buckets[record["preset"]].append(index)
         step = int(resume_checkpoint.get("step", 0)) if resume_checkpoint else 0
-        best_rank: tuple[bool, float] | None = None
+        best_rank: tuple[bool, bool, float] | None = None
         best_state: dict[str, torch.Tensor] | None = None
         best_metrics: dict | None = None
         best_epoch = first_epoch - 1
@@ -422,12 +408,20 @@ def train(
                         parameter.requires_grad_(True)
                     step += 1
             scheduler.step()
+            print(f"[train] epoch={epoch}/{epochs} step={step}", flush=True)
             if epoch % 5 == 0 or epoch == epochs:
                 directory.mkdir(parents=True, exist_ok=True)
                 eval_metrics = evaluate(model, validation, lpips, device, palette)
+                avatar_m = eval_metrics["by_preset"]["avatar"]
+                scene_m = eval_metrics["by_preset"]["scene"]
+                photo_gate = bool(avatar_m["structural_pass"] and scene_m["structural_pass"])
                 rank = (
                     bool(eval_metrics["structural_gate_pass"]),
-                    float(eval_metrics["ssim"]) - 5.0 * float(eval_metrics["lpips"]),
+                    photo_gate,
+                    float(avatar_m["palette_accuracy"])
+                    + 0.5 * float(eval_metrics["palette_accuracy"])
+                    + float(eval_metrics["ssim"])
+                    - 5.0 * float(eval_metrics["lpips"]),
                 )
                 payload = {
                     "epoch": epoch,

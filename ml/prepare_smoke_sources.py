@@ -63,6 +63,11 @@ KENNEY_PACKS = (
     ("fish-pack", "kenney-fish-pack-cc0", "Kenney Vleugels (Kenney.nl) - Fish Pack (CC0-1.0)", ("PNG/Double/",), 24),
     ("medals", "kenney-medals-cc0", "Kenney Vleugels (Kenney.nl) - Medals (CC0-1.0)", ("PNG/",), 12),
 )
+KENNEY_PROD_PACKS = (
+    ("animal-pack-redux", "kenney-animal-pack-redux-cc0", "Kenney Vleugels (Kenney.nl) - Animal Pack Remastered (CC0-1.0)", ("PNG/Round/",), 28),
+    ("fish-pack", "kenney-fish-pack-cc0", "Kenney Vleugels (Kenney.nl) - Fish Pack (CC0-1.0)", ("PNG/Double/",), 55),
+    ("medals", "kenney-medals-cc0", "Kenney Vleugels (Kenney.nl) - Medals (CC0-1.0)", ("PNG/",), 17),
+)
 
 SDXL_BASE_REPO = "stabilityai/stable-diffusion-xl-base-1.0"
 SDXL_BASE_REV = "462165984030d82259a11f4367a4eed129e94a7b"
@@ -307,6 +312,9 @@ def _fetch_open_images_medium(
     avatar_target: int,
     scene_target: int,
     seen_hashes: set[str],
+    save_ext: str = "png",
+    max_workers: int = 10,
+    tag: str = "medium",
 ) -> tuple[list[dict], list[dict]]:
     yunet = load_models().yunet
     if yunet is None:
@@ -360,10 +368,10 @@ def _fetch_open_images_medium(
     scenes: list[dict] = []
     used_ids: set[str] = set()
     print(
-        f"[medium] OI CC-BY-2.0 pools: face={len(avatar_cands)} person_backup={len(person_cands)} scene={len(scene_cands)}",
+        f"[{tag}] OI CC-BY-2.0 pools: face={len(avatar_cands)} person_backup={len(person_cands)} scene={len(scene_cands)}",
         flush=True,
     )
-    with ThreadPoolExecutor(max_workers=10) as pool:
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
         face_pool = avatar_cands + person_cands
         for start in range(0, len(face_pool), 40):
             if len(avatars) >= avatar_target:
@@ -397,12 +405,17 @@ def _fetch_open_images_medium(
                 seen_hashes.add(digest)
                 image_id = row["ImageID"].strip()
                 used_ids.add(image_id)
-                fname = f"avatar-{len(avatars) + 1:03d}-{image_id}.png"
-                cropped.save(out_images / fname, format="PNG")
-                canny_edges(cropped).save(out_controls / fname, format="PNG")
+                stem = f"avatar-{len(avatars) + 1:03d}-{image_id}"
+                img_name = f"{stem}.{save_ext}"
+                ctrl_name = f"{stem}.png"
+                if save_ext == "jpg":
+                    cropped.convert("RGB").save(out_images / img_name, format="JPEG", quality=95)
+                else:
+                    cropped.save(out_images / img_name, format="PNG")
+                canny_edges(cropped).save(out_controls / ctrl_name, format="PNG")
                 avatars.append({
-                    "image": f"images/{fname}",
-                    "control_image": f"controls/{fname}",
+                    "image": f"images/{img_name}",
+                    "control_image": f"controls/{ctrl_name}",
                     "preset": "avatar",
                     "source_kind": "photo",
                     "control_kind": "canny",
@@ -417,7 +430,7 @@ def _fetch_open_images_medium(
                     "_pixel_hash": digest,
                 })
             if (start // 40) % 2 == 0 or len(avatars) >= avatar_target:
-                print(f"[medium] avatars accepted={len(avatars)}/{avatar_target} (scanned={min(start + 40, len(face_pool))})", flush=True)
+                print(f"[{tag}] avatars accepted={len(avatars)}/{avatar_target} (scanned={min(start + 40, len(face_pool))})", flush=True)
 
         for start in range(0, len(scene_cands), 32):
             if len(scenes) >= scene_target:
@@ -448,12 +461,17 @@ def _fetch_open_images_medium(
                 seen_hashes.add(digest)
                 image_id = row["ImageID"].strip()
                 used_ids.add(image_id)
-                fname = f"scene-{len(scenes) + 1:03d}-{image_id}.png"
-                candidate.save(out_images / fname, format="PNG")
-                canny_edges(candidate).save(out_controls / fname, format="PNG")
+                stem = f"scene-{len(scenes) + 1:03d}-{image_id}"
+                img_name = f"{stem}.{save_ext}"
+                ctrl_name = f"{stem}.png"
+                if save_ext == "jpg":
+                    candidate.convert("RGB").save(out_images / img_name, format="JPEG", quality=95)
+                else:
+                    candidate.save(out_images / img_name, format="PNG")
+                canny_edges(candidate).save(out_controls / ctrl_name, format="PNG")
                 scenes.append({
-                    "image": f"images/{fname}",
-                    "control_image": f"controls/{fname}",
+                    "image": f"images/{img_name}",
+                    "control_image": f"controls/{ctrl_name}",
                     "preset": "scene",
                     "source_kind": "photo",
                     "control_kind": "canny",
@@ -467,7 +485,8 @@ def _fetch_open_images_medium(
                     "attribution": f"{row['Author'].strip()} via Open Images V7 (CC-BY-2.0, id={image_id})",
                     "_pixel_hash": digest,
                 })
-            print(f"[medium] scenes accepted={len(scenes)}/{scene_target} (scanned={min(start + 32, len(scene_cands))})", flush=True)
+            if (start // 32) % 2 == 0 or len(scenes) >= scene_target:
+                print(f"[{tag}] scenes accepted={len(scenes)}/{scene_target} (scanned={min(start + 32, len(scene_cands))})", flush=True)
 
     if len(avatars) < avatar_target or len(scenes) < scene_target:
         raise RuntimeError(f"Open Images medium fetch short: avatars={len(avatars)}, scenes={len(scenes)}")
@@ -695,6 +714,8 @@ def _assign_and_interleave_medium(
     val_counts: dict[str, int],
     front_val_counts: dict[str, int],
     seed: int,
+    pattern: tuple[str, ...] = ("avatar", "avatar", "icon", "scene"),
+    group_prefix: str = "med",
 ) -> list[dict]:
     used_groups: set[str] = set()
     streams: dict[str, list[dict]] = {}
@@ -705,14 +726,13 @@ def _assign_and_interleave_medium(
         for idx, row in enumerate(rows):
             clean = {k: v for k, v in row.items() if not k.startswith("_")}
             target_split = "validation" if idx < val_limit else "train"
-            clean["identity_group"] = _pick_group_for_split(target_split, f"med-{preset}", seed, used_groups)
+            clean["identity_group"] = _pick_group_for_split(target_split, f"{group_prefix}-{preset}", seed, used_groups)
             (val_rows if target_split == "validation" else train_rows).append(clean)
         fv = front_val_counts[preset]
-        # Front-load validation rows so max_pairs=200 retains >=10 val pairs per preset.
+        # Front-load validation rows so capped generation retains balanced val presets.
         streams[preset] = val_rows[:fv] + train_rows + val_rows[fv:]
     ordered: list[dict] = []
     cursors = {"avatar": 0, "icon": 0, "scene": 0}
-    pattern = ("avatar", "avatar", "icon", "scene")
     while any(cursors[p] < len(streams[p]) for p in cursors):
         for preset in pattern:
             pos = cursors[preset]
@@ -842,7 +862,7 @@ def prepare_smoke_bundle(
     per_preset: int = 22,
     seed: int = 2026,
 ) -> dict:
-    if scale not in {"smoke", "medium"}:
+    if scale not in {"smoke", "medium", "prod"}:
         raise ValueError(f"unsupported scale: {scale!r}")
     root = Path(output_dir).resolve()
     out_images = root / "images"
@@ -851,12 +871,69 @@ def prepare_smoke_bundle(
     out_controls.mkdir(parents=True, exist_ok=True)
 
     seen_hashes: set[str] = set()
-    if scale == "medium":
+    if scale == "prod":
+        print("[prod] fetching 800 YuNet-verified avatars + 300 scenes from Open Images V7 ...", flush=True)
+        avatars, scenes = _fetch_open_images_medium(
+            out_images,
+            out_controls,
+            avatar_target=800,
+            scene_target=300,
+            seen_hashes=seen_hashes,
+            save_ext="jpg",
+            max_workers=16,
+            tag="prod",
+        )
+        icons: list[dict] = []
+        for slug, source_id, attr, prefixes, limit in KENNEY_PROD_PACKS:
+            print(f"[prod] fetching {limit} CC0-1.0 icons from Kenney {slug} ...", flush=True)
+            icons.extend(
+                _fetch_kenney_pack_icons(
+                    slug, source_id, attr, prefixes, limit, out_images, out_controls, len(icons), seen_hashes
+                )
+            )
+        ordered = _assign_and_interleave_medium(
+            {"avatar": avatars, "icon": icons, "scene": scenes},
+            val_counts={"avatar": 120, "icon": 20, "scene": 45},
+            front_val_counts={"avatar": 40, "icon": 15, "scene": 25},
+            pattern=("avatar",) * 8 + ("scene",) * 3 + ("icon",),
+            group_prefix="prod",
+            seed=seed,
+        )
+        config_name = "prod_config.json"
+        strength, adapter_scale = 0.40, 0.80
+        config = {
+            "source_manifest": "sources.jsonl",
+            "teacher_config": "manifests/teacher_config.json",
+            "dinov2_bundle": "models/dinov2-small",
+            "dinov2_manifest": "manifests/dinov2_small.manifest.json",
+            "lpips_bundle": "lpips/lpips_cleanroom.pt",
+            "lpips_manifest": "lpips/lpips_cleanroom.manifest.json",
+            "min_pairs": 500,
+            "max_pairs": 900,
+            "max_attempts": 1200,
+            "max_seconds": 5400,
+            "dinov2_min_cosine": {"avatar": 0.72, "icon": 0.70, "scene": 0.60},
+            "pair_ssim_floors": {"avatar": 0.55, "icon": 0.65, "scene": 0.50},
+            "sample_quotas": {"avatar": 6, "icon": 0, "scene": 2},
+            "epochs": 50,
+            "batch_size": 16,
+            "t4_batch_size": 8,
+            "seed": seed,
+            "dataset": "pairs.tar",
+            "checkpoint_dir": "checkpoints",
+            "onnx_output": "student_fp16.onnx",
+            "report": "report.json",
+            "samples_dir": "samples",
+            "export_height": 256,
+            "export_width": 256,
+            "opset": 18,
+        }
+    elif scale == "medium":
         print("[medium] fetching 140 YuNet-verified avatars + 80 scenes from Open Images V7 ...", flush=True)
         avatars, scenes = _fetch_open_images_medium(
             out_images, out_controls, avatar_target=140, scene_target=80, seen_hashes=seen_hashes
         )
-        icons: list[dict] = []
+        icons = []
         for slug, source_id, attr, prefixes, limit in KENNEY_PACKS:
             print(f"[medium] fetching {limit} CC0-1.0 icons from Kenney {slug} ...", flush=True)
             icons.extend(
@@ -969,12 +1046,12 @@ def prepare_smoke_bundle(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scale", choices=("smoke", "medium"), default="smoke")
+    parser.add_argument("--scale", choices=("smoke", "medium", "prod"), default="smoke")
     parser.add_argument("--output-dir")
     parser.add_argument("--per-preset", type=int, default=22)
     parser.add_argument("--seed", type=int, default=2026)
     args = parser.parse_args()
-    out = args.output_dir or ("work/medium" if args.scale == "medium" else "work/smoke")
+    out = args.output_dir or f"work/{args.scale}"
     print(json.dumps(prepare_smoke_bundle(out, scale=args.scale, per_preset=args.per_preset, seed=args.seed), sort_keys=True))
 
 

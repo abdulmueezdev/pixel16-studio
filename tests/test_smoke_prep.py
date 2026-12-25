@@ -257,3 +257,97 @@ def test_generate_pairs_rejects_degenerate_output_and_honors_custom_floors(tmp_p
         min_pairs=1,
     )
     assert res["accepted"] == 1
+
+
+def test_per_preset_dinov2_min_cosine_validation_and_enforcement(tmp_path):
+    class FixedScorer:
+        def __init__(self, score: float):
+            self.score = score
+
+        def similarity(self, source, teacher):
+            return self.score
+
+    class CopyTeacher:
+        adapter_kind = "canny"
+
+        def generate(self, source, control, *, prompt, seed):
+            return source.copy()
+
+    src = Image.new("RGBA", (64, 64), (240, 190, 80, 255))
+    ImageDraw.Draw(src).ellipse((12, 12, 52, 52), fill=(30, 65, 95, 255))
+    src.save(tmp_path / "p.png")
+    canny_edges(src).save(tmp_path / "pc.png")
+    base_row = {
+        "image": "p.png",
+        "control_image": "pc.png",
+        "source_kind": "photo",
+        "control_kind": "canny",
+        "license": "CC0-1.0",
+        "source_id": "test-cc0",
+        "source_url": "https://example.org/p.png",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attribution": "Test CC0",
+        "identity_group": "g1",
+    }
+    floors = {"avatar": 0.78, "icon": 0.75, "scene": 0.65}
+    manifest = tmp_path / "d.jsonl"
+
+    manifest.write_text(json.dumps({**base_row, "preset": "avatar"}))
+    with pytest.raises(ValueError, match="accepted 0 pairs"):
+        generate_pairs(
+            manifest, tmp_path / "a.tar", teacher=CopyTeacher(),
+            identity_scorer=FixedScorer(0.70), identity_floor=floors, min_pairs=1,
+        )
+
+    manifest.write_text(json.dumps({**base_row, "preset": "scene"}))
+    ok = generate_pairs(
+        manifest, tmp_path / "s.tar", teacher=CopyTeacher(),
+        identity_scorer=FixedScorer(0.70), identity_floor=floors, min_pairs=1,
+    )
+    assert ok["accepted"] == 1
+
+    manifests = tmp_path / "manifests"
+    models = tmp_path / "models"
+    manifests.mkdir()
+    models.mkdir()
+    _write_remote_dir_manifest(
+        manifests / "base.json", "stabilityai/base", "CreativeML Open RAIL++-M", use_restrictions_included=True
+    )
+    _write_remote_dir_manifest(manifests / "adapter.json", "TencentARC/adapter", "Apache-2.0")
+    _write_remote_dir_manifest(
+        manifests / "dino.json", "facebook/dinov2-small", "Apache-2.0", model="DINOv2-S/14", training_data="LVD-142M"
+    )
+    (models / "unet.safetensors.license.json").write_text(json.dumps({
+        "remote_fetch": True,
+        "artifact": "unet.safetensors",
+        "repo_id": "ByteDance/SDXL-Lightning",
+        "revision": "c" * 40,
+        "remote_path": "unet.safetensors",
+        "source_url": "https://huggingface.co/ByteDance/SDXL-Lightning",
+        "license": "CreativeML Open RAIL++-M",
+        "use_restrictions_included": True,
+        "sha256": "d" * 64,
+    }))
+    (manifests / "teacher.json").write_text(json.dumps({
+        "kind": "sdxl-lightning-4step-t2i-adapter",
+        "base_dir": "../models/base",
+        "base_license_manifest": "base.json",
+        "unet_checkpoint": "../models/unet.safetensors",
+        "adapter_dir": "../models/adapter",
+        "adapter_license_manifest": "adapter.json",
+        "adapter_kind": "canny",
+    }))
+    write_cleanroom_lpips_bundle(tmp_path / "lpips.pt", tmp_path / "lpips.json")
+    cfg = tmp_path / "cfg.json"
+    cfg.write_text(json.dumps({
+        "source_manifest": "d.jsonl",
+        "teacher_config": "manifests/teacher.json",
+        "dinov2_bundle": "models/dino",
+        "dinov2_manifest": "manifests/dino.json",
+        "lpips_bundle": "lpips.pt",
+        "lpips_manifest": "lpips.json",
+        "min_pairs": 1,
+        "dinov2_min_cosine": {"avatar": 0.78},
+    }))
+    with pytest.raises(ValueError, match="dinov2_min_cosine must define avatar, icon, and scene"):
+        preflight(cfg)

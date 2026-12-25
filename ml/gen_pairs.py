@@ -269,7 +269,7 @@ def generate_pairs(
     *,
     teacher,
     identity_scorer,
-    identity_floor: float = 0.72,
+    identity_floor: float | dict[str, float] = 0.72,
     ssim_floors: dict[str, float] | None = None,
     seed: int = 2026,
     min_pairs: int = 5000,
@@ -342,7 +342,12 @@ def generate_pairs(
                     continue
                 if preset == "icon":
                     teacher_result.putalpha(source.getchannel("A"))
-                if identity_scorer.similarity(source, teacher_result) < identity_floor:
+                preset_floor = (
+                    float(identity_floor[preset])
+                    if isinstance(identity_floor, dict)
+                    else float(identity_floor)
+                )
+                if identity_scorer.similarity(source, teacher_result) < preset_floor:
                     rejected["dinov2_identity"] += 1
                     continue
                 source_native, _ = _render_v1(source, preset)

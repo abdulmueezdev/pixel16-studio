@@ -12,7 +12,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-LOSS_WEIGHTS = {"oklab": 10.0, "lpips": 2.0, "patchgan": 0.5, "sobel": 1.5, "palette": 0.5}
+LOSS_WEIGHTS = {"oklab": 12.0, "lpips": 2.0, "patchgan": 0.25, "sobel": 1.5, "palette": 2.0}
 
 
 def _srgb_to_linear(x: torch.Tensor) -> torch.Tensor:
@@ -132,7 +132,7 @@ def straight_through_palette(
     prediction: torch.Tensor,
     palette: torch.Tensor,
     *,
-    temperature: float = 0.03,
+    temperature: float = 0.01,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Nearest-palette forward values and soft gradients plus usage distribution."""
     if palette.ndim != 2 or palette.shape[1] != 3 or palette.shape[0] < 2:

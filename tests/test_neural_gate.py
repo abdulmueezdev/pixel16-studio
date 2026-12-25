@@ -84,7 +84,8 @@ def test_real_fp16_session_passes_projection(tmp_path, monkeypatch, preset):
     monkeypatch.setattr(main, "student", student_graph(tmp_path))
     assert client.get("/api/v1/health").json()["nafnet_student_v2"]
     body = check(post(preset), 200)
-    assert body["telemetry"]["engine_mode"] == "v2_neural"
+    expected_mode = "v1_deterministic" if preset == "icon" else "v2_neural"
+    assert body["telemetry"]["engine_mode"] == expected_mode
     assert body["telemetry"]["ssim_score"] >= SSIM_FLOORS[preset]
     native = decode(body)
     n = body["manifest"]["scale_factor"]
@@ -123,7 +124,7 @@ def test_projected_drift_retries_once(tmp_path, monkeypatch):
     assert len(scores) == 2 and scores[0] < SSIM_FLOORS["avatar"] <= scores[1]
 
 
-@pytest.mark.parametrize("preset", SSIM_FLOORS)
+@pytest.mark.parametrize("preset", ("avatar", "scene"))
 def test_exact_floor_and_next_float_below(preset, monkeypatch):
     monkeypatch.setattr(main, "student", lambda rgb, preset: rgb)
     floor = SSIM_FLOORS[preset]
@@ -171,3 +172,34 @@ def test_invariant_rejection_and_failed_retry(monkeypatch, failure):
     else:
         assert_fallback(baseline)
     assert calls == 2
+
+
+def test_icon_routes_v1_by_default_and_honors_override(monkeypatch):
+    student = Mock(side_effect=lambda rgb, preset: rgb)
+    monkeypatch.setattr(main, "student", student)
+    body = check(post("icon"), 200)
+    assert body["telemetry"]["engine_mode"] == "v1_deterministic"
+    assert student.call_count == 0
+
+    fields = dict(MOCK["formFields"]["icon"])
+    icon_frame = np.zeros((48, 48, 4), dtype=np.uint8)
+    icon_frame[10:38, 10:38] = (200, 120, 60, 255)
+    _, _, mode = neural.render(
+        icon_frame,
+        framing.Models(),
+        lambda rgb, preset: rgb,
+        use_neural_for_icons=True,
+        **fields,
+    )
+    assert mode == "v2_neural"
+
+    floor = SSIM_FLOORS["icon"]
+    monkeypatch.setattr(export, "ssim", Mock(side_effect=[np.nextafter(floor, 0), floor]))
+    _, _, fallback_mode = neural.render(
+        icon_frame,
+        framing.Models(),
+        lambda rgb, preset: rgb,
+        use_neural_for_icons=True,
+        **fields,
+    )
+    assert fallback_mode == "v1_fallback"

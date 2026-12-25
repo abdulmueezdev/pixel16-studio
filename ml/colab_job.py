@@ -143,7 +143,8 @@ def main() -> None:
     print("[colab] stage 2/5: generating filtered pairs", flush=True)
     pair_report = generate_pairs(
         local_path(config["source_manifest"]), dataset, teacher=teacher,
-        identity_scorer=identity, identity_floor=config.get("identity_floor", 0.72),
+        identity_scorer=identity,
+        identity_floor=config.get("dinov2_min_cosine", config.get("identity_floor", 0.72)),
         ssim_floors=config.get("pair_ssim_floors"),
         min_pairs=config.get("min_pairs", 5000),
         max_pairs=config.get("max_pairs"),
@@ -167,10 +168,13 @@ def main() -> None:
         model.load_state_dict(resume_checkpoint["model"])
         discriminator.load_state_dict(resume_checkpoint["discriminator"])
     lpips = load_lpips(local_path(config["lpips_bundle"]), local_path(config["lpips_manifest"]), device)
-    print("[colab] stage 3/5: training NAFNet-Small student", flush=True)
+    batch_size = int(config.get("batch_size", 16))
+    if torch.cuda.is_available() and torch.cuda.get_device_capability(0)[0] < 8:
+        batch_size = min(batch_size, int(config.get("t4_batch_size", 8)))
+    print(f"[colab] stage 3/5: training NAFNet-Small student (batch_size={batch_size})", flush=True)
     training_report = train(
         dataset, model=model, discriminator=discriminator, lpips=lpips,
-        device=device, epochs=config.get("epochs", 50), batch_size=config.get("batch_size", 16),
+        device=device, epochs=config.get("epochs", 50), batch_size=batch_size,
         checkpoint_dir=local_path(config["checkpoint_dir"]), seed=config.get("seed", 2026),
         resume_checkpoint=resume_checkpoint,
     )

@@ -12,6 +12,7 @@ from .weights import ISNET, MODELS, YUNET, verified
 
 LOG = logging.getLogger(__name__)
 PRESETS = ("avatar", "icon", "scene")
+NEURAL_PRESETS = frozenset({"avatar", "scene"})
 
 
 def _session(path: Path):
@@ -152,9 +153,9 @@ def load_student(directory=MODELS, *, expected_pin: tuple[str, int] | None = Non
     return predict
 
 
-def render(frame, models, student, **fields):
+def render(frame, models, student, *, use_neural_for_icons: bool = False, **fields):
     """Return verified artifacts, source SSIM and mode, framing only once."""
-    if student is None:
+    if student is None or (fields["preset"] not in NEURAL_PRESETS and not use_neural_for_icons):
         result, score = framing.render(frame, models=models, **fields)
         return result, score, "v1_deterministic"
 

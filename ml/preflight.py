@@ -110,6 +110,13 @@ def preflight(config_path: str | Path) -> dict:
         for key, value in pair_floors.items():
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.0 < float(value) <= 1.0:
                 raise ValueError(f"invalid pair_ssim_floors value for {key}: {value!r}")
+    dino_floors = config.get("dinov2_min_cosine")
+    if dino_floors is not None:
+        if not isinstance(dino_floors, dict) or set(dino_floors) != {"avatar", "icon", "scene"}:
+            raise ValueError("dinov2_min_cosine must define avatar, icon, and scene")
+        for key, value in dino_floors.items():
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.0 < float(value) <= 1.0:
+                raise ValueError(f"invalid dinov2_min_cosine value for {key}: {value!r}")
 
     seen_sources = set()
     row_hashes: list[str] = []
