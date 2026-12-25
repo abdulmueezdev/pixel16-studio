@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+:root {
+  --surface-cream: #F7F3EA;
+  --surface-linen: #EFE9DC;
+  --ink-midnight: #1C2447;
+  --ink-abyss: #0E1326;
+  --ink-muted: #354673;
+  --accent-gold: #F7BF45;
+  --accent-gold-soft: #FFE39A;
+  --status-pass: #143E4A;
+  --status-error: #79314B;
+  --pixel-shadow-x: 4px;
+}
+
+[dir="rtl"] {
+  --pixel-shadow-x: -4px;
+}
+
+html,
+body {
+  background-color: var(--surface-cream);
+  color: var(--ink-midnight);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  overflow-x: clip;
+}
+
+:lang(ur) {
+  font-family: "Noto Naskh Arabic", "Noto Nastaliq Urdu", "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif;
+  line-height: 1.9;
+}
+
+.font-pixel-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.pixel-art {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.pixel-shadow {
+  box-shadow: var(--pixel-shadow-x) 4px 0 0 var(--ink-midnight);
+}
+
+.pixel-shadow-sm {
+  box-shadow: calc(var(--pixel-shadow-x) / 2) 2px 0 0 var(--ink-midnight);
+}
+
+.pixel-press {
+  transition: transform 120ms steps(2, end), opacity 120ms steps(2, end);
+}
+
+.pixel-press:active:not(:disabled) {
+  transform: translate(calc(var(--pixel-shadow-x) / 2), 2px);
+}
+
+.pixel-surface-transition {
+  transition: transform 150ms ease-out, opacity 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .pixel-press:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+.checker-cream {
+  background-color: var(--surface-cream);
+  background-image:
+    linear-gradient(45deg, #E3DCD0 25%, transparent 25%),
+    linear-gradient(-45deg, #E3DCD0 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #E3DCD0 75%),
+    linear-gradient(-45deg, transparent 75%, #E3DCD0 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.checker-midnight {
+  background-color: var(--ink-midnight);
+  background-image:
+    linear-gradient(45deg, var(--ink-abyss) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--ink-abyss) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--ink-abyss) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--ink-abyss) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
