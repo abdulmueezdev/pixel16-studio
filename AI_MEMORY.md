@@ -6,7 +6,7 @@
 
 | Agent | Runtime and tools | Lane |
 | --- | --- | --- |
-| Codex | `~/.local/bin/codex`, Ralph Loop KVM sandbox, `$ponytail`, `$graphify`. Host `google-colab-cli` for M6 only, availability and credentials to verify. | M0–M3 sandbox, M6 host, M7 integration |
+| Codex | `~/.local/bin/codex`, Ralph Loop KVM sandbox, `$ponytail`, `$graphify`. Host `google-colab-cli` for M6 only. Google AI Pro includes 200 Colab Compute Units/month. TASK-06 uses included L4/T4 units on the host and always runs `colab stop` in cleanup, then confirms the session is absent. | M0–M3 sandbox, M6 host, M7 integration |
 | Antigravity 2.0 | Host UI and live browser, Reticle MCP. Hydrate skills below with `view_file` before editing or verifying. | M4–M5, M7 live proof |
 
 Host skill root `/home/alucard/Documents/Antigraivty_Data/.agents/skills/`. The 15-skill suite is `skill-inspector`, `chisle`, `baseline-ui`, `create-design-md`, `improve-ui`, `fixing-accessibility`, `fixing-metadata`, `fixing-motion-performance`, `antislop`, `antislop-code`, `antislop-copywriting`, `antislop-human`, `antislop-layoutmobile`, `antislop-ui` and `reticle`.
@@ -27,22 +27,26 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`. Branch/SHA records
 
 | Module | Status | Owner | Branch / SHA | Gate proof |
 | --- | --- | --- | --- | --- |
-| M0 · audit | TODO | Codex | master / — | baseline pending |
-| M1 · core | TODO | Codex | master / — | pytest pending |
-| M2 · framing | TODO | Codex | master / — | fixtures pending |
-| M3 · API | TODO | Codex | master / — | contract + p95 pending |
-| M4 · registration | TODO | Antigravity | master / — | mock build + a11y pending |
-| M5 · live | TODO | Antigravity | master / — | Reticle pending |
-| M6 · distillation | TODO | Codex host | master / — | ONNX + session cleanup pending |
-| M7 · integration | TODO | shared | master / — | pytest + Reticle pending |
+| M0 · audit | TODO | Codex | feat/codex-backend / a64f466 | clean branch baseline pending |
+| M1 · core | TODO | Codex | feat/codex-backend / a64f466 | pytest and SSIM fixture calibration pending |
+| M2 · framing | TODO | Codex | feat/codex-backend / a64f466 | preset SSIM calibration pending |
+| M3 · API | TODO | Codex | feat/codex-backend / a64f466 | contract + p95 pending |
+| M4 · registration | TODO | Antigravity | feat/antigravity-ui / e722fa4 | mock build + a11y pending |
+| M5 · live | TODO | Antigravity | feat/antigravity-ui / e722fa4 | Reticle pending |
+| M6 · distillation | TODO | Codex host | feat/codex-backend / a64f466 | Google AI Pro included L4/T4 units; `google-colab-cli`, `colab stop`, session check pending |
+| M7 · integration | TODO | shared | feat/codex-backend / a64f466 | pytest + Reticle pending |
 
 ## 4. Decisions and invariants · append only
 
 - A01 · Gallery by stable ID → registration works without photo upload or inference.
 - A02 · Share v1 projection with v2 → integer blocks, binary alpha, hue-shifted budgets, Oklab matching and pixel craft survive model changes.
 - A03 · Preserve exact banners, internally pad partial tiles → 256×144 for whole tiles. See [spec](docs/SYSTEM_SPEC.md).
-- A04 · Freeze 1.0.0 wire shape and provisional DuoKhata-32 → M4 can start now. Reconcile brand approval before release. Neural SSIM 0.70 awaits M6 calibration.
+- A04 · Freeze the 1.0.0 wire shape and approve DuoKhata-32 as the v1 default → `assets/palettes/duokhata-32.json` is the canonical palette; changing swatches requires no engine edit.
 - A05 · Enforce the [license firewall](docs/ARCHITECTURE.md#commercial-license-firewall) over broader research suggestions → block unverified inputs and weights.
+- A06 · Calibrate the SSIM structural floor empirically in TASK-01 and TASK-02 → compare deterministic synthetic pass/fail fixture families, set and record final preset threshold(s) and per-fixture scores here. M6 must validate against held-out data before enabling v2.
+- A07 · M6 uses Google AI Pro included compute → use host `google-colab-cli` and included L4/T4 Colab units (200 CUs/month); guarantee `colab stop` on every exit and verify no job session remains.
+- A08 · Scope is the standalone Pixel16 converter and avatar registration subpart of DuoKhata → it does not include the ledger application.
+- A09 · Keep Antigravity isolated → it owns M4/M5 on `feat/antigravity-ui` in `../pixel16-studio-ui`; Codex must not modify `web/` or TASK-04/TASK-05.
 
 ## 5. Handoff and request queue · append only
 
@@ -50,7 +54,8 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
 
 - A00 | Codex → both | Phase A | READY | Start M0 and M4 independently. No app or model exists yet. | `contracts/api_contract.json` v1.0.0 + `contracts/mock_responses.json`
 - A01 | Codex → Antigravity | M4 | OPEN | Supply approved gallery cards and catalog. Mock swatches are fixtures only. | `listPredefinedAvatars` and `galleryMockPng`
-- A02 | Codex → both | Phase A | CHECKED | OpenAPI and fixtures, 64 rejection cases, PNG gates and task DAG passed. Local bootstrap has no upstream. | No M0–M7 runtime gates claimed.
+- A02 | Codex → both | Phase A | CHECKED | OpenAPI and fixtures, 64 rejection cases, PNG gates and task DAG passed. | No M0–M7 runtime gates claimed.
+- A03 | CTO → Codex | Phase A | DECIDED | DuoKhata-32 v1 default approved; empirical SSIM calibration belongs to TASK-01/02; included Colab compute is available for TASK-06; standalone scope and M4/M5 worktree lock confirmed. | Canonical palette and calibration gates committed before M0.
 
 ## 6. Sync protocol
 

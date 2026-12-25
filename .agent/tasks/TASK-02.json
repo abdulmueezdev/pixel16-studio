@@ -5,15 +5,26 @@
   "milestone": "M2",
   "owner": "codex",
   "execution": "sandbox",
-  "flows": ["FLOW-1", "FLOW-3"],
-  "dependencies": ["TASK-01"],
-  "prerequisites": ["P-4"],
-  "writeScope": ["engine/", "tests/"],
+  "flows": [
+    "FLOW-1",
+    "FLOW-3"
+  ],
+  "dependencies": [
+    "TASK-01"
+  ],
+  "prerequisites": [
+    "P-4"
+  ],
+  "writeScope": [
+    "engine/",
+    "tests/"
+  ],
   "description": "Route presets through optional cutout, smart crop and deterministic conversion. Gallery artwork stays under Antigravity ownership.",
   "acceptanceCriteria": [
     "YuNet landmarks center a fixture. Missing, edge and competing faces use deterministic crops. RGB and mask stay registered.",
     "Missing, NaN or constant BiRefNet masks exercise IS-Net then transparent-input recovery or a typed error. No unintended opaque icons.",
-    "pytest and engine smoke cover every legal grid, binary alpha, icon margin, opaque scenes and rejection of illegal options."
+    "pytest and engine smoke cover every legal grid, binary alpha, icon margin, opaque scenes and rejection of illegal options.",
+    "Refine SSIM on framed/masked avatar, transparent icon and opaque scene fixtures. Compare known accepted framing with shifted/missing-feature failures, set final per-preset floor(s), and append the full fixture score table and chosen value(s) to AI_MEMORY.md."
   ],
   "steps": [
     {
@@ -39,8 +50,16 @@
       "description": "Prove fallback",
       "details": "Run pytest across boundary masks, missing weights, centered synthetic portraits and all presets. Decode resulting PNGs and compare dimensions and alpha.",
       "pass": false
+    },
+    {
+      "step": 5,
+      "description": "Finish per-preset SSIM calibration",
+      "details": "Run the SYSTEM_SPEC.md SSIM protocol on the TASK-01 synthetic cases plus centered, edge-cropped, alpha-cutout and scene fixtures. Include controlled 1-pixel shift, removed feature and mask-boundary perturbations with expected failure labels. Select the lowest threshold that passes every intended v1 fixture and rejects the agreed structural failure set. Record fixture versions, all scores, method and final preset floor(s) in AI_MEMORY.md and use the same gate in M6.",
+      "pass": false
     }
   ],
-  "technicalNotes": ["Use docs/ARCHITECTURE.md stages 1–2. Do not edit gallery or require weights to run deterministic tests."],
+  "technicalNotes": [
+    "Use docs/ARCHITECTURE.md stages 1–2. Do not edit gallery or require weights to run deterministic tests."
+  ],
   "estimatedComplexity": "high"
 }

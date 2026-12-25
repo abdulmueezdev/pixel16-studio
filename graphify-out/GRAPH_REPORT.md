@@ -9,11 +9,11 @@
 - Plain code-only refreshes may omit these JSON links. Recheck the index and contracts against source before committing a refresh.
 
 ## Corpus Check
-- 11 files · ~4,166 words
+- 12 files · ~4,478 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 156 nodes · 175 edges · 10 communities
+- 157 nodes · 175 edges · 10 communities
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS
 - Token cost: 0 input · 0 output
 
@@ -42,8 +42,8 @@
 10. `Pixel16 API v1.0.0` - 7 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `TASK-01.json · M1` --references--> `Mock responses`  [EXTRACTED]
-  .agent/tasks/TASK-01.json → contracts/mock_responses.json
+- `TASK-01.json · M1` --loads--> `Approved DuoKhata-32 palette`  [EXTRACTED]
+  .agent/tasks/TASK-01.json → assets/palettes/duokhata-32.json
 - `TASK-02.json · M2` --references--> `Pixel16 API v1.0.0`  [EXTRACTED]
   .agent/tasks/TASK-02.json → contracts/api_contract.json
 - `TASK-03.json · M3` --references--> `Pixel16 API v1.0.0`  [EXTRACTED]
@@ -68,7 +68,7 @@ Nodes (17): GSD task index, TASK-00.json · M0, acceptanceCriteria, TASK-00 cate
 
 ### Community 2 - "Deterministic projection"
 Cohesion: 0.12
-Nodes (16): TASK-01.json · M1, acceptanceCriteria, TASK-01 category · feature, dependencies, description, estimatedComplexity, TASK-01 execution · sandbox, flows (+8 more)
+Nodes (17): TASK-01.json · M1, acceptanceCriteria, TASK-01 category · feature, dependencies, description, estimatedComplexity, TASK-01 execution · sandbox, flows (+9 more)
 
 ### Community 3 - "Framing and presets"
 Cohesion: 0.12
@@ -99,16 +99,16 @@ Cohesion: 0.33
 Nodes (7): Conversion schema, Hex schema, Manifest schema, PaletteHex schema, Palettes schema, Png schema, Telemetry schema
 
 ## Knowledge Gaps
-- **5 isolated node(s):** `LockedId schema`, `Health schema`, `ConvertRequest schema`, `Png schema`, `Telemetry schema`
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 129 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **6 isolated node(s):** `Approved DuoKhata-32 palette`, `LockedId schema`, `Health schema`, `ConvertRequest schema`, `Png schema` (+1 more)
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 130 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `GSD task index` connect `Baseline and scaffold` to `Deterministic projection`, `Framing and presets`, `FastAPI integration`, `Registration and Studio`, `Live Reticle verification`, `Colab distillation`, `Student recovery`?**
-  _High betweenness centrality (0.355) - this node is a cross-community bridge._
-- **What connects `LockedId schema`, `Health schema`, `ConvertRequest schema` to the rest of the system?**
-  _5 weakly-connected nodes found - possible missing edges._
+  _High betweenness centrality (0.386) - this node is a cross-community bridge._
+- **What connects `Approved DuoKhata-32 palette`, `LockedId schema`, `Health schema` to the rest of the system?**
+  _6 weakly-connected nodes found - possible missing edges._
 - **Should `API and fixtures` be split into smaller, more focused modules?**
   _Cohesion score 0.13157894736842105 - nodes in this community are weakly interconnected._
 - **Why does `TASK-03.json · M3` connect `FastAPI integration` to `API and fixtures`, `Baseline and scaffold`, `Framing and presets`, `Live Reticle verification`, `Colab distillation`?**
@@ -116,6 +116,6 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `Baseline and scaffold` be split into smaller, more focused modules?**
   _Cohesion score 0.11764705882352941 - nodes in this community are weakly interconnected._
 - **Why does `TASK-04.json · M4` connect `Registration and Studio` to `API and fixtures`, `Baseline and scaffold`, `Live Reticle verification`?**
-  _High betweenness centrality (0.236) - this node is a cross-community bridge._
+  _High betweenness centrality (0.263) - this node is a cross-community bridge._
 - **Should `Deterministic projection` be split into smaller, more focused modules?**
-  _Cohesion score 0.125 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.11764705882352941 - nodes in this community are weakly interconnected._

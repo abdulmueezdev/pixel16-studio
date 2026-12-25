@@ -1,6 +1,6 @@
 # Pixel16 Studio architecture
 
-DuoKhata (“Apna Daybook”) needs a registration avatar even when a user has no photo. The gallery is a direct selection path. Conversion is local, request-scoped and independent of training. M0–M7 describe planned work. No application or model ships in Phase A.
+Pixel16 Studio is the standalone 16-bit image converter and avatar-registration subpart for DuoKhata (“Apna Daybook”). It does not implement the ledger application. DuoKhata needs a registration avatar even when a user has no photo. The gallery is a direct selection path. Conversion is local, request-scoped and independent of training. M0–M7 describe planned work. No application or model ships in Phase A.
 
 [Data §§1–5](research/Data.md) sets the pipeline and training targets. [Content §6](research/Content.md) sets the interface constraints. The [system spec](SYSTEM_SPEC.md) resolves product choices and the [OpenAPI contract](../contracts/api_contract.json) fixes the wire format. Research and orchestration examples do not authorize execution.
 
@@ -22,7 +22,7 @@ DuoKhata (“Apna Daybook”) needs a registration avatar even when a user has n
 | 5 | Hard projection | Apply the [five invariants](SYSTEM_SPEC.md#five-export-invariants). Threshold coverage, resolve fill, choose ≤K locked or adaptive colors, optionally perturb lightness with Bayer 4×4, snap by Euclidean ΔE_ok, then apply optional 1 px sel-out within budget. |
 | 6 | Verify and export | Derive N× exclusively from native nearest-neighbor replication. Verify dimensions, every block against native, opaque palette membership/count and alpha on both images. Emit synchronized PNGs, .hex colors, JSON manifest and telemetry together. Failed deterministic invariants return an error without partial assets. |
 
-Keep preset routing in the engine. The API rejects invalid combinations before inference. GET /api/v1/health reports loaded capability, including missing optional models. Absence of a student is normal in v1.
+Keep preset routing in the engine. Load the approved DuoKhata-32 table from `assets/palettes/duokhata-32.json` so brand color revisions require only a data-file change. The API rejects invalid combinations before inference. GET /api/v1/health reports loaded capability, including missing optional models. Absence of a student is normal in v1.
 
 ## Stage B · v2 local student
 
@@ -39,7 +39,7 @@ Report `v1_deterministic` for an ordinary v1 request, `v2_neural` for accepted s
 
 ### M6 training and release
 
-Use host [google-colab-cli](https://github.com/googlecolab/google-colab-cli) for multi-file upload and explicit session cleanup. This avoids depending on dynamic MCP tool refresh ([openai/codex#10105](https://github.com/openai/codex/issues/10105)). Check CLI version, authorized compute and quota first. The sandbox cannot spend credits. Stop only the session created for this job, even on failure, and verify it disappears from `colab sessions`.
+Use host [google-colab-cli](https://github.com/googlecolab/google-colab-cli) and the user’s Google AI Pro included 200 Colab Compute Units/month for multi-file upload and L4/T4 execution. Always run `colab stop` in cleanup, even after failure, then confirm the session is absent. Never allocate before TASK-06. This avoids depending on dynamic MCP tool refresh ([openai/codex#10105](https://github.com/openai/codex/issues/10105)). Check CLI version, authorized compute and quota first. The sandbox cannot spend credits. Stop only the session created for this job, even on failure, and verify it disappears from `colab sessions`.
 
 - Deduplicate by content and group by source/identity before train, validation and test splits. Target 5,000 filtered pairs across portraits, objects and scenes. Track source, rights, split, teacher, adapter, seed and hashes. Never train on registration photos.
 - Use [SDXL-Lightning](https://huggingface.co/ByteDance/SDXL-Lightning) (verified Open RAIL++-M required) with compatible T2I-Adapter, or [FLUX.1-schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell) (Apache-2.0) with separately verified compatible conditioning. Do not assume adapters interchange. Clean teacher output through native collapse and projection. Reject duplicates, structural drift and invariant failures. Use integer crops, flips and palette-safe shifts.

@@ -1,6 +1,6 @@
 # Pixel16 Studio system spec · v1
 
-[Data §§1, 3, 5](research/Data.md) defines native art and guardrails. [Content §6](research/Content.md) defines the 80/20 interface. The defaults, wire choices and provisional thresholds below resolve gaps for parallel development. [OpenAPI](../contracts/api_contract.json) governs validation. [Mocks](../contracts/mock_responses.json) use operation IDs.
+[Data §§1, 3, 5](research/Data.md) defines native art and guardrails. [Content §6](research/Content.md) defines the 80/20 interface. The defaults and wire choices below resolve gaps for parallel development. SSIM floors are calibrated empirically in M1 and M2 using the protocol defined here. [OpenAPI](../contracts/api_contract.json) governs validation. [Mocks](../contracts/mock_responses.json) use operation IDs.
 
 ## Production presets
 
@@ -35,7 +35,7 @@ For scenes only, index the Bayer matrix by `[y mod 4][x mod 4]` at the native or
 
 ### Palette and file contract
 
-The locked reference tables in `mock_responses.json → listPalettes.palettes` are the M1 parity fixture. **DuoKhata-32 is provisional**. Data identifies #0E1326, #1C2447 and #F7F3EA but gives no complete table. The other 29 swatches, including lantern gold #F7BF45, are project choices pending brand approval. Treat values as frozen for integration. Any approved change requires coordinated versioning and fixture regeneration.
+The approved `DuoKhata-32` is the v1 default. Its complete, ordered hex table lives in [duokhata-32.json](../assets/palettes/duokhata-32.json). The JSON file is the runtime source of truth. Load and validate it as data so future brand color updates need no engine change. The OpenAPI/mock table is a parity fixture and must match the asset exactly. Do not hard-code DuoKhata hex values in engine code.
 
 Reference values for [Endesga 32](https://lospec.com/palette-list/endesga-32), [DawnBringer 32](https://lospec.com/palette-list/dawnbringer-32) and [Sweetie 16](https://lospec.com/palette-list/sweetie-16) are for contract tests. Verify rights under the [firewall](ARCHITECTURE.md#commercial-license-firewall) before product use. Adaptive Oklab K-Means has no GET table.
 
@@ -45,7 +45,7 @@ The manifest records preset, grid, scale, palette ID, K and **used** hex swatche
 
 Compute luminance SSIM on [0,1] at native size against the identically framed, area-reduced pre-simplification source. Use the same binary mask and cream matte for comparison, equal channel handling on both sides, sRGB luma weights (0.2126, 0.7152, 0.0722), 7×7 uniform valid windows, population covariance, K1=0.01 and K2=0.03. Average window scores. Keep full precision for gating.
 
-Data defines no numeric floor. Use **0.70 provisionally** for all neural presets. M6 freezes measured per-preset floors on held-out data before activation. Equality passes. Missing, non-finite or below-floor student SSIM, failed uniformity, wrong dimensions, illegal colors, excess K or non-binary alpha triggers one deterministic retry. V1 SSIM is diagnostic because the fallback itself is the reference path. V1 must still pass all hard export checks and report finite telemetry. Invalid deterministic output returns a structured failure.
+Data defines no numeric floor. TASK-01 establishes candidate bounds from deterministic synthetic portrait, icon and scene fixtures, including known acceptable output and injected structural failures. TASK-02 calibrates the final per-preset floor using framed, masked and opaque preprocessing fixtures. Record fixture inputs, expected pass/fail, measured SSIM, aggregation and selected threshold(s) in AI_MEMORY.md. Equality passes. M6 validates those floors on held-out data before v2 activation and records any evidence-based change. Missing, non-finite or below-floor student SSIM, failed uniformity, wrong dimensions, illegal colors, excess K or non-binary alpha triggers one deterministic retry. V1 SSIM is diagnostic because the fallback itself is the reference path. V1 must still pass all hard export checks and report finite telemetry. Invalid deterministic output returns a structured failure.
 
 ## Hybrid Pixel-Fintech UI · M4/M5
 

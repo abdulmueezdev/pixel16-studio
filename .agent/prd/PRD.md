@@ -2,6 +2,8 @@
 
 ## Outcome
 
+Pixel16 Studio is the standalone 16-bit Pixel Art Converter and Avatar Registration subpart for DuoKhata. It is not the ledger app.
+
 A DuoKhata registrant can choose a recognizable 16-bit portrait without sharing a photo, or convert one locally and inspect the result before confirming. Designers reuse the same studio for transparent ledger icons and opaque banner scenes. Ship v1 independently of training. Use v2 only if it measurably improves held-out portraits and survives deterministic gates.
 
 ## App map and flows

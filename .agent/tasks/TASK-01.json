@@ -5,21 +5,35 @@
   "milestone": "M1",
   "owner": "codex",
   "execution": "sandbox",
-  "flows": ["FLOW-1", "FLOW-3"],
-  "dependencies": ["TASK-00"],
-  "prerequisites": ["P-2", "P-3"],
-  "writeScope": ["engine/", "assets/palettes/", "tests/", "Python dependency metadata"],
+  "flows": [
+    "FLOW-1",
+    "FLOW-3"
+  ],
+  "dependencies": [
+    "TASK-00"
+  ],
+  "prerequisites": [
+    "P-2",
+    "P-3"
+  ],
+  "writeScope": [
+    "engine/",
+    "assets/palettes/",
+    "tests/",
+    "Python dependency metadata"
+  ],
   "description": "Build the deterministic PixelOE, Oklab, palette, ordered dithering and export core for framed input.",
   "acceptanceCriteria": [
-    "Float sRGB round-trip error <1e-4. Fixture tables match all four lists in contracts/mock_responses.json. Adaptive runs repeat byte-for-byte.",
+    "Float sRGB round-trip error <1e-4. All four fixture tables match their locked records. Approved DuoKhata-32 loads from assets/palettes/duokhata-32.json and a palette-only edit changes output without an engine edit. Adaptive runs repeat byte-for-byte.",
     "All grids and 2×/4×/8× exports obey alpha, membership, K and pixel replication. One altered texel, alpha 127 and off-palette color each fail verification.",
-    "pytest passes. Smoke decode both PNGs and compare .hex and JSON swatch order. Record 1× and 4× craft review on synthetic fixtures."
+    "pytest passes. Smoke decode both PNGs and compare .hex and JSON swatch order. Record 1× and 4× craft review on synthetic fixtures.",
+    "Calibrate candidate SSIM floors on deterministic synthetic portrait, icon and scene fixtures with named structural pass/fail perturbations. Record each score, fixture expectation, selected candidate and test protocol in AI_MEMORY.md."
   ],
   "steps": [
     {
       "step": 1,
       "description": "Prove inputs",
-      "details": "Record license, version, digest and notices for PixelOE, palette sources and fixtures. Block unverified dependencies. Pin only needed packages.",
+      "details": "Record the approved DuoKhata-32 source and version from assets/palettes/duokhata-32.json. Verify fixture parity, count and ordering. Check each optional third-party palette provenance before product use. Block unverified dependencies.",
       "pass": false
     },
     {
@@ -30,14 +44,14 @@
     },
     {
       "step": 3,
-      "description": "Collapse and export",
-      "details": "Wrap smoothing, PixelOE outline expansion and LAB reduction. Limit sel-out to the budget, project alpha and generate both PNGs, palette and manifest from one grid.",
+      "description": "Calibrate SSIM and collapse/export",
+      "details": "Wrap smoothing, PixelOE outline expansion and LAB reduction. Limit sel-out to the budget, project alpha and generate both PNGs, palette and manifest from one grid. Measure SSIM for deterministic synthetic avatar, icon and scene fixtures. Include named pass cases and injected structural failures such as shifted edges or removed features. Record scores and candidate floor rationale in AI_MEMORY.md.",
       "pass": false
     },
     {
       "step": 4,
       "description": "Test adversarial vectors",
-      "details": "Use pytest for known colors, tie handling, Bayer origin and zero strength, transparent samples, corrupt blocks and illegal budgets. Smoke a saved synthetic gradient and inspect both scales.",
+      "details": "Use pytest for known colors, tie handling, Bayer origin and zero strength, transparent samples, corrupt blocks and illegal budgets. Smoke a saved synthetic gradient and inspect both scales. Verify a palette-only JSON edit changes the selected colors without modifying engine code.",
       "pass": false
     }
   ],

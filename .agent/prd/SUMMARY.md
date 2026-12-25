@@ -1,5 +1,7 @@
 # Pixel16 Studio · execution map
 
+Standalone 16-bit converter and avatar registration only. The ledger app is out of scope.
+
 Read [memory](../../AI_MEMORY.md) and both Graphify outputs before source. [PRD](PRD.md) covers custom portrait, predefined ID without upload, and studio icons/banners. [Prerequisites](PREREQUISITES.md) and [task index](../tasks.json) govern execution.
 
 - **Sandbox** · M0 → M1 → M2 → M3. One eligible Codex task per invocation. Python engine and FastAPI share the [frozen contract](../../contracts/api_contract.json).
