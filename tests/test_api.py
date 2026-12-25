@@ -1,7 +1,9 @@
 import base64
 import json
 import struct
+import threading
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
@@ -158,3 +160,42 @@ def test_orientation():
         upload.decode(rotated, "image/png"),
         np.rot90(upload.decode(png, "image/png"), -1),
     )
+
+
+def test_convert_concurrency_limit(monkeypatch):
+    original = main.process
+    lock = threading.Lock()
+    entered = 0
+    both_entered = threading.Event()
+    release = threading.Event()
+
+    def slow_process(*args, **kwargs):
+        nonlocal entered
+        with lock:
+            entered += 1
+            if entered == main.MAX_CONCURRENT_CONVERSIONS:
+                both_entered.set()
+        release.wait(timeout=5)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(main, "process", slow_process)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(post, "avatar") for _ in range(2)]
+            assert both_entered.wait(timeout=5)
+            busy = post("avatar")
+            assert busy.headers.get("retry-after") == "1"
+            payload = check(busy, 503)
+            assert payload["error"]["field"] is None
+            release.set()
+            assert all(future.result(timeout=5).status_code == 200 for future in futures)
+    finally:
+        release.set()
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(main, "process", boom)
+    assert check(post("avatar"), 500) == MOCK["errors"]["500"]
+    monkeypatch.setattr(main, "process", original)
+    assert check(post("avatar"), 200)["telemetry"]["engine_mode"] == "v1_deterministic"

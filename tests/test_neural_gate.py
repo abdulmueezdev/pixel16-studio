@@ -1,3 +1,4 @@
+import hashlib
 from unittest.mock import Mock
 
 import numpy as np
@@ -8,7 +9,7 @@ from test_api import check, client, post
 from test_engine import MOCK, decode
 
 from api import main
-from engine import export, framing, neural
+from engine import export, framing, neural, weights
 from engine.spatial import SSIM_FLOORS
 
 
@@ -32,8 +33,41 @@ def student_graph(directory, op="Identity"):
     )
     model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 18)])
     onnx.checker.check_model(model)
-    onnx.save(model, directory / "student_fp16.onnx")
-    return neural.load_student(directory)
+    path = directory / weights.STUDENT
+    onnx.save(model, path)
+    raw = path.read_bytes()
+    return neural.load_student(
+        directory, expected_pin=(hashlib.sha256(raw).hexdigest(), len(raw))
+    )
+
+
+def test_unpinned_and_tampered_student_rejected(tmp_path, monkeypatch):
+    shape = [1, 3, 256, 256]
+    image = helper.make_tensor_value_info("image", TensorProto.FLOAT16, shape)
+    preset = helper.make_tensor_value_info("preset_id", TensorProto.INT64, [1])
+    output = helper.make_tensor_value_info("simplified_rgb", TensorProto.FLOAT16, shape)
+    graph = helper.make_graph(
+        [helper.make_node("Identity", ["image"], ["simplified_rgb"])],
+        "student",
+        [image, preset],
+        [output],
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 18)])
+    path = tmp_path / weights.STUDENT
+    onnx.save(model, path)
+    raw = path.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+
+    monkeypatch.setattr(weights, "STUDENT_PIN", None)
+    assert not weights.verified(path, weights.STUDENT)
+    assert neural.load_student(tmp_path) is None
+
+    assert neural.load_student(tmp_path, expected_pin=("0" * 64, len(raw))) is None
+    assert neural.load_student(tmp_path, expected_pin=(digest, len(raw) + 1)) is None
+
+    monkeypatch.setattr(weights, "STUDENT_PIN", (digest, len(raw)))
+    assert weights.verified(path, weights.STUDENT)
+    assert neural.load_student(tmp_path) is not None
 
 
 def test_missing_and_invalid_student(tmp_path, monkeypatch):

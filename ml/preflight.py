@@ -11,9 +11,10 @@ from PIL import Image
 
 from ml.gen_pairs import (
     _load_rgba,
-    _resolve_asset,
-    _verify_source,
     pixel_hash,
+    validate_manifest_coverage,
+    validate_source_geometry,
+    validate_source_row,
     verify_dinov2_bundle,
 )
 from ml.teachers import verify_artifact_manifest, verify_directory_manifest
@@ -45,22 +46,39 @@ def preflight(config_path: str | Path) -> dict:
     if teacher_config.get("adapter_kind") not in {"canny", "depth"}:
         raise ValueError("teacher adapter_kind must be canny or depth")
 
+    minimum = int(config.get("min_pairs", 5000))
+    if minimum < 1:
+        raise ValueError("min_pairs must be at least 1")
+    max_pairs = config.get("max_pairs")
+    if max_pairs is not None and int(max_pairs) < minimum:
+        raise ValueError("max_pairs must be >= min_pairs")
+    max_attempts = config.get("max_attempts")
+    if max_attempts is not None and int(max_attempts) < minimum:
+        raise ValueError("max_attempts must be >= min_pairs")
+    max_seconds = config.get("max_seconds")
+    if max_seconds is not None and float(max_seconds) <= 0:
+        raise ValueError("max_seconds must be positive")
+
     seen_sources = set()
+    row_hashes: list[str] = []
     rows = [json.loads(line) for line in source_manifest.read_text().splitlines() if line.strip()]
-    for row in rows:
-        _verify_source(row)
-        image_path = _resolve_asset(source_manifest.parent, row["image"])
-        control_path = _resolve_asset(source_manifest.parent, row["control_image"])
+    for index, row in enumerate(rows):
+        image_path, control_path, preset, source_kind = validate_source_row(
+            row, source_manifest.parent, teacher_config["adapter_kind"], row_number=index + 1
+        )
         with Image.open(image_path) as image:
+            source_size = image.size
             image.verify()
         with Image.open(control_path) as control:
+            control_size = control.size
             control.verify()
-        if row.get("control_kind") != teacher_config["adapter_kind"]:
-            raise ValueError("source control_kind and T2I-Adapter kind differ")
-        seen_sources.add(pixel_hash(_load_rgba(image_path)))
-    minimum = int(config.get("min_pairs", 5000))
+        validate_source_geometry(source_size, control_size, preset, source_kind)
+        img_hash = pixel_hash(_load_rgba(image_path))
+        seen_sources.add(img_hash)
+        row_hashes.append(img_hash)
     if len(rows) < minimum or len(seen_sources) < minimum:
         raise ValueError(f"preflight needs at least {minimum} unique source images before teacher filtering")
+    splits = validate_manifest_coverage(rows, seed=int(config.get("seed", 2026)), fallback_groups=row_hashes)
 
     dino_bundle = _path(root, config["dinov2_bundle"])
     dino_manifest = _path(root, config["dinov2_manifest"])
@@ -73,6 +91,7 @@ def preflight(config_path: str | Path) -> dict:
         raise ValueError(f"LPIPS feature factory module is missing: {factory_module}")
     return {"status": "PREFLIGHT_PASS", "source_rows": len(rows),
             "unique_source_files": len(seen_sources), "min_pairs": minimum,
+            "splits": splits,
             "teacher": "SDXL-Lightning-4-step + T2I-Adapter", "gpu_allocated": False}
 
 

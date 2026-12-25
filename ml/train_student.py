@@ -6,20 +6,22 @@ import argparse
 import hashlib
 import importlib
 import json
+import math
+import os
 import random
 import tarfile
 from collections import defaultdict
 from contextlib import nullcontext
 from pathlib import Path
-from typing import TypedDict
+from typing import Self, TypedDict
 
 import numpy as np
 import torch
 from PIL import Image
 from torch.utils.data import Dataset
 
-from engine.color import brand
-from engine.spatial import SSIM_FLOORS
+from engine.color import brand, project
+from engine.spatial import SSIM_FLOORS, ssim
 from ml.losses import (
     LPIPSFeatureDistance,
     PatchDiscriminator,
@@ -28,72 +30,150 @@ from ml.losses import (
 )
 from ml.model import PRESETS, NAFNetSmall
 
+ALLOWED_LICENSES = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0"}
+ALLOWED_LPIPS_FACTORIES: frozenset[str] = frozenset({
+    "ml.lpips_factory:build_vgg16_features",
+    "ml.lpips_factory:build_alex_features",
+    "ml.lpips_factory:build_squeeze_features",
+})
+PRESET_PROJECTION = {
+    "avatar": (16, "DuoKhata-32", 0.0, False),
+    "icon": (12, "DuoKhata-32", 0.0, True),
+    "scene": (32, "DuoKhata-32", 0.0, False),
+}
+
 
 class Pair(TypedDict):
     preset: str
     input: torch.Tensor
     clean: torch.Tensor
+    reference: torch.Tensor
 
 
 class PairTarDataset(Dataset):
-    """Lazy tar reader; it never extracts untrusted archive paths to disk."""
+    """Indexed tar reader reusing one handle per worker without extracting to disk."""
 
     def __init__(self, archive: str | Path, split: str) -> None:
         self.archive = str(archive)
+        self._handle: tarfile.TarFile | None = None
+        self._pid: int | None = None
         with tarfile.open(self.archive, "r:") as stream:
-            member = stream.extractfile("pairs.jsonl")
+            self._members: dict[str, tarfile.TarInfo] = {
+                member.name: member for member in stream.getmembers() if member.isfile()
+            }
+            meta_info = self._members.get("pairs.jsonl")
+            if meta_info is None:
+                raise ValueError("dataset tar has no pairs.jsonl")
+            member = stream.extractfile(meta_info)
             if member is None:
                 raise ValueError("dataset tar has no pairs.jsonl")
-            self.records = [json.loads(line) for line in member.read().decode().splitlines() if line]
-        self.records = [record for record in self.records if record.get("split") == split]
+            records = [json.loads(line) for line in member.read().decode().splitlines() if line]
+        self.records = [record for record in records if record.get("split") == split]
         if not self.records:
             raise ValueError(f"dataset has no {split!r} rows")
+        required = {"input", "clean", "reference", "source", "teacher"}
         for record in self.records:
-            if not {"input", "clean", "source", "teacher"}.issubset(record["files"]):
+            files = record["files"]
+            if not required.issubset(files):
                 raise ValueError("pair metadata is missing a required image")
+            for key in ("input", "clean", "reference"):
+                if files[key] not in self._members:
+                    raise ValueError(f"missing {key} image in dataset tar: {files[key]}")
+
+    def _stream(self) -> tarfile.TarFile:
+        pid = os.getpid()
+        if self._handle is None or self._pid != pid:
+            self.close()
+            self._handle = tarfile.open(self.archive, "r:")  # noqa: SIM115 - cached per worker PID and closed explicitly
+            self._pid = pid
+        return self._handle
+
+    def close(self) -> None:
+        if self._handle is not None:
+            self._handle.close()
+            self._handle = None
+            self._pid = None
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        self.close()
+
+    def __getstate__(self) -> dict:
+        state = self.__dict__.copy()
+        state["_handle"] = None
+        state["_pid"] = None
+        return state
 
     def __len__(self) -> int:
         return len(self.records)
 
     def __getitem__(self, index: int) -> Pair:
         record = self.records[index]
+        stream = self._stream()
         result: dict[str, torch.Tensor] = {}
-        with tarfile.open(self.archive, "r:") as stream:
-            for name in ("input", "clean"):
-                data = stream.extractfile(record["files"][name])
-                if data is None:
-                    raise ValueError(f"missing {name} image in dataset tar")
-                with Image.open(data) as image:
-                    rgba = np.asarray(image.convert("RGBA"), dtype=np.uint8).copy()
-                tensor = torch.from_numpy(rgba).permute(2, 0, 1).float() / 255
-                result[name] = tensor
-        if result["input"].shape != result["clean"].shape:
-            raise ValueError("input and clean native grids must match")
-        return Pair(preset=record["preset"], input=result["input"], clean=result["clean"])
+        for name in ("input", "clean", "reference"):
+            data = stream.extractfile(self._members[record["files"][name]])
+            if data is None:
+                raise ValueError(f"missing {name} image in dataset tar")
+            with Image.open(data) as image:
+                rgba = np.asarray(image.convert("RGBA"), dtype=np.uint8).copy()
+            result[name] = torch.from_numpy(rgba).permute(2, 0, 1).float() / 255
+        if result["input"].shape != result["clean"].shape or result["input"].shape != result["reference"].shape:
+            raise ValueError("input, clean, and reference native grids must match")
+        return Pair(
+            preset=record["preset"],
+            input=result["input"],
+            clean=result["clean"],
+            reference=result["reference"],
+        )
 
 
-def verify_lpips_bundle(path: str | Path, manifest_path: str | Path) -> dict:
+def verify_lpips_bundle(
+    path: str | Path,
+    manifest_path: str | Path,
+    *,
+    allowed_factories: frozenset[str] | None = None,
+) -> dict:
+    allowed = ALLOWED_LPIPS_FACTORIES if allowed_factories is None else allowed_factories
     path = Path(path)
     manifest = json.loads(Path(manifest_path).read_text())
-    if manifest.get("license") not in {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0"}:
+    if manifest.get("license") not in ALLOWED_LICENSES:
         raise ValueError("LPIPS feature weights must have an allowlisted license")
-    if any(banned.lower() in str(manifest.get("training_data", "")).lower()
-           for banned in ("imagenet", "ffhq", "celeba", "rmbg", "animegan", "wuzongwei", "pixel-art-xl")):
+    training_data = manifest.get("training_data")
+    if not isinstance(training_data, str) or not training_data.strip():
+        raise ValueError("LPIPS manifest must declare non-empty training_data lineage")
+    source_url = manifest.get("source_url")
+    if not isinstance(source_url, str) or not source_url.strip():
+        raise ValueError("LPIPS feature manifest must include verified source_url")
+    lineage = f"{training_data} {source_url}".lower()
+    if any(banned in lineage for banned in ("imagenet", "ffhq", "celeba", "rmbg", "animegan", "wuzongwei", "pixel-art-xl")):
         raise ValueError("LPIPS feature lineage includes a prohibited dataset")
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    if (manifest.get("sha256") != digest or not manifest.get("source_url")
-            or not manifest.get("factory") or manifest.get("training_data_license") not in
-            {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0"}):
-        raise ValueError("LPIPS feature manifest must include verified source and SHA-256")
+    if manifest.get("sha256") != digest or manifest.get("training_data_license") not in ALLOWED_LICENSES:
+        raise ValueError("LPIPS feature manifest must include verified training_data_license and SHA-256")
+    factory_spec = manifest.get("factory")
+    if not isinstance(factory_spec, str) or ":" not in factory_spec or factory_spec not in allowed:
+        raise ValueError(f"LPIPS factory is not in the approved allowlist: {factory_spec!r}")
     return manifest
 
 
-def load_lpips(path: str | Path, manifest_path: str | Path, device: torch.device):
-    manifest = verify_lpips_bundle(path, manifest_path)
-    module_name, separator, factory_name = manifest["factory"].partition(":")
-    if not separator:
-        raise ValueError("LPIPS factory must use module.path:callable syntax")
+def load_lpips(
+    path: str | Path,
+    manifest_path: str | Path,
+    device: torch.device,
+    *,
+    allowed_factories: frozenset[str] | None = None,
+):
+    manifest = verify_lpips_bundle(path, manifest_path, allowed_factories=allowed_factories)
+    module_name, _, factory_name = manifest["factory"].partition(":")
     factory = getattr(importlib.import_module(module_name), factory_name)
+    if not callable(factory):
+        raise ValueError(f"LPIPS factory is not callable: {manifest['factory']!r}")  # noqa: TRY004 - invalid factory contract
     features = factory()
     weights = torch.load(path, map_location="cpu", weights_only=True)
     if not isinstance(weights, dict) or not {"feature_state_dict", "channel_weights"}.issubset(weights):
@@ -120,24 +200,23 @@ def _palette_tensor(device: torch.device) -> torch.Tensor:
     return torch.from_numpy(brand().copy()).to(device=device, dtype=torch.float32) / 255
 
 
-def _ssim_batch(prediction: torch.Tensor, target: torch.Tensor, alpha: torch.Tensor) -> float:
-    weights = prediction.new_tensor([0.2126, 0.7152, 0.0722]).view(1, 3, 1, 1)
-    x = (_as_rgb(prediction) * weights).sum(1, keepdim=True)
-    y = (_as_rgb(target) * weights).sum(1, keepdim=True)
-    if x.shape[-2] < 7 or x.shape[-1] < 7:
-        return float("nan")
-    mu_x, mu_y = torch.nn.functional.avg_pool2d(x, 7, 1), torch.nn.functional.avg_pool2d(y, 7, 1)
-    ex2 = torch.nn.functional.avg_pool2d(x.square(), 7, 1)
-    ey2 = torch.nn.functional.avg_pool2d(y.square(), 7, 1)
-    exy = torch.nn.functional.avg_pool2d(x * y, 7, 1)
-    cov = exy - mu_x * mu_y
-    var = ex2 + ey2 - mu_x.square() - mu_y.square()
-    score = ((2 * mu_x * mu_y + 0.0001) * (2 * cov + 0.0009)) / (
-        (mu_x.square() + mu_y.square() + 0.0001) * (var + 0.0009)
-    )
-    valid = torch.nn.functional.avg_pool2d(alpha, 7, 1) > 0.5
-    values = score[valid]
-    return float(values.mean().clamp(-1, 1).item()) if values.numel() else float("nan")
+def _project_and_ssim(rgb_chw: torch.Tensor, reference_rgba: torch.Tensor, preset: str) -> tuple[np.ndarray, float]:
+    """Run shared runtime projection and masked matte SSIM against the native area reference."""
+    rgb = rgb_chw.permute(1, 2, 0).detach().cpu().numpy().astype(np.float64)
+    if not np.isfinite(rgb).all():
+        raise ValueError("Non-finite prediction RGB")
+    ref_rgb = reference_rgba[:3].permute(1, 2, 0).detach().cpu().numpy().astype(np.float64)
+    visible = reference_rgba[3].detach().cpu().numpy() >= 0.5
+    if not visible.any():
+        raise ValueError("Empty visibility mask in validation pair")
+    k, palette_id, dither_strength, outline = PRESET_PROJECTION[preset]
+    ids, table = project(np.clip(rgb, 0.0, 1.0), visible, k, palette_id, dither_strength, outline)
+    projected = np.zeros_like(ref_rgb)
+    projected[visible] = table[ids[visible]] / 255.0
+    score = ssim(ref_rgb, projected, visible)
+    if not math.isfinite(score):
+        raise ValueError("Non-finite SSIM score")
+    return projected, score
 
 
 def _palette_accuracy(prediction: torch.Tensor, target: torch.Tensor, alpha: torch.Tensor, palette: torch.Tensor):
@@ -149,31 +228,48 @@ def _palette_accuracy(prediction: torch.Tensor, target: torch.Tensor, alpha: tor
     pred_id = (pred_lab.unsqueeze(-2) - palette_lab).square().sum(-1).argmin(-1)
     target_id = (target_lab.unsqueeze(-2) - palette_lab).square().sum(-1).argmin(-1)
     visible = alpha[:, 0] > 0.5
-    return float((pred_id[visible] == target_id[visible]).float().mean().item())
+    if not bool(visible.any()):
+        raise ValueError("Empty visibility mask in validation pair")
+    accuracy = float((pred_id[visible] == target_id[visible]).float().mean().item())
+    if not math.isfinite(accuracy):
+        raise ValueError("Non-finite palette accuracy")
+    return accuracy
 
 
 @torch.inference_mode()
 def evaluate(model, dataset: PairTarDataset, lpips, device: torch.device, palette: torch.Tensor):
-    model.eval()
+    if model is not None:
+        model.eval()
     values: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
     for index in range(len(dataset)):
         row = dataset[index]
         source = row["input"].unsqueeze(0).to(device)
         target = row["clean"].unsqueeze(0).to(device)
-        prediction = model(_as_rgb(source), row["preset"])
+        reference = row["reference"]
         truth = _as_rgb(target)
         alpha = target[:, 3:4]
-        values[row["preset"]]["lpips"].append(float(lpips(prediction.float(), truth.float()).item()))
-        values[row["preset"]]["ssim"].append(_ssim_batch(prediction.float(), truth.float(), alpha))
-        values[row["preset"]]["palette_accuracy"].append(
-            _palette_accuracy(prediction.float(), truth.float(), alpha, palette)
-        )
+        if model is not None:
+            prediction = model(_as_rgb(source), row["preset"])
+            if not bool(torch.isfinite(prediction).all()):
+                raise ValueError("Non-finite student prediction")
+            _, ssim_score = _project_and_ssim(prediction[0], reference, row["preset"])
+            metric_tensor = prediction.float()
+        else:
+            projected, ssim_score = _project_and_ssim(row["input"][:3], reference, row["preset"])
+            metric_tensor = torch.from_numpy(projected.astype(np.float32)).permute(2, 0, 1).unsqueeze(0).to(device)
+        lpips_score = float(lpips(metric_tensor, truth.float()).item())
+        palette_score = _palette_accuracy(metric_tensor, truth.float(), alpha, palette)
+        if not all(math.isfinite(score) for score in (lpips_score, ssim_score, palette_score)):
+            raise ValueError("Non-finite validation metric")
+        values[row["preset"]]["lpips"].append(lpips_score)
+        values[row["preset"]]["ssim"].append(ssim_score)
+        values[row["preset"]]["palette_accuracy"].append(palette_score)
     missing = set(PRESETS) - set(values)
     if missing:
         raise ValueError(f"held-out split is missing preset(s): {', '.join(sorted(missing))}")
     by_preset = {}
     for preset in PRESETS:
-        scores = {name: float(np.nanmean(items)) for name, items in values[preset].items()}
+        scores = {name: float(np.mean(items)) for name, items in values[preset].items()}
         scores["ssim_floor"] = SSIM_FLOORS[preset]
         scores["structural_pass"] = scores["ssim"] >= SSIM_FLOORS[preset]
         by_preset[preset] = scores
@@ -238,91 +334,103 @@ def train(
         raise ValueError("epochs and batch size must be positive")
     torch.manual_seed(seed)
     rng = random.Random(seed)
-    dataset = PairTarDataset(archive, "train")
-    validation = PairTarDataset(archive, "validation")
-    model.to(device)
-    discriminator.to(device)
-    lpips.to(device)
-    autocast, amp_dtype = _autocast(device)
-    scaler = torch.amp.GradScaler(
-        "cuda", enabled=device.type == "cuda" and amp_dtype is torch.float16
-    )
-    palette = _palette_tensor(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=1e-4)
-    discriminator_optimizer = torch.optim.AdamW(discriminator.parameters(), lr=learning_rate * 0.5)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
-    first_epoch = 1
-    if resume_checkpoint:
-        required = {"optimizer", "discriminator_optimizer", "scheduler", "scaler", "epoch"}
-        if not required.issubset(resume_checkpoint):
-            raise ValueError("resume checkpoint is missing optimizer or mixed-precision state")
-        optimizer.load_state_dict(resume_checkpoint["optimizer"])
-        discriminator_optimizer.load_state_dict(resume_checkpoint["discriminator_optimizer"])
-        scheduler.load_state_dict(resume_checkpoint["scheduler"])
-        scaler.load_state_dict(resume_checkpoint["scaler"])
-        first_epoch = int(resume_checkpoint["epoch"]) + 1
-    buckets: dict[str, list[int]] = defaultdict(list)
-    for index, record in enumerate(dataset.records):
-        buckets[record["preset"]].append(index)
-    step = int(resume_checkpoint.get("step", 0)) if resume_checkpoint else 0
-    for epoch in range(first_epoch, epochs + 1):
-        model.train()
-        for bucket in buckets.values():
-            indices = bucket.copy()
-            rng.shuffle(indices)
-            for start in range(0, len(indices), batch_size):
-                rows = [dataset[index] for index in indices[start : start + batch_size]]
-                source = torch.stack([row["input"] for row in rows]).to(device)
-                target = torch.stack([row["clean"] for row in rows]).to(device)
-                preset_batch = [row["preset"] for row in rows]
-                source_rgb, target_rgb = _as_rgb(source), _as_rgb(target)
-                sources, targets = zip(*[
-                    _augment(source_rgb[i], target_rgb[i], rng=rng, palette=palette)
-                    for i in range(len(rows))
-                ])
-                source_rgb = torch.stack(sources)
-                target_rgb = torch.stack(targets)
-                optimizer.zero_grad(set_to_none=True)
-                discriminator_optimizer.zero_grad(set_to_none=True)
-                with autocast:
-                    prediction = model(source_rgb, preset_batch)
-                    d_loss = patchgan_discriminator_loss(discriminator, prediction, target_rgb)
-                scaler.scale(d_loss).backward()
-                scaler.step(discriminator_optimizer)
-                optimizer.zero_grad(set_to_none=True)
-                for parameter in discriminator.parameters():
-                    parameter.requires_grad_(False)
-                with autocast:
-                    prediction = model(source_rgb, preset_batch)
-                    terms = distillation_loss(
-                        prediction, target_rgb, lpips=lpips, discriminator=discriminator, palette=palette
-                    )
-                scaler.scale(terms["total"]).backward()
-                scaler.step(optimizer)
-                scaler.update()
-                for parameter in discriminator.parameters():
-                    parameter.requires_grad_(True)
-                step += 1
-        scheduler.step()
-        if epoch % 5 == 0:
-            directory = Path(checkpoint_dir)
-            directory.mkdir(parents=True, exist_ok=True)
-            torch.save(
-                {
-                    "epoch": epoch,
-                    "step": step,
-                    "model": model.state_dict(),
-                    "discriminator": discriminator.state_dict(),
-                    "optimizer": optimizer.state_dict(),
-                    "discriminator_optimizer": discriminator_optimizer.state_dict(),
-                    "scheduler": scheduler.state_dict(),
-                    "scaler": scaler.state_dict(),
-                },
-                directory / f"student-epoch-{epoch:03d}.pt",
-            )
-    metrics = evaluate(model, validation, lpips, device, palette)
-    return {"epochs": epochs, "steps": step, "validation": metrics,
-            "v1_reference": {"lpips": 0.0, "ssim": 1.0, "palette_accuracy": 1.0}}
+    with PairTarDataset(archive, "train") as dataset, PairTarDataset(archive, "validation") as validation:
+        missing = set(PRESETS) - {record["preset"] for record in validation.records}
+        if missing:
+            raise ValueError(f"held-out split is missing preset(s): {', '.join(sorted(missing))}")
+        train_groups = {str(r["identity_group"]) for r in dataset.records if r.get("identity_group")}
+        val_groups = {str(r["identity_group"]) for r in validation.records if r.get("identity_group")}
+        overlap = train_groups & val_groups
+        if overlap:
+            raise ValueError(f"identity-group overlap between train and validation: {sorted(overlap)[:3]}")
+        model.to(device)
+        discriminator.to(device)
+        lpips.to(device)
+        autocast, amp_dtype = _autocast(device)
+        scaler = torch.amp.GradScaler(
+            "cuda", enabled=device.type == "cuda" and amp_dtype is torch.float16
+        )
+        palette = _palette_tensor(device)
+        optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=1e-4)
+        discriminator_optimizer = torch.optim.AdamW(discriminator.parameters(), lr=learning_rate * 0.5)
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
+        first_epoch = 1
+        if resume_checkpoint:
+            required = {"optimizer", "discriminator_optimizer", "scheduler", "scaler", "epoch"}
+            if not required.issubset(resume_checkpoint):
+                raise ValueError("resume checkpoint is missing optimizer or mixed-precision state")
+            optimizer.load_state_dict(resume_checkpoint["optimizer"])
+            discriminator_optimizer.load_state_dict(resume_checkpoint["discriminator_optimizer"])
+            scheduler.load_state_dict(resume_checkpoint["scheduler"])
+            scaler.load_state_dict(resume_checkpoint["scaler"])
+            first_epoch = int(resume_checkpoint["epoch"]) + 1
+        buckets: dict[str, list[int]] = defaultdict(list)
+        for index, record in enumerate(dataset.records):
+            buckets[record["preset"]].append(index)
+        step = int(resume_checkpoint.get("step", 0)) if resume_checkpoint else 0
+        for epoch in range(first_epoch, epochs + 1):
+            model.train()
+            for bucket in buckets.values():
+                indices = bucket.copy()
+                rng.shuffle(indices)
+                for start in range(0, len(indices), batch_size):
+                    rows = [dataset[index] for index in indices[start : start + batch_size]]
+                    source = torch.stack([row["input"] for row in rows]).to(device)
+                    target = torch.stack([row["clean"] for row in rows]).to(device)
+                    preset_batch = [row["preset"] for row in rows]
+                    source_rgb, target_rgb = _as_rgb(source), _as_rgb(target)
+                    sources, targets = zip(*[
+                        _augment(source_rgb[i], target_rgb[i], rng=rng, palette=palette)
+                        for i in range(len(rows))
+                    ])
+                    source_rgb = torch.stack(sources)
+                    target_rgb = torch.stack(targets)
+                    optimizer.zero_grad(set_to_none=True)
+                    discriminator_optimizer.zero_grad(set_to_none=True)
+                    with autocast:
+                        prediction = model(source_rgb, preset_batch)
+                        d_loss = patchgan_discriminator_loss(discriminator, prediction, target_rgb)
+                    scaler.scale(d_loss).backward()
+                    scaler.step(discriminator_optimizer)
+                    optimizer.zero_grad(set_to_none=True)
+                    for parameter in discriminator.parameters():
+                        parameter.requires_grad_(False)
+                    with autocast:
+                        prediction = model(source_rgb, preset_batch)
+                        terms = distillation_loss(
+                            prediction, target_rgb, lpips=lpips, discriminator=discriminator, palette=palette
+                        )
+                    scaler.scale(terms["total"]).backward()
+                    scaler.step(optimizer)
+                    scaler.update()
+                    for parameter in discriminator.parameters():
+                        parameter.requires_grad_(True)
+                    step += 1
+            scheduler.step()
+            if epoch % 5 == 0:
+                directory = Path(checkpoint_dir)
+                directory.mkdir(parents=True, exist_ok=True)
+                torch.save(
+                    {
+                        "epoch": epoch,
+                        "step": step,
+                        "model": model.state_dict(),
+                        "discriminator": discriminator.state_dict(),
+                        "optimizer": optimizer.state_dict(),
+                        "discriminator_optimizer": discriminator_optimizer.state_dict(),
+                        "scheduler": scheduler.state_dict(),
+                        "scaler": scaler.state_dict(),
+                    },
+                    directory / f"student-epoch-{epoch:03d}.pt",
+                )
+        metrics = evaluate(model, validation, lpips, device, palette)
+        v1_reference = evaluate(None, validation, lpips, device, palette)
+    return {
+        "epochs": epochs,
+        "steps": step,
+        "validation": metrics,
+        "v1_reference": v1_reference,
+    }
 
 
 def main() -> None:
