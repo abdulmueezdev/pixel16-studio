@@ -35,6 +35,7 @@ ALLOWED_LPIPS_FACTORIES: frozenset[str] = frozenset({
     "ml.lpips_factory:build_vgg16_features",
     "ml.lpips_factory:build_alex_features",
     "ml.lpips_factory:build_squeeze_features",
+    "ml.lpips_factory:build_multiscale_perceptual_features",
 })
 PRESET_PROJECTION = {
     "avatar": (16, "DuoKhata-32", 0.0, False),

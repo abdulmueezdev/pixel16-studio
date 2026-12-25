@@ -17,6 +17,7 @@ from ml.gen_pairs import (
     validate_source_row,
     verify_dinov2_bundle,
 )
+from ml.remote_weights import validate_remote_manifest
 from ml.teachers import verify_artifact_manifest, verify_directory_manifest
 from ml.train_student import verify_lpips_bundle
 
@@ -24,6 +25,40 @@ from ml.train_student import verify_lpips_bundle
 def _path(root: Path, raw: str) -> Path:
     path = Path(raw)
     return path if path.is_absolute() else root / path
+
+
+def _verify_dir_or_remote(
+    directory: Path,
+    manifest_path: Path,
+    expected_license: str,
+    *,
+    label: str,
+    remote_artifacts: list[str],
+    expected_model: str | None = None,
+    expected_training_data: str | None = None,
+) -> None:
+    if directory.exists():
+        if expected_model is not None:
+            verify_dinov2_bundle(directory, manifest_path)
+        else:
+            verify_directory_manifest(directory, manifest_path, expected_license)
+        return
+    if manifest_path.is_file():
+        manifest = json.loads(manifest_path.read_text())
+        if manifest.get("remote_fetch") is True:
+            validate_remote_manifest(
+                manifest,
+                expected_license,
+                require_files=True,
+                expected_model=expected_model,
+                expected_training_data=expected_training_data,
+            )
+            remote_artifacts.append(label)
+            return
+    if expected_model is not None:
+        verify_dinov2_bundle(directory, manifest_path)
+    else:
+        verify_directory_manifest(directory, manifest_path, expected_license)
 
 
 def preflight(config_path: str | Path) -> dict:
@@ -36,13 +71,23 @@ def preflight(config_path: str | Path) -> dict:
     base = _path(teacher_config_path.parent, teacher_config["base_dir"])
     base_manifest = _path(teacher_config_path.parent, teacher_config["base_license_manifest"])
     unet = _path(teacher_config_path.parent, teacher_config["unet_checkpoint"])
+    unet_manifest = Path(str(unet) + ".license.json")
     adapter = _path(teacher_config_path.parent, teacher_config["adapter_dir"])
     adapter_manifest = _path(teacher_config_path.parent, teacher_config["adapter_license_manifest"])
     if teacher_config.get("kind") != "sdxl-lightning-4step-t2i-adapter":
         raise ValueError("M6 teacher must be the supported four-step SDXL-Lightning adapter")
-    verify_directory_manifest(base, base_manifest, "CreativeML Open RAIL++-M")
-    verify_artifact_manifest(unet, "CreativeML Open RAIL++-M")
-    verify_directory_manifest(adapter, adapter_manifest, "Apache-2.0")
+    remote_artifacts: list[str] = []
+    _verify_dir_or_remote(
+        base, base_manifest, "CreativeML Open RAIL++-M", label="sdxl_base", remote_artifacts=remote_artifacts
+    )
+    if not unet.exists() and unet_manifest.is_file() and json.loads(unet_manifest.read_text()).get("remote_fetch") is True:
+        validate_remote_manifest(json.loads(unet_manifest.read_text()), "CreativeML Open RAIL++-M", require_files=False)
+        remote_artifacts.append("sdxl_lightning_unet")
+    else:
+        verify_artifact_manifest(unet, "CreativeML Open RAIL++-M")
+    _verify_dir_or_remote(
+        adapter, adapter_manifest, "Apache-2.0", label="t2i_adapter", remote_artifacts=remote_artifacts
+    )
     if teacher_config.get("adapter_kind") not in {"canny", "depth"}:
         raise ValueError("teacher adapter_kind must be canny or depth")
 
@@ -82,7 +127,15 @@ def preflight(config_path: str | Path) -> dict:
 
     dino_bundle = _path(root, config["dinov2_bundle"])
     dino_manifest = _path(root, config["dinov2_manifest"])
-    verify_dinov2_bundle(dino_bundle, dino_manifest)
+    _verify_dir_or_remote(
+        dino_bundle,
+        dino_manifest,
+        "Apache-2.0",
+        label="dinov2_small",
+        remote_artifacts=remote_artifacts,
+        expected_model="DINOv2-S/14",
+        expected_training_data="LVD-142M",
+    )
     lpips_bundle = _path(root, config["lpips_bundle"])
     lpips_manifest = _path(root, config["lpips_manifest"])
     lpips = verify_lpips_bundle(lpips_bundle, lpips_manifest)
@@ -92,6 +145,7 @@ def preflight(config_path: str | Path) -> dict:
     return {"status": "PREFLIGHT_PASS", "source_rows": len(rows),
             "unique_source_files": len(seen_sources), "min_pairs": minimum,
             "splits": splits,
+            "remote_fetch_artifacts": remote_artifacts,
             "teacher": "SDXL-Lightning-4-step + T2I-Adapter", "gpu_allocated": False}
 
 

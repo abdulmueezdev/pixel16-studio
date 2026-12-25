@@ -319,6 +319,12 @@ def generate_pairs(
                     stop_reason = "max_seconds"
                     break
                 attempts += 1
+                if attempts == 1 or attempts % 5 == 0:
+                    by_p = {p: sum(1 for r in accepted_records if r["preset"] == p) for p in PRESET_TARGET}
+                    print(
+                        f"[pairs] attempt={attempts} accepted={accepted} by_preset={by_p} rejected={dict(rejected)}",
+                        flush=True,
+                    )
                 image_path, control_path, preset, source_kind = validate_source_row(
                     row, root, teacher.adapter_kind, row_number=row_number + 1
                 )
@@ -396,6 +402,11 @@ def generate_pairs(
                 if max_pairs is not None and accepted >= max_pairs:
                     stop_reason = "max_pairs"
                     break
+        by_p = {p: sum(1 for r in accepted_records if r["preset"] == p) for p in PRESET_TARGET}
+        print(
+            f"[pairs] finished attempts={attempts} accepted={accepted} by_preset={by_p} rejected={dict(rejected)}",
+            flush=True,
+        )
         if accepted < min_pairs:
             raise ValueError(f"accepted {accepted} pairs; minimum is {min_pairs}")
         if require_splits:
@@ -423,8 +434,15 @@ def generate_pairs(
             for path in sorted((work / "pairs").glob("*.png")):
                 archive.add(path, arcname=path.relative_to(work).as_posix())
         temporary_tar.replace(output_tar)
+    accepted_by_preset: dict[str, int] = {preset: 0 for preset in PRESET_TARGET}
+    accepted_by_split: dict[str, int] = {"train": 0, "validation": 0, "test": 0}
+    for item in accepted_records:
+        accepted_by_preset[item["preset"]] = accepted_by_preset.get(item["preset"], 0) + 1
+        accepted_by_split[item["split"]] = accepted_by_split.get(item["split"], 0) + 1
     return {
         "accepted": accepted,
+        "accepted_by_preset": accepted_by_preset,
+        "accepted_by_split": accepted_by_split,
         "attempts": attempts,
         "rejected": dict(rejected),
         "stop_reason": stop_reason,

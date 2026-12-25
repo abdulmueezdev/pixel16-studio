@@ -18,6 +18,7 @@ test-results/
 !.env.example
 
 # Private inputs, datasets and large model artifacts
+work/
 uploads/
 data/
 datasets/

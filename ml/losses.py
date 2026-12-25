@@ -24,6 +24,8 @@ def rgb_to_oklab(rgb: torch.Tensor) -> torch.Tensor:
     """Differentiable normalized sRGB BCHW to Oklab BCHW."""
     if rgb.ndim != 4 or rgb.shape[1] != 3:
         raise ValueError("expected B×3×H×W RGB tensor")
+    if rgb.dtype == torch.float16:
+        rgb = rgb.float()
     linear = _srgb_to_linear(rgb).permute(0, 2, 3, 1)
     lms = linear @ linear.new_tensor(
         [[0.4122214708, 0.5363325363, 0.0514459929],
