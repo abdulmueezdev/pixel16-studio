@@ -8,14 +8,14 @@ import pytest
 import torch
 from PIL import Image, ImageDraw
 
-from ml.gen_pairs import _split_for
+from ml.gen_pairs import _split_for, generate_pairs
 from ml.lpips_factory import (
     FACTORY_SPEC,
     build_multiscale_perceptual_features,
     write_cleanroom_lpips_bundle,
 )
 from ml.preflight import preflight
-from ml.prepare_smoke_sources import canny_edges, validate_smoke_bundle
+from ml.prepare_smoke_sources import _nms_faces, canny_edges, validate_smoke_bundle
 from ml.remote_weights import validate_remote_manifest
 from ml.train_student import load_lpips, verify_lpips_bundle
 
@@ -186,3 +186,74 @@ def test_preflight_accepts_remote_manifests_and_blocks_oversized_pixel_art(tmp_p
     (tmp_path / "sources.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
     with pytest.raises(ValueError, match="1.5x downscale ceiling"):
         preflight(cfg)
+
+
+def test_nms_faces_merges_overlapping_detections():
+    raw = [
+        [10.0, 10.0, 100.0, 100.0, *([0.0] * 10), 0.92],
+        [14.0, 12.0, 98.0, 98.0, *([0.0] * 10), 0.96],
+        [240.0, 40.0, 80.0, 90.0, *([0.0] * 10), 0.91],
+    ]
+    kept = _nms_faces(raw, iou_thresh=0.35)
+    assert len(kept) == 2
+    assert kept[0][14] == pytest.approx(0.96)
+    assert kept[1][0] == pytest.approx(240.0)
+
+
+def test_generate_pairs_rejects_degenerate_output_and_honors_custom_floors(tmp_path):
+    class FlatTeacher:
+        adapter_kind = "canny"
+
+        def generate(self, source, control, *, prompt, seed):
+            return Image.new("RGBA", source.size, (120, 120, 120, 255))
+
+    class IdentityScorer:
+        def similarity(self, source, teacher):
+            return 1.0
+
+    src = Image.new("RGBA", (64, 64), (240, 190, 80, 255))
+    ImageDraw.Draw(src).ellipse((12, 12, 52, 52), fill=(30, 65, 95, 255))
+    src.save(tmp_path / "s.png")
+    canny_edges(src).save(tmp_path / "c.png")
+    row = {
+        "image": "s.png",
+        "control_image": "c.png",
+        "preset": "avatar",
+        "source_kind": "photo",
+        "control_kind": "canny",
+        "license": "CC0-1.0",
+        "source_id": "test-cc0",
+        "source_url": "https://example.org/s.png",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attribution": "Test CC0",
+        "identity_group": "g1",
+    }
+    manifest = tmp_path / "m.jsonl"
+    manifest.write_text(json.dumps(row))
+    with pytest.raises(ValueError, match="accepted 0 pairs"):
+        generate_pairs(
+            manifest,
+            tmp_path / "out.tar",
+            teacher=FlatTeacher(),
+            identity_scorer=IdentityScorer(),
+            ssim_floors={"avatar": 0.55, "icon": 0.65, "scene": 0.50},
+            min_pairs=1,
+        )
+
+    class TintedTeacher:
+        adapter_kind = "canny"
+
+        def generate(self, source, control, *, prompt, seed):
+            arr = np.asarray(source, dtype=np.float32)
+            arr[..., :3] = np.clip(arr[..., :3] * 0.72 + 25.0, 0.0, 255.0)
+            return Image.fromarray(arr.astype(np.uint8), mode="RGBA")
+
+    res = generate_pairs(
+        manifest,
+        tmp_path / "ok.tar",
+        teacher=TintedTeacher(),
+        identity_scorer=IdentityScorer(),
+        ssim_floors={"avatar": 0.55, "icon": 0.65, "scene": 0.50},
+        min_pairs=1,
+    )
+    assert res["accepted"] == 1

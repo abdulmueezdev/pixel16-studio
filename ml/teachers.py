@@ -77,12 +77,15 @@ class SDXLLightningAdapterTeacher:
         adapter_kind: str,
         dtype: str = "float16",
         device: str = "cuda",
-        strength: float = 0.5,
+        strength: float = 0.40,
+        adapter_conditioning_scale: float = 0.80,
     ) -> None:
         if adapter_kind not in {"canny", "depth"}:
             raise ValueError("T2I-Adapter kind must be canny or depth")
         if not 0.0 < strength <= 1.0:
             raise ValueError("teacher SDEdit strength must be in (0, 1]")
+        if not 0.0 < adapter_conditioning_scale <= 2.0:
+            raise ValueError("adapter_conditioning_scale must be in (0, 2]")
         verify_artifact_manifest(unet_checkpoint, "CreativeML Open RAIL++-M")
         base_manifest = verify_directory_manifest(base_dir, base_license_manifest, "CreativeML Open RAIL++-M")
         adapter_manifest = verify_directory_manifest(adapter_dir, adapter_license_manifest, "Apache-2.0")
@@ -138,6 +141,7 @@ class SDXLLightningAdapterTeacher:
         )
         self.adapter_kind = adapter_kind
         self.strength = float(strength)
+        self.adapter_conditioning_scale = float(adapter_conditioning_scale)
         self.provenance = {
             "base": {key: base_manifest.get(key) for key in ("artifact", "source_url", "revision", "license", "files")},
             "lightning_unet": {key: json.loads(Path(str(unet_checkpoint) + ".license.json").read_text()).get(key)
@@ -145,6 +149,7 @@ class SDXLLightningAdapterTeacher:
             "adapter": {key: adapter_manifest.get(key) for key in ("artifact", "source_url", "revision", "license", "files")},
             "adapter_kind": adapter_kind,
             "strength": self.strength,
+            "adapter_conditioning_scale": self.adapter_conditioning_scale,
         }
 
     def generate(
@@ -186,7 +191,10 @@ class SDXLLightningAdapterTeacher:
                 ctrl_tensor = torch.from_numpy(ctrl_arr).permute(2, 0, 1).unsqueeze(0).to(
                     device=device, dtype=self.pipeline.adapter.dtype
                 )
-                adapter_state = [state.to(dtype=unet_dtype) * 0.7 for state in self.pipeline.adapter(ctrl_tensor)]
+                adapter_state = [
+                    state.to(dtype=unet_dtype) * self.adapter_conditioning_scale
+                    for state in self.pipeline.adapter(ctrl_tensor)
+                ]
                 scheduler = self.pipeline.scheduler
                 scheduler.set_timesteps(4, device=device)
                 scheduler._step_index = None
@@ -220,7 +228,7 @@ class SDXLLightningAdapterTeacher:
                 image=control.convert("RGB"),
                 num_inference_steps=4,
                 guidance_scale=0.0,
-                adapter_conditioning_scale=0.7,
+                adapter_conditioning_scale=self.adapter_conditioning_scale,
                 generator=generator,
                 height=source.height,
                 width=source.width,
@@ -251,5 +259,6 @@ def load_teacher(config: dict, root: str | Path | None = None) -> SDXLLightningA
         adapter_kind=config["adapter_kind"],
         dtype=config.get("dtype", "float16"),
         device=config.get("device", "cuda"),
-        strength=float(config.get("strength", 0.5)),
+        strength=float(config.get("strength", 0.40)),
+        adapter_conditioning_scale=float(config.get("adapter_conditioning_scale", 0.80)),
     )

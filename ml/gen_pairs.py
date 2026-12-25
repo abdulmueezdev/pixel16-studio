@@ -350,6 +350,16 @@ def generate_pairs(
                 input_native, reference_native = _native_input(
                     source, preset, np.asarray(source_native)[..., 3]
                 )
+                clean_arr = np.asarray(clean_native.convert("RGBA"))
+                vis = clean_arr[..., 3] == 255
+                if not vis.any():
+                    rejected["degenerate_output"] += 1
+                    continue
+                opaque_rgb = clean_arr[vis, :3]
+                luma = (opaque_rgb @ np.array([0.2126, 0.7152, 0.0722])) / 255.0
+                if len(np.unique(opaque_rgb, axis=0)) < 2 or not np.isfinite(luma).all() or float(luma.std()) < 0.02:
+                    rejected["degenerate_output"] += 1
+                    continue
                 if structural < floors[preset] or _native_identity_ssim(source_native, clean_native) < floors[preset]:
                     rejected["ssim_floor"] += 1
                     continue

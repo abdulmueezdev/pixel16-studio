@@ -27,6 +27,7 @@ from ml.losses import (
     PatchDiscriminator,
     distillation_loss,
     patchgan_discriminator_loss,
+    straight_through_palette,
 )
 from ml.model import PRESETS, NAFNetSmall
 
@@ -369,6 +370,11 @@ def train(
         for index, record in enumerate(dataset.records):
             buckets[record["preset"]].append(index)
         step = int(resume_checkpoint.get("step", 0)) if resume_checkpoint else 0
+        best_rank: tuple[bool, float] | None = None
+        best_state: dict[str, torch.Tensor] | None = None
+        best_metrics: dict | None = None
+        best_epoch = first_epoch - 1
+        directory = Path(checkpoint_dir)
         for epoch in range(first_epoch, epochs + 1):
             model.train()
             for bucket in buckets.values():
@@ -386,6 +392,9 @@ def train(
                     ])
                     source_rgb = torch.stack(sources)
                     target_rgb = torch.stack(targets)
+                    with torch.no_grad():
+                        # Match each batch's actual color distribution instead of forcing uniform 1/32 usage.
+                        _, target_histogram = straight_through_palette(target_rgb.detach(), palette)
                     optimizer.zero_grad(set_to_none=True)
                     discriminator_optimizer.zero_grad(set_to_none=True)
                     with autocast:
@@ -399,7 +408,12 @@ def train(
                     with autocast:
                         prediction = model(source_rgb, preset_batch)
                         terms = distillation_loss(
-                            prediction, target_rgb, lpips=lpips, discriminator=discriminator, palette=palette
+                            prediction,
+                            target_rgb,
+                            lpips=lpips,
+                            discriminator=discriminator,
+                            palette=palette,
+                            target_histogram=target_histogram,
                         )
                     scaler.scale(terms["total"]).backward()
                     scaler.step(optimizer)
@@ -408,26 +422,45 @@ def train(
                         parameter.requires_grad_(True)
                     step += 1
             scheduler.step()
-            if epoch % 5 == 0:
-                directory = Path(checkpoint_dir)
+            if epoch % 5 == 0 or epoch == epochs:
                 directory.mkdir(parents=True, exist_ok=True)
-                torch.save(
-                    {
-                        "epoch": epoch,
-                        "step": step,
-                        "model": model.state_dict(),
-                        "discriminator": discriminator.state_dict(),
-                        "optimizer": optimizer.state_dict(),
-                        "discriminator_optimizer": discriminator_optimizer.state_dict(),
-                        "scheduler": scheduler.state_dict(),
-                        "scaler": scaler.state_dict(),
-                    },
-                    directory / f"student-epoch-{epoch:03d}.pt",
+                eval_metrics = evaluate(model, validation, lpips, device, palette)
+                rank = (
+                    bool(eval_metrics["structural_gate_pass"]),
+                    float(eval_metrics["ssim"]) - 5.0 * float(eval_metrics["lpips"]),
                 )
-        metrics = evaluate(model, validation, lpips, device, palette)
+                payload = {
+                    "epoch": epoch,
+                    "step": step,
+                    "model": model.state_dict(),
+                    "discriminator": discriminator.state_dict(),
+                    "optimizer": optimizer.state_dict(),
+                    "discriminator_optimizer": discriminator_optimizer.state_dict(),
+                    "scheduler": scheduler.state_dict(),
+                    "scaler": scaler.state_dict(),
+                }
+                if epoch % 5 == 0:
+                    torch.save(payload, directory / f"student-epoch-{epoch:03d}.pt")
+                if best_rank is None or rank > best_rank:
+                    best_rank = rank
+                    best_epoch = epoch
+                    best_metrics = eval_metrics
+                    best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+                    torch.save(payload, directory / "student-best.pt")
+                print(
+                    f"[train] epoch={epoch}/{epochs} step={step} "
+                    f"val_ssim={eval_metrics['ssim']:.4f} val_lpips={eval_metrics['lpips']:.5f} "
+                    f"val_pal={eval_metrics['palette_accuracy']:.4f} "
+                    f"gate={eval_metrics['structural_gate_pass']} best_epoch={best_epoch}",
+                    flush=True,
+                )
+        if best_state is not None:
+            model.load_state_dict({k: v.to(device) for k, v in best_state.items()})
+        metrics = best_metrics if best_metrics is not None else evaluate(model, validation, lpips, device, palette)
         v1_reference = evaluate(None, validation, lpips, device, palette)
     return {
         "epochs": epochs,
+        "best_epoch": best_epoch,
         "steps": step,
         "validation": metrics,
         "v1_reference": v1_reference,

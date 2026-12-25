@@ -103,6 +103,13 @@ def preflight(config_path: str | Path) -> dict:
     max_seconds = config.get("max_seconds")
     if max_seconds is not None and float(max_seconds) <= 0:
         raise ValueError("max_seconds must be positive")
+    pair_floors = config.get("pair_ssim_floors")
+    if pair_floors is not None:
+        if not isinstance(pair_floors, dict) or set(pair_floors) != {"avatar", "icon", "scene"}:
+            raise ValueError("pair_ssim_floors must define avatar, icon, and scene")
+        for key, value in pair_floors.items():
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.0 < float(value) <= 1.0:
+                raise ValueError(f"invalid pair_ssim_floors value for {key}: {value!r}")
 
     seen_sources = set()
     row_hashes: list[str] = []

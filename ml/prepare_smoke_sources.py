@@ -13,11 +13,14 @@ import re
 import tarfile
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageOps
 
+from engine.framing import _portrait
+from engine.neural import load_models
 from ml.gen_pairs import (
     PROHIBITED_SOURCES,
     _render_v1,
@@ -31,12 +34,35 @@ from ml.lpips_factory import write_cleanroom_lpips_bundle
 from ml.remote_weights import HF_PREFIX, validate_remote_manifest
 
 OI_CSV_URL = "https://storage.googleapis.com/openimages/2018_04/validation/validation-images-with-rotation.csv"
+OI_LABELS_URL = "https://storage.googleapis.com/openimages/v5/validation-annotations-human-imagelabels.csv"
 OI_S3_URL = "https://s3.amazonaws.com/open-images-dataset/validation/{image_id}.jpg"
 OI_LICENSE_URL = "https://creativecommons.org/licenses/by/2.0/"
 KENNEY_PAGE_URL = "https://kenney.nl/assets/animal-pack-redux"
 CC0_LICENSE_URL = "https://creativecommons.org/publicdomain/zero/1.0/"
 CONTROL_METHOD = "pixel16-numpy-canny-v1"
 USER_AGENT = "Mozilla/5.0 (Pixel16Studio/1.0)"
+FACE_MIDS = frozenset({"/m/0dzct"})
+PERSON_MID = "/m/01g317"
+SCENE_MIDS = frozenset({
+    "/m/0cgh4", "/m/03jm5", "/m/02wbm", "/m/01_bhs", "/m/052lwg6",
+    "/m/07j7r", "/m/033rq4", "/m/079cl", "/m/01fdzj", "/m/0d5gx", "/m/0c9ph5",
+})
+EXCLUDE_TITLE_RE = re.compile(
+    r"\b(archive|arkiv|library|museum|scan|document|page|chart|graph|map|poster|stamp|"
+    r"diagram|blueprint|newspaper|manuscript|book|letter|certificate|text|screenshot|"
+    r"logo|drawing|sketch|painting|cartoon|comic|statue|sculpture|doll|mannequin)\b",
+    re.IGNORECASE,
+)
+PROMPTS = {
+    "avatar": "clean 16-bit cel-shaded pixel art portrait, simplified flat skin shading, crisp silhouette, warm limited palette, preserve face identity and pose",
+    "icon": "clean 16-bit cel-shaded pixel art icon sprite, bold crisp silhouette, flat readable color clusters, limited palette",
+    "scene": "clean 16-bit cel-shaded pixel art banner scene, simplified flat color clusters, clear readable shapes, limited palette, preserve composition",
+}
+KENNEY_PACKS = (
+    ("animal-pack-redux", "kenney-animal-pack-redux-cc0", "Kenney Vleugels (Kenney.nl) - Animal Pack Remastered (CC0-1.0)", ("PNG/Round/",), 24),
+    ("fish-pack", "kenney-fish-pack-cc0", "Kenney Vleugels (Kenney.nl) - Fish Pack (CC0-1.0)", ("PNG/Double/",), 24),
+    ("medals", "kenney-medals-cc0", "Kenney Vleugels (Kenney.nl) - Medals (CC0-1.0)", ("PNG/",), 12),
+)
 
 SDXL_BASE_REPO = "stabilityai/stable-diffusion-xl-base-1.0"
 SDXL_BASE_REV = "462165984030d82259a11f4367a4eed129e94a7b"
@@ -228,6 +254,306 @@ def _fetch_open_images(
     return avatars, scenes
 
 
+def _nms_faces(faces: list, iou_thresh: float = 0.35) -> list[np.ndarray]:
+    """Merge overlapping YuNet raw anchor boxes by descending confidence score."""
+    if not faces:
+        return []
+    ordered = sorted((np.asarray(f, dtype=float) for f in faces), key=lambda x: -x[14])
+    kept: list[np.ndarray] = []
+    for box in ordered:
+        x1, y1, w1, h1 = box[:4]
+        area1 = max(1.0, w1 * h1)
+        overlaps = False
+        for prev in kept:
+            x2, y2, w2, h2 = prev[:4]
+            ix = max(0.0, min(x1 + w1, x2 + w2) - max(x1, x2))
+            iy = max(0.0, min(y1 + h1, y2 + h2) - max(y1, y2))
+            inter = ix * iy
+            union = area1 + max(1.0, w2 * h2) - inter
+            if union > 0.0 and inter / union > iou_thresh:
+                overlaps = True
+                break
+        if not overlaps:
+            kept.append(box)
+    return kept
+
+
+def _download_oi_image(row: dict) -> tuple[dict, Image.Image] | None:
+    image_id = (row.get("ImageID") or "").strip()
+    s3_url = OI_S3_URL.format(image_id=image_id)
+    try:
+        req = urllib.request.Request(s3_url, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=15) as r_img:
+            raw = r_img.read()
+        with Image.open(io.BytesIO(raw)) as opened:
+            im = ImageOps.exif_transpose(opened).convert("RGBA")
+    except (OSError, ValueError, urllib.error.URLError):
+        return None
+    rot_raw = (row.get("Rotation") or "").strip()
+    if rot_raw:
+        try:
+            angle = float(rot_raw)
+            if angle % 360.0 != 0.0:
+                im = im.rotate(-angle, expand=True)
+        except ValueError:
+            pass
+    return row, im
+
+
+def _fetch_open_images_medium(
+    out_images: Path,
+    out_controls: Path,
+    *,
+    avatar_target: int,
+    scene_target: int,
+    seen_hashes: set[str],
+) -> tuple[list[dict], list[dict]]:
+    yunet = load_models().yunet
+    if yunet is None:
+        raise RuntimeError("Local MIT YuNet detector is required for --scale medium portrait filtering")
+    face_ids: set[str] = set()
+    person_ids: set[str] = set()
+    scene_ids: set[str] = set()
+    lbl_req = urllib.request.Request(OI_LABELS_URL, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(lbl_req, timeout=60) as resp:
+        for row in csv.DictReader(io.TextIOWrapper(resp, encoding="utf-8", errors="replace")):
+            if row.get("Confidence") != "1":
+                continue
+            mid = row.get("LabelName", "")
+            iid = (row.get("ImageID") or "").strip()
+            if not iid:
+                continue
+            if mid in FACE_MIDS:
+                face_ids.add(iid)
+            elif mid == PERSON_MID:
+                person_ids.add(iid)
+            elif mid in SCENE_MIDS:
+                scene_ids.add(iid)
+    person_only_ids = person_ids - face_ids
+    scene_only_ids = scene_ids - face_ids
+    avatar_cands: list[dict] = []
+    person_cands: list[dict] = []
+    scene_cands: list[dict] = []
+    req = urllib.request.Request(OI_CSV_URL, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        for row in csv.DictReader(io.TextIOWrapper(resp, encoding="utf-8", errors="replace")):
+            if row.get("License") != OI_LICENSE_URL:
+                continue
+            image_id = (row.get("ImageID") or "").strip()
+            original_url = (row.get("OriginalURL") or "").strip()
+            author = (row.get("Author") or "").strip()
+            if not image_id or not original_url or not author:
+                continue
+            haystack = f"{original_url} {author} {row.get('Title', '')}"
+            if any(banned.casefold() in haystack.casefold() for banned in PROHIBITED_SOURCES):
+                continue
+            if EXCLUDE_TITLE_RE.search(haystack):
+                continue
+            if image_id in face_ids:
+                avatar_cands.append(row)
+            elif image_id in person_only_ids:
+                person_cands.append(row)
+            elif image_id in scene_only_ids:
+                scene_cands.append(row)
+
+    avatars: list[dict] = []
+    scenes: list[dict] = []
+    used_ids: set[str] = set()
+    print(
+        f"[medium] OI CC-BY-2.0 pools: face={len(avatar_cands)} person_backup={len(person_cands)} scene={len(scene_cands)}",
+        flush=True,
+    )
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        face_pool = avatar_cands + person_cands
+        for start in range(0, len(face_pool), 40):
+            if len(avatars) >= avatar_target:
+                break
+            batch = [r for r in face_pool[start : start + 40] if r["ImageID"].strip() not in used_ids]
+            for item in pool.map(_download_oi_image, batch):
+                if len(avatars) >= avatar_target or item is None:
+                    continue
+                row, im = item
+                if min(im.size) < 320:
+                    continue
+                rgb = np.asarray(im.convert("RGB"), dtype=np.uint8)
+                merged = _nms_faces(yunet(rgb))
+                good = [
+                    f for f in merged
+                    if min(f[2], f[3]) >= 64 and max(f[2], f[3]) >= 72
+                    and 0.45 <= (f[2] / max(1.0, f[3])) <= 1.6 and f[14] >= 0.90
+                ]
+                if not good:
+                    continue
+                good.sort(key=lambda f: -(f[2] * f[3]))
+                if len(good) > 2 or (len(good) == 2 and (good[0][2] * good[0][3]) < 2.0 * (good[1][2] * good[1][3])):
+                    continue
+                top, left, side = _portrait(rgb, lambda _img, boxes=good: boxes)
+                cropped = im.crop((left, top, left + side, top + side)).resize((768, 768), Image.Resampling.LANCZOS)
+                if float((np.asarray(cropped.convert("RGB"), dtype=np.float32) / 255.0).std()) < 0.08:
+                    continue
+                digest = pixel_hash(cropped)
+                if digest in seen_hashes:
+                    continue
+                seen_hashes.add(digest)
+                image_id = row["ImageID"].strip()
+                used_ids.add(image_id)
+                fname = f"avatar-{len(avatars) + 1:03d}-{image_id}.png"
+                cropped.save(out_images / fname, format="PNG")
+                canny_edges(cropped).save(out_controls / fname, format="PNG")
+                avatars.append({
+                    "image": f"images/{fname}",
+                    "control_image": f"controls/{fname}",
+                    "preset": "avatar",
+                    "source_kind": "photo",
+                    "control_kind": "canny",
+                    "control_method": CONTROL_METHOD,
+                    "prompt": PROMPTS["avatar"],
+                    "license": "CC-BY-2.0",
+                    "license_url": OI_LICENSE_URL,
+                    "source_id": "open-images-v7",
+                    "image_id": image_id,
+                    "source_url": row["OriginalURL"].strip(),
+                    "attribution": f"{row['Author'].strip()} via Open Images V7 (CC-BY-2.0, id={image_id})",
+                    "_pixel_hash": digest,
+                })
+            if (start // 40) % 2 == 0 or len(avatars) >= avatar_target:
+                print(f"[medium] avatars accepted={len(avatars)}/{avatar_target} (scanned={min(start + 40, len(face_pool))})", flush=True)
+
+        for start in range(0, len(scene_cands), 32):
+            if len(scenes) >= scene_target:
+                break
+            batch = [r for r in scene_cands[start : start + 32] if r["ImageID"].strip() not in used_ids]
+            for item in pool.map(_download_oi_image, batch):
+                if len(scenes) >= scene_target or item is None:
+                    continue
+                row, im = item
+                w, h = im.size
+                if w < 640 or (w / max(1, h)) < 1.25:
+                    continue
+                candidate = _crop_fit(im, 1024, 576)
+                arr = np.asarray(candidate.convert("RGB"), dtype=np.float32) / 255.0
+                white_frac = float((arr >= 0.96).all(axis=2).mean())
+                if white_frac >= 0.60 or float(arr.std()) < 0.10:
+                    continue
+                sat_mean = float(np.asarray(candidate.convert("HSV"))[..., 1].mean()) / 255.0
+                if sat_mean < 0.08:
+                    continue
+                faces = _nms_faces(yunet(np.asarray(candidate.convert("RGB"), dtype=np.uint8)))
+                if any(min(f[2], f[3]) >= 120 for f in faces):
+                    continue
+                _render_v1(candidate, "scene")
+                digest = pixel_hash(candidate)
+                if digest in seen_hashes:
+                    continue
+                seen_hashes.add(digest)
+                image_id = row["ImageID"].strip()
+                used_ids.add(image_id)
+                fname = f"scene-{len(scenes) + 1:03d}-{image_id}.png"
+                candidate.save(out_images / fname, format="PNG")
+                canny_edges(candidate).save(out_controls / fname, format="PNG")
+                scenes.append({
+                    "image": f"images/{fname}",
+                    "control_image": f"controls/{fname}",
+                    "preset": "scene",
+                    "source_kind": "photo",
+                    "control_kind": "canny",
+                    "control_method": CONTROL_METHOD,
+                    "prompt": PROMPTS["scene"],
+                    "license": "CC-BY-2.0",
+                    "license_url": OI_LICENSE_URL,
+                    "source_id": "open-images-v7",
+                    "image_id": image_id,
+                    "source_url": row["OriginalURL"].strip(),
+                    "attribution": f"{row['Author'].strip()} via Open Images V7 (CC-BY-2.0, id={image_id})",
+                    "_pixel_hash": digest,
+                })
+            print(f"[medium] scenes accepted={len(scenes)}/{scene_target} (scanned={min(start + 32, len(scene_cands))})", flush=True)
+
+    if len(avatars) < avatar_target or len(scenes) < scene_target:
+        raise RuntimeError(f"Open Images medium fetch short: avatars={len(avatars)}, scenes={len(scenes)}")
+    return avatars, scenes
+
+
+def _fetch_kenney_pack_icons(
+    slug: str,
+    source_id: str,
+    attribution: str,
+    preferred_prefixes: tuple[str, ...],
+    limit: int,
+    out_images: Path,
+    out_controls: Path,
+    start_index: int,
+    seen_hashes: set[str],
+) -> list[dict]:
+    page_url = f"https://kenney.nl/assets/{slug}"
+    cj = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+    opener.addheaders = [("User-Agent", USER_AGENT)]
+    page_html = html.unescape(opener.open(page_url, timeout=20).read().decode("utf-8", errors="replace"))
+    match = re.search(r"data-download-id='([^']+)'", page_html)
+    if not match:
+        raise RuntimeError(f"Could not locate Kenney download ID on {page_url}")
+    dl_req = urllib.request.Request(
+        f"https://kenney.nl/download-link/{match.group(1)}",
+        headers={"Referer": page_url, "Accept": "application/json"},
+    )
+    zip_url = json.loads(opener.open(dl_req, timeout=20).read().decode())["url"]
+    zip_bytes = opener.open(zip_url, timeout=60).read()
+    icons: list[dict] = []
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+        lic_names = [n for n in zf.namelist() if n.lower().endswith("license.txt")]
+        if not lic_names:
+            raise RuntimeError(f"Kenney ZIP {slug} missing License.txt")
+        lic_text = zf.read(lic_names[0]).decode("utf-8", errors="replace").lower()
+        if "cc0" not in lic_text or "creativecommons.org/publicdomain/zero/1.0" not in lic_text:
+            raise RuntimeError(f"Kenney License.txt for {slug} failed CC0-1.0 verification")
+        candidates = sorted(
+            (n for n in zf.namelist() if n.startswith("PNG/") and n.lower().endswith(".png")
+             and not any(skip in n.lower() for skip in ("sheet", "preview", "sample"))),
+            key=lambda n: (0 if any(n.startswith(p) for p in preferred_prefixes) else 1, n),
+        )
+        for member in candidates:
+            if len(icons) >= limit:
+                break
+            with Image.open(io.BytesIO(zf.read(member))) as opened:
+                sprite = opened.convert("RGBA")
+            if sprite.getchannel("A").getextrema() != (0, 255):
+                continue
+            scale = 580.0 / max(sprite.width, sprite.height)
+            rw, rh = max(1, round(sprite.width * scale)), max(1, round(sprite.height * scale))
+            resized = sprite.resize((rw, rh), Image.Resampling.LANCZOS)
+            canvas = Image.new("RGBA", (768, 768), (0, 0, 0, 0))
+            canvas.paste(resized, ((768 - rw) // 2, (768 - rh) // 2), resized)
+            nat, _ = _render_v1(canvas, "icon")
+            if int((np.asarray(nat)[..., 3] == 255).sum()) < 55:
+                continue
+            digest = pixel_hash(canvas)
+            if digest in seen_hashes:
+                continue
+            seen_hashes.add(digest)
+            fname = f"icon-{start_index + len(icons) + 1:03d}-{slug}-{Path(member).stem}.png"
+            canvas.save(out_images / fname, format="PNG")
+            canny_edges(canvas).save(out_controls / fname, format="PNG")
+            icons.append({
+                "image": f"images/{fname}",
+                "control_image": f"controls/{fname}",
+                "preset": "icon",
+                "source_kind": "photo",
+                "control_kind": "canny",
+                "control_method": CONTROL_METHOD,
+                "prompt": PROMPTS["icon"],
+                "license": "CC0-1.0",
+                "license_url": CC0_LICENSE_URL,
+                "source_id": source_id,
+                "source_url": f"{page_url}#{member}",
+                "attribution": attribution,
+                "_pixel_hash": digest,
+            })
+    if len(icons) < limit:
+        raise RuntimeError(f"Kenney {slug} fetch short: {len(icons)}/{limit}")
+    return icons
+
+
 def _fetch_kenney_icons(
     out_images: Path,
     out_controls: Path,
@@ -363,7 +689,45 @@ def _hf_tree_digests(repo_id: str, revision: str, wanted: tuple[str, ...]) -> li
     return entries
 
 
-def _build_hf_manifests(output_dir: Path) -> None:
+def _assign_and_interleave_medium(
+    by_preset: dict[str, list[dict]],
+    *,
+    val_counts: dict[str, int],
+    front_val_counts: dict[str, int],
+    seed: int,
+) -> list[dict]:
+    used_groups: set[str] = set()
+    streams: dict[str, list[dict]] = {}
+    for preset, rows in by_preset.items():
+        val_rows: list[dict] = []
+        train_rows: list[dict] = []
+        val_limit = val_counts[preset]
+        for idx, row in enumerate(rows):
+            clean = {k: v for k, v in row.items() if not k.startswith("_")}
+            target_split = "validation" if idx < val_limit else "train"
+            clean["identity_group"] = _pick_group_for_split(target_split, f"med-{preset}", seed, used_groups)
+            (val_rows if target_split == "validation" else train_rows).append(clean)
+        fv = front_val_counts[preset]
+        # Front-load validation rows so max_pairs=200 retains >=10 val pairs per preset.
+        streams[preset] = val_rows[:fv] + train_rows + val_rows[fv:]
+    ordered: list[dict] = []
+    cursors = {"avatar": 0, "icon": 0, "scene": 0}
+    pattern = ("avatar", "avatar", "icon", "scene")
+    while any(cursors[p] < len(streams[p]) for p in cursors):
+        for preset in pattern:
+            pos = cursors[preset]
+            if pos < len(streams[preset]):
+                ordered.append(streams[preset][pos])
+                cursors[preset] += 1
+    return ordered
+
+
+def _build_hf_manifests(
+    output_dir: Path,
+    *,
+    strength: float = 0.25,
+    adapter_conditioning_scale: float = 0.80,
+) -> None:
     manifests = output_dir / "manifests"
     models_dir = output_dir / "models"
     manifests.mkdir(parents=True, exist_ok=True)
@@ -443,7 +807,8 @@ def _build_hf_manifests(output_dir: Path) -> None:
         "adapter_kind": "canny",
         "dtype": "bfloat16",
         "device": "cuda",
-        "strength": 0.25,
+        "strength": strength,
+        "adapter_conditioning_scale": adapter_conditioning_scale,
     }
     (manifests / "teacher_config.json").write_text(json.dumps(teacher_cfg, indent=2, sort_keys=True) + "\n")
 
@@ -470,7 +835,15 @@ def validate_smoke_bundle(work_dir: str | Path, *, seed: int = 2026) -> dict:
     return {"total": len(rows), "by_preset": by_preset, "splits": splits}
 
 
-def prepare_smoke_bundle(output_dir: str | Path, *, per_preset: int = 22, seed: int = 2026) -> dict:
+def prepare_smoke_bundle(
+    output_dir: str | Path,
+    *,
+    scale: str = "smoke",
+    per_preset: int = 22,
+    seed: int = 2026,
+) -> dict:
+    if scale not in {"smoke", "medium"}:
+        raise ValueError(f"unsupported scale: {scale!r}")
     root = Path(output_dir).resolve()
     out_images = root / "images"
     out_controls = root / "controls"
@@ -478,48 +851,97 @@ def prepare_smoke_bundle(output_dir: str | Path, *, per_preset: int = 22, seed: 
     out_controls.mkdir(parents=True, exist_ok=True)
 
     seen_hashes: set[str] = set()
-    print(f"[smoke] fetching {per_preset} avatar + {per_preset} scene CC-BY-2.0 photos from Open Images V7 ...", flush=True)
-    avatars, scenes = _fetch_open_images(out_images, out_controls, per_preset, seen_hashes)
-    print(f"[smoke] fetching {per_preset} CC0-1.0 transparent sprites from Kenney.nl ...", flush=True)
-    icons = _fetch_kenney_icons(out_images, out_controls, per_preset, seen_hashes)
+    if scale == "medium":
+        print("[medium] fetching 140 YuNet-verified avatars + 80 scenes from Open Images V7 ...", flush=True)
+        avatars, scenes = _fetch_open_images_medium(
+            out_images, out_controls, avatar_target=140, scene_target=80, seen_hashes=seen_hashes
+        )
+        icons: list[dict] = []
+        for slug, source_id, attr, prefixes, limit in KENNEY_PACKS:
+            print(f"[medium] fetching {limit} CC0-1.0 icons from Kenney {slug} ...", flush=True)
+            icons.extend(
+                _fetch_kenney_pack_icons(
+                    slug, source_id, attr, prefixes, limit, out_images, out_controls, len(icons), seen_hashes
+                )
+            )
+        ordered = _assign_and_interleave_medium(
+            {"avatar": avatars, "icon": icons, "scene": scenes},
+            val_counts={"avatar": 28, "icon": 12, "scene": 16},
+            front_val_counts={"avatar": 16, "icon": 10, "scene": 10},
+            seed=seed,
+        )
+        config_name = "medium_config.json"
+        strength, adapter_scale = 0.40, 0.80
+        config = {
+            "source_manifest": "sources.jsonl",
+            "teacher_config": "manifests/teacher_config.json",
+            "dinov2_bundle": "models/dinov2-small",
+            "dinov2_manifest": "manifests/dinov2_small.manifest.json",
+            "lpips_bundle": "lpips/lpips_cleanroom.pt",
+            "lpips_manifest": "lpips/lpips_cleanroom.manifest.json",
+            "min_pairs": 120,
+            "max_pairs": 200,
+            "max_attempts": 280,
+            "max_seconds": 1500,
+            "identity_floor": 0.70,
+            "pair_ssim_floors": {"avatar": 0.55, "icon": 0.65, "scene": 0.50},
+            "sample_quotas": {"avatar": 4, "icon": 1, "scene": 1},
+            "epochs": 30,
+            "batch_size": 8,
+            "seed": seed,
+            "dataset": "pairs.tar",
+            "checkpoint_dir": "checkpoints",
+            "onnx_output": "student_fp16.onnx",
+            "report": "report.json",
+            "samples_dir": "samples",
+            "export_height": 256,
+            "export_width": 256,
+            "opset": 18,
+        }
+    else:
+        print(f"[smoke] fetching {per_preset} avatar + {per_preset} scene CC-BY-2.0 photos from Open Images V7 ...", flush=True)
+        avatars, scenes = _fetch_open_images(out_images, out_controls, per_preset, seen_hashes)
+        print(f"[smoke] fetching {per_preset} CC0-1.0 transparent sprites from Kenney.nl ...", flush=True)
+        icons = _fetch_kenney_icons(out_images, out_controls, per_preset, seen_hashes)
+        ordered = _assign_and_interleave(
+            {"avatar": avatars, "icon": icons, "scene": scenes},
+            val_per_preset=8,
+            seed=seed,
+        )
+        config_name = "smoke_config.json"
+        strength, adapter_scale = 0.25, 0.80
+        config = {
+            "source_manifest": "sources.jsonl",
+            "teacher_config": "manifests/teacher_config.json",
+            "dinov2_bundle": "models/dinov2-small",
+            "dinov2_manifest": "manifests/dinov2_small.manifest.json",
+            "lpips_bundle": "lpips/lpips_cleanroom.pt",
+            "lpips_manifest": "lpips/lpips_cleanroom.manifest.json",
+            "min_pairs": 30,
+            "max_pairs": 50,
+            "max_attempts": 75,
+            "max_seconds": 1500,
+            "identity_floor": 0.72,
+            "epochs": 5,
+            "batch_size": 8,
+            "seed": seed,
+            "dataset": "pairs.tar",
+            "checkpoint_dir": "checkpoints",
+            "onnx_output": "student_fp16.onnx",
+            "report": "report.json",
+            "samples_dir": "samples",
+            "export_height": 256,
+            "export_width": 256,
+            "opset": 18,
+        }
 
-    ordered = _assign_and_interleave(
-        {"avatar": avatars, "icon": icons, "scene": scenes},
-        val_per_preset=8,
-        seed=seed,
-    )
     (root / "sources.jsonl").write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in ordered))
-
-    print("[smoke] querying pinned Hugging Face commit trees (no large downloads) ...", flush=True)
-    _build_hf_manifests(root)
+    print(f"[{scale}] querying pinned Hugging Face commit trees (no large downloads) ...", flush=True)
+    _build_hf_manifests(root, strength=strength, adapter_conditioning_scale=adapter_scale)
     write_cleanroom_lpips_bundle(root / "lpips/lpips_cleanroom.pt", root / "lpips/lpips_cleanroom.manifest.json")
 
-    config = {
-        "source_manifest": "sources.jsonl",
-        "teacher_config": "manifests/teacher_config.json",
-        "dinov2_bundle": "models/dinov2-small",
-        "dinov2_manifest": "manifests/dinov2_small.manifest.json",
-        "lpips_bundle": "lpips/lpips_cleanroom.pt",
-        "lpips_manifest": "lpips/lpips_cleanroom.manifest.json",
-        "min_pairs": 30,
-        "max_pairs": 50,
-        "max_attempts": 75,
-        "max_seconds": 1500,
-        "identity_floor": 0.72,
-        "epochs": 5,
-        "batch_size": 8,
-        "seed": seed,
-        "dataset": "pairs.tar",
-        "checkpoint_dir": "checkpoints",
-        "onnx_output": "student_fp16.onnx",
-        "report": "report.json",
-        "samples_dir": "samples",
-        "export_height": 256,
-        "export_width": 256,
-        "opset": 18,
-    }
     config_text = json.dumps(config, indent=2, sort_keys=True) + "\n"
-    (root / "smoke_config.json").write_text(config_text)
+    (root / config_name).write_text(config_text)
     summary = validate_smoke_bundle(root, seed=seed)
 
     tar_path = root / "sources.tar"
@@ -547,11 +969,13 @@ def prepare_smoke_bundle(output_dir: str | Path, *, per_preset: int = 22, seed: 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", default="work/smoke")
+    parser.add_argument("--scale", choices=("smoke", "medium"), default="smoke")
+    parser.add_argument("--output-dir")
     parser.add_argument("--per-preset", type=int, default=22)
     parser.add_argument("--seed", type=int, default=2026)
     args = parser.parse_args()
-    print(json.dumps(prepare_smoke_bundle(args.output_dir, per_preset=args.per_preset, seed=args.seed), sort_keys=True))
+    out = args.output_dir or ("work/medium" if args.scale == "medium" else "work/smoke")
+    print(json.dumps(prepare_smoke_bundle(out, scale=args.scale, per_preset=args.per_preset, seed=args.seed), sort_keys=True))
 
 
 if __name__ == "__main__":

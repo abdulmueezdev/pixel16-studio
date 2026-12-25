@@ -17,6 +17,7 @@ def _render_samples(
     dataset_path: Path,
     samples_dir: Path,
     device,
+    sample_quotas: dict[str, int] | None = None,
 ) -> list[dict]:
     import numpy as np
     import torch
@@ -25,7 +26,8 @@ def _render_samples(
     from ml.train_student import PairTarDataset, _project_and_ssim
 
     samples_dir.mkdir(parents=True, exist_ok=True)
-    quotas = [("avatar", 2), ("icon", 1), ("scene", 1)]
+    raw_quotas = sample_quotas or {"avatar": 4, "icon": 1, "scene": 1}
+    quotas = [(preset, int(raw_quotas.get(preset, 0))) for preset in ("avatar", "icon", "scene")]
     selected: list[int] = []
     with PairTarDataset(dataset_path, "validation") as validation:
         by_preset: dict[str, list[int]] = {"avatar": [], "icon": [], "scene": []}
@@ -33,7 +35,8 @@ def _render_samples(
             if record["preset"] in by_preset:
                 by_preset[record["preset"]].append(idx)
         for preset, count in quotas:
-            selected.extend(by_preset[preset][:count])
+            if count > 0:
+                selected.extend(by_preset[preset][:count])
         model.eval()
         results: list[dict] = []
         for slot, idx in enumerate(selected):
@@ -56,10 +59,25 @@ def _render_samples(
 
             src_arr = row["input"][:3].permute(1, 2, 0).numpy()
             h, w = src_arr.shape[:2]
+            v1_tile = to_tile(v1_proj, visible, h, w)
+            v2_tile = to_tile(v2_proj, visible, h, w)
+            tile_w, tile_h = v1_tile.size
+            source_tile: Image.Image | None = None
+            src_member_name = record.get("files", {}).get("source")
+            if src_member_name and src_member_name in validation._members:
+                stream = validation._stream().extractfile(validation._members[src_member_name])
+                if stream is not None:
+                    with Image.open(stream) as opened:
+                        rgba = opened.convert("RGBA")
+                    bg = Image.new("RGBA", rgba.size, (*PARCHMENT, 255))
+                    matted_src = Image.alpha_composite(bg, rgba).convert("RGB")
+                    source_tile = matted_src.resize((tile_w, tile_h), Image.Resampling.LANCZOS)
+            if source_tile is None:
+                source_tile = to_tile(src_arr, visible, h, w)
             tiles = [
-                ("Source", to_tile(src_arr, visible, h, w)),
-                (f"v1 SSIM {v1_ssim:.3f}", to_tile(v1_proj, visible, h, w)),
-                (f"v2 SSIM {v2_ssim:.3f}", to_tile(v2_proj, visible, h, w)),
+                ("Source", source_tile),
+                (f"v1 SSIM {v1_ssim:.3f}", v1_tile),
+                (f"v2 SSIM {v2_ssim:.3f}", v2_tile),
             ]
             tile_w, tile_h = tiles[0][1].size
             header_h, divider = 22, 2
@@ -126,6 +144,7 @@ def main() -> None:
     pair_report = generate_pairs(
         local_path(config["source_manifest"]), dataset, teacher=teacher,
         identity_scorer=identity, identity_floor=config.get("identity_floor", 0.72),
+        ssim_floors=config.get("pair_ssim_floors"),
         min_pairs=config.get("min_pairs", 5000),
         max_pairs=config.get("max_pairs"),
         max_attempts=config.get("max_attempts"),
@@ -163,7 +182,11 @@ def main() -> None:
     )
     print("[colab] stage 5/5: rendering side-by-side validation samples", flush=True)
     sample_report = _render_samples(
-        model.to(device), dataset, local_path(config.get("samples_dir", "samples")), device
+        model.to(device),
+        dataset,
+        local_path(config.get("samples_dir", "samples")),
+        device,
+        sample_quotas=config.get("sample_quotas"),
     )
     digest = hashlib.sha256(local_path(config["onnx_output"]).read_bytes()).hexdigest()
     report = {
