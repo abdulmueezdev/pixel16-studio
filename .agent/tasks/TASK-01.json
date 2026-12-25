@@ -34,25 +34,25 @@
       "step": 1,
       "description": "Prove inputs",
       "details": "Record the approved DuoKhata-32 source and version from assets/palettes/duokhata-32.json. Verify fixture parity, count and ordering. Check each optional third-party palette provenance before product use. Block unverified dependencies.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 2,
       "description": "Build projection",
       "details": "Implement linear sRGB ↔ Oklab, nearest ΔE_ok with stable ties, locked subset selection, seeded adaptive K-Means and the exact 4×4 matrix in docs/SYSTEM_SPEC.md.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 3,
       "description": "Calibrate SSIM and collapse/export",
       "details": "Wrap smoothing, PixelOE outline expansion and LAB reduction. Limit sel-out to the budget, project alpha and generate both PNGs, palette and manifest from one grid. Measure SSIM for deterministic synthetic avatar, icon and scene fixtures. Include named pass cases and injected structural failures such as shifted edges or removed features. Record scores and candidate floor rationale in AI_MEMORY.md.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 4,
       "description": "Test adversarial vectors",
       "details": "Use pytest for known colors, tie handling, Bayer origin and zero strength, transparent samples, corrupt blocks and illegal budgets. Smoke a saved synthetic gradient and inspect both scales. Verify a palette-only JSON edit changes the selected colors without modifying engine code.",
-      "pass": false
+      "pass": true
     }
   ],
   "technicalNotes": [

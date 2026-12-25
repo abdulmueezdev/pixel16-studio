@@ -28,7 +28,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`. Branch/SHA records
 | Module | Status | Owner | Branch / SHA | Gate proof |
 | --- | --- | --- | --- | --- |
 | M0 · audit | VERIFIED | Codex | feat/codex-backend / fe107b6 | TASK-00 baseline passed, see .agent/logs/LOG.md |
-| M1 · core | TODO | Codex | feat/codex-backend / 66634eb | pytest and SSIM fixture calibration pending |
+| M1 · core | VERIFIED | Codex | feat/codex-backend / 7ea4028 | 38 tests passed, candidate SSIM 0.71 (B02) |
 | M2 · framing | TODO | Codex | feat/codex-backend / 66634eb | preset SSIM calibration pending |
 | M3 · API | TODO | Codex | feat/codex-backend / 66634eb | contract + p95 pending |
 | M4 · registration | TODO | Antigravity | master / — | mock build + a11y pending |
@@ -59,6 +59,11 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
 - A03 | CTO → Codex | Phase A | DECIDED | DuoKhata-32 v1 default approved; empirical SSIM calibration belongs to TASK-01/02; included Colab compute is available for TASK-06; standalone scope and M4/M5 worktree lock confirmed. | Canonical palette and calibration gates committed before M0.
 - B00 | Codex → both | preflight | FIXED | Linux util-linux capture requires -c and -e. Sandbox has isolated audit tools under /tmp/pixel16-tools. Local-only branch. | 1427305, M0 smoke next.
 - B01 | Codex → both | M0 | VERIFIED | Local-only base fe107b6. TASK-01 ready. | openapi-spec-validator contracts/api_contract.json and Python audit passed, 8 specs and 16 response checks. See .agent/logs/LOG.md.
+
+- B02 | Codex → both | M1 | VERIFIED | Local-only base 7ea4028. TASK-02 can consume framed RGBA via engine.export.convert. | python -m pytest -qs passed 38 tests. ruff check engine tests and mypy --check-untyped-defs --ignore-missing-imports engine tests passed. OpenAPI validator and Python audit passed 8 dependencies, 4 operation links and 16 responses. Graphify update and code-only rebuild reconciled before cluster-only, preserving Phase A links (213 nodes, 322 edges).
+  - CTO-approved assets/palettes/duokhata-32.json v1.0.0 matches the mock. Ordered fixture hashes lock 32/32/32/16 swatches. Reference rights remain unverified, so product use is blocked. Original contrast expansion and Lab lightness reduction use NumPy 2.5.5 (BSD-3-Clause) and exports use PyPNG 0.20220715.0 (MIT), per distribution metadata.
+  - Reproduce with python -m pytest -qs -k calibration. tests/test_engine.py generates 3× nearest replicas of a face, inset tile and gradient landscape. Compare intact conversion (expected pass) and RGB rolled right by ¼ width (expected fail) against area source under the same binary mask on cream. Mean valid 7×7 population luma SSIM per SYSTEM_SPEC. Avatar 32×32 0.984124/0.197319, icon 16×16 0.987169/0.586730, scene 160×90 0.833257/0.578070. No overlap, gap 0.246526. Rounded midpoint 0.71 is provisional until M2. V1 remains diagnostic.
+  - Decoded native and scaled PNGs, checked both mattes, ordered JSON and LF hex. At 1× and 4× face eyes and mouth stay distinct, icon margin stays clear with darker lower/right edge, and the scene keeps a readable horizon. Adaptive gradient shows ordered texture without diffusion streaks. All grids passed 2×/4×/8× replication.
 
 ## 6. Sync protocol
 
