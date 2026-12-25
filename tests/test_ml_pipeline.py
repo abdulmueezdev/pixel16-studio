@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import hashlib
+import importlib
 import io
 import json
 import tarfile
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -12,10 +15,18 @@ from torch import nn
 
 from engine.color import brand
 from ml.export_onnx import export_model
-from ml.gen_pairs import generate_pairs
+from ml.gen_pairs import _split_for, _verify_source, generate_pairs
 from ml.losses import LPIPSFeatureDistance, PatchDiscriminator, distillation_loss
 from ml.model import NAFNetSmall, parameter_count
-from ml.train_student import train
+from ml.preflight import preflight
+from ml.train_student import (
+    PairTarDataset,
+    _project_and_ssim,
+    evaluate,
+    load_lpips,
+    train,
+    verify_lpips_bundle,
+)
 
 
 class TinyLPIPSFeatures(nn.Module):
@@ -97,20 +108,95 @@ class SameTeacher:
         return source.copy()
 
 
+class MismatchTeacher:
+    adapter_kind = "canny"
+
+    def generate(self, source, control, *, prompt, seed):
+        return source.resize((source.width // 2, source.height // 2))
+
+
 class SameIdentity:
     def similarity(self, source, teacher):
         return 1.0
 
 
+def _source_entry(image="sprite.png", control="control.png", **overrides):
+    entry = {
+        "image": image,
+        "control_image": control,
+        "preset": "avatar",
+        "source_kind": "photo",
+        "control_kind": "canny",
+        "license": "CC0-1.0",
+        "source_id": "kenney-cc0",
+        "source_url": "https://example.org/kenney-cc0/sprite.png",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attribution": "Kenney CC0",
+        "identity_group": "sprite-one",
+    }
+    entry.update(overrides)
+    return entry
+
+
+def _make_source_pair(tmp_path, name="sprite", size=(64, 64), color=(245, 190, 65, 255)):
+    source = Image.new("RGBA", size, color)
+    draw = ImageDraw.Draw(source)
+    w, h = size
+    draw.ellipse((w // 5, h // 5, w * 4 // 5, h * 4 // 5), fill=(30, 65, 95, 255))
+    img_name = f"{name}.png"
+    ctrl_name = f"{name}-ctrl.png"
+    source.save(tmp_path / img_name)
+    Image.new("RGB", size, "white").save(tmp_path / ctrl_name)
+    return img_name, ctrl_name
+
+
+def _write_archive(tmp_path, name="training-pairs.tar", *, input_rgb=(20, 120, 140), clean_rgb=(245, 235, 210)):
+    records = []
+    archive = tmp_path / name
+    with tarfile.open(archive, "w") as stream:
+        for preset in ("avatar", "icon", "scene"):
+            for split in ("train", "validation"):
+                inp = np.zeros((16, 16, 4), dtype=np.uint8)
+                cln = np.zeros((16, 16, 4), dtype=np.uint8)
+                inp[2:14, 2:14] = (*input_rgb, 255)
+                cln[2:14, 2:14] = (*clean_rgb, 255)
+                files = {}
+                for label, arr in (
+                    ("input", inp),
+                    ("clean", cln),
+                    ("reference", cln),
+                    ("source", cln),
+                    ("teacher", cln),
+                ):
+                    file_name = f"{preset}-{split}-{label}.png"
+                    Image.fromarray(arr).save(tmp_path / file_name)
+                    stream.add(tmp_path / file_name, arcname=f"pairs/{file_name}")
+                    files[label] = f"pairs/{file_name}"
+                records.append({
+                    "preset": preset,
+                    "split": split,
+                    "identity_group": f"{preset}-{split}",
+                    "files": files,
+                })
+        payload = "\n".join(json.dumps(record) for record in records).encode()
+        info = tarfile.TarInfo("pairs.jsonl")
+        info.size = len(payload)
+        stream.addfile(info, io.BytesIO(payload))
+    return archive
+
+
+def _group_for_split(target_split: str, prefix: str, seed: int = 2026) -> str:
+    for i in range(500):
+        candidate = f"{prefix}-{i}"
+        if _split_for(candidate, seed) == target_split:
+            return candidate
+    raise AssertionError(f"Could not find identity group for split {target_split}")
+
+
 def test_pair_tar_exact_dedupe_and_license_firewall(tmp_path):
-    source = Image.new("RGBA", (64, 64), (245, 190, 65, 255))
-    ImageDraw.Draw(source).ellipse((12, 12, 52, 52), fill=(30, 65, 95, 255))
-    source.save(tmp_path / "sprite.png")
-    Image.new("RGB", (64, 64), "white").save(tmp_path / "control.png")
+    img, ctrl = _make_source_pair(tmp_path)
     manifest = tmp_path / "sources.jsonl"
-    entry = {"image": "sprite.png", "control_image": "control.png", "preset": "avatar",
-             "control_kind": "canny", "license": "CC0-1.0", "source_id": "kenney-cc0",
-             "identity_group": "sprite-one"}
+    entry = _source_entry(img, ctrl)
     manifest.write_text("\n".join(json.dumps(entry) for _ in range(2)))
     archive = tmp_path / "pairs.tar"
     result = generate_pairs(manifest, archive, teacher=SameTeacher(), identity_scorer=SameIdentity(),
@@ -122,7 +208,31 @@ def test_pair_tar_exact_dedupe_and_license_firewall(tmp_path):
         assert member is not None
         records = [json.loads(line) for line in member]
     assert records[0]["split"] in {"train", "validation", "test"}
-    assert {"input", "source", "teacher", "clean"} == set(records[0]["files"])
+    assert {"input", "reference", "source", "teacher", "clean"} == set(records[0]["files"])
+    assert records[0]["source_kind"] == "photo"
+    assert records[0]["control_kind"] == "canny"
+    assert len(records[0]["control_sha256"]) == 64
+
+    with pytest.raises(ValueError, match="missing required field"):
+        _verify_source({"license": "CC0-1.0"})
+
+    oi_entry = _source_entry(
+        img,
+        ctrl,
+        license="CC-BY-2.0",
+        source_id="open-images-v7",
+        image_id="abc123def456",
+        control_method=None,
+    )
+    manifest.write_text(json.dumps(oi_entry))
+    oi_tar = tmp_path / "oi.tar"
+    generate_pairs(manifest, oi_tar, teacher=SameTeacher(), identity_scorer=SameIdentity(), min_pairs=1)
+    with tarfile.open(oi_tar, "r:") as stream:
+        member = stream.extractfile("pairs.jsonl")
+        assert member is not None
+        oi_record = json.loads(member.read().decode().splitlines()[0])
+    assert oi_record["image_id"] == "abc123def456"
+
     entry["license"] = "All Rights Reserved"
     manifest.write_text(json.dumps(entry))
     with pytest.raises(ValueError, match="outside the M6 firewall"):
@@ -130,7 +240,78 @@ def test_pair_tar_exact_dedupe_and_license_firewall(tmp_path):
                        identity_scorer=SameIdentity(), min_pairs=1)
 
 
-def test_training_loop_reports_all_preset_floors_and_saves_resumable_state(tmp_path):
+def test_pixel_art_ceiling_and_teacher_geometry_mismatch(tmp_path):
+    img_big, ctrl_big = _make_source_pair(tmp_path, "big", size=(64, 64))
+    manifest = tmp_path / "big.jsonl"
+    manifest.write_text(json.dumps(_source_entry(img_big, ctrl_big, source_kind="pixel_art")))
+    with pytest.raises(ValueError, match="1.5x downscale ceiling"):
+        generate_pairs(manifest, tmp_path / "big.tar", teacher=SameTeacher(),
+                       identity_scorer=SameIdentity(), min_pairs=1)
+
+    img_ok, ctrl_ok = _make_source_pair(tmp_path, "ok", size=(48, 48))
+    manifest.write_text(json.dumps(_source_entry(img_ok, ctrl_ok, source_kind="pixel_art")))
+    ok_res = generate_pairs(manifest, tmp_path / "ok.tar", teacher=SameTeacher(),
+                            identity_scorer=SameIdentity(), min_pairs=1)
+    assert ok_res["accepted"] == 1
+
+    manifest.write_text(json.dumps(_source_entry(img_big, ctrl_big, source_kind="photo")))
+    with pytest.raises(ValueError, match="accepted 0 pairs"):
+        generate_pairs(manifest, tmp_path / "mismatch.tar", teacher=MismatchTeacher(),
+                       identity_scorer=SameIdentity(), min_pairs=1)
+
+    good_img, good_ctrl = _make_source_pair(tmp_path, "good", size=(64, 64), color=(100, 150, 200, 255))
+
+    class MixedTeacher:
+        adapter_kind = "canny"
+        calls = 0
+
+        def generate(self, source, control, *, prompt, seed):
+            self.calls += 1
+            if self.calls == 1:
+                return source.resize((32, 32))
+            return source.copy()
+
+    manifest.write_text("\n".join([
+        json.dumps(_source_entry(img_big, ctrl_big, identity_group="g1")),
+        json.dumps(_source_entry(good_img, good_ctrl, identity_group="g2")),
+    ]))
+    mixed = generate_pairs(manifest, tmp_path / "mixed.tar", teacher=MixedTeacher(),
+                           identity_scorer=SameIdentity(), min_pairs=1)
+    assert mixed["accepted"] == 1
+    assert mixed["rejected"]["teacher_geometry_mismatch"] == 1
+
+
+def test_max_pairs_and_max_attempts_budget_caps(tmp_path):
+    rows = []
+    for idx in range(5):
+        img, ctrl = _make_source_pair(tmp_path, f"b{idx}", color=(40 + idx * 30, 120, 180, 255))
+        rows.append(json.dumps(_source_entry(img, ctrl, identity_group=f"group-{idx}")))
+    manifest = tmp_path / "budget.jsonl"
+    manifest.write_text("\n".join(rows))
+
+    res = generate_pairs(
+        manifest, tmp_path / "cap.tar", teacher=SameTeacher(),
+        identity_scorer=SameIdentity(), min_pairs=1, max_pairs=2,
+    )
+    assert res["accepted"] == 2
+    assert res["attempts"] == 2
+    assert res["stop_reason"] == "max_pairs"
+
+    res_attempts = generate_pairs(
+        manifest, tmp_path / "attempts.tar", teacher=SameTeacher(),
+        identity_scorer=SameIdentity(), min_pairs=1, max_attempts=1,
+    )
+    assert res_attempts["accepted"] == 1
+    assert res_attempts["attempts"] == 1
+
+    with pytest.raises(ValueError, match="max_pairs must be at least 1 and >= min_pairs"):
+        generate_pairs(
+            manifest, tmp_path / "invalid.tar", teacher=SameTeacher(),
+            identity_scorer=SameIdentity(), min_pairs=3, max_pairs=2,
+        )
+
+
+def test_training_loop_reports_real_v1_baseline_and_parity(tmp_path):
     torch.set_num_threads(1)
 
     class TinyStudent(nn.Module):
@@ -141,25 +322,7 @@ def test_training_loop_reports_all_preset_floors_and_saves_resumable_state(tmp_p
         def forward(self, image, preset="avatar"):
             return torch.sigmoid(self.rgb(image))
 
-    records = []
-    archive = tmp_path / "training-pairs.tar"
-    with tarfile.open(archive, "w") as stream:
-        for preset in ("avatar", "icon", "scene"):
-            for split in ("train", "validation"):
-                name = f"{preset}-{split}.png"
-                image = Image.fromarray(np.full((16, 16, 4), 255, dtype=np.uint8))
-                image.save(tmp_path / name)
-                stream.add(tmp_path / name, arcname=f"pairs/{name}")
-                records.append({
-                    "preset": preset,
-                    "split": split,
-                    "files": {key: f"pairs/{name}" for key in ("input", "clean", "source", "teacher")},
-                })
-        payload = "\n".join(json.dumps(record) for record in records).encode()
-        info = tarfile.TarInfo("pairs.jsonl")
-        info.size = len(payload)
-        stream.addfile(info, io.BytesIO(payload))
-
+    archive = _write_archive(tmp_path)
     lpips = LPIPSFeatureDistance(TinyLPIPSFeatures(), [torch.ones(8), torch.ones(8)])
     report = train(
         archive,
@@ -176,5 +339,195 @@ def test_training_loop_reports_all_preset_floors_and_saves_resumable_state(tmp_p
     assert set(report["validation"]["by_preset"]["avatar"]) == {
         "lpips", "ssim", "palette_accuracy", "ssim_floor", "structural_pass"
     }
+    v1_ref = report["v1_reference"]
+    assert v1_ref["lpips"] > 0.0
+    assert v1_ref["palette_accuracy"] < 1.0
+    assert -1.0 <= v1_ref["ssim"] <= 1.0
+    assert np.isfinite(v1_ref["ssim"])
     checkpoint = torch.load(tmp_path / "checkpoints/student-epoch-005.pt", weights_only=True)
     assert {"optimizer", "discriminator_optimizer", "scheduler", "scaler"} <= checkpoint.keys()
+
+    model = NAFNetSmall().eval()
+    onnx_report = export_model(model, tmp_path / "val.onnx", height=16, width=16, validation_archive=archive)
+    assert onnx_report["parity"]["allclose"] is True
+    assert onnx_report["parity"]["source"] == "validation"
+    assert onnx_report["parity"]["presets_checked"] == ["avatar", "icon", "scene"]
+
+
+def test_sparse_ssim_and_nonfinite_rejection(tmp_path):
+    darkest = torch.from_numpy(brand()[0].copy()).float() / 255
+    ref = torch.zeros(4, 16, 16)
+    ref[:3, 6:10, 6:10] = darkest[:, None, None]
+    ref[3, 6:10, 6:10] = 1.0
+    _, score = _project_and_ssim(ref[:3], ref, "avatar")
+    assert np.isfinite(score) and score == pytest.approx(1.0)
+
+    class NaNStudent(nn.Module):
+        def forward(self, image, preset="avatar"):
+            return torch.full_like(image, float("nan"))
+
+    archive = _write_archive(tmp_path, name="nan.tar")
+    lpips = LPIPSFeatureDistance(TinyLPIPSFeatures(), [torch.ones(8), torch.ones(8)])
+    palette = torch.from_numpy(brand().copy()).float() / 255
+    with PairTarDataset(archive, "validation") as val, pytest.raises(ValueError, match="Non-finite"):
+        evaluate(NaNStudent(), val, lpips, torch.device("cpu"), palette)
+
+
+def test_pair_tar_dataset_indexes_once_and_reuses_handle(tmp_path, monkeypatch):
+    archive = _write_archive(tmp_path, name="reuse.tar")
+    real_open = tarfile.open
+    calls = 0
+
+    def counting_open(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return real_open(*args, **kwargs)
+
+    monkeypatch.setattr(tarfile, "open", counting_open)
+    with PairTarDataset(archive, "train") as dataset:
+        assert calls == 1
+        for i in range(len(dataset)):
+            _ = dataset[i]
+        for i in range(len(dataset)):
+            _ = dataset[i]
+        assert calls == 2
+
+
+def test_lpips_manifest_validation_and_factory_allowlist(tmp_path, monkeypatch):
+    bundle = tmp_path / "lpips.pt"
+    bundle.write_bytes(b"weights")
+    digest = hashlib.sha256(b"weights").hexdigest()
+    manifest_path = tmp_path / "lpips.json"
+
+    def write_manifest(**overrides):
+        data = {
+            "license": "Apache-2.0",
+            "training_data": "synthetic-cc0",
+            "training_data_license": "CC0-1.0",
+            "source_url": "https://example.org/lpips",
+            "sha256": digest,
+            "factory": "ml.lpips_factory:build_vgg16_features",
+        }
+        data.update(overrides)
+        manifest_path.write_text(json.dumps(data))
+
+    write_manifest(training_data="")
+    with pytest.raises(ValueError, match="non-empty training_data"):
+        verify_lpips_bundle(bundle, manifest_path)
+
+    imported = False
+
+    def fail_import(name):
+        nonlocal imported
+        imported = True
+        raise AssertionError(f"should not import {name}")
+
+    monkeypatch.setattr(importlib, "import_module", fail_import)
+    for bad_factory in ("os:system", "subprocess:run", "evil.module:build"):
+        write_manifest(factory=bad_factory)
+        with pytest.raises(ValueError, match="allowlist"):
+            load_lpips(bundle, manifest_path, torch.device("cpu"))
+    assert not imported
+
+
+def _dir_manifest(directory, manifest_path, license_id, **extra):
+    directory.mkdir(parents=True, exist_ok=True)
+    file_path = directory / "weights.bin"
+    payload = b"dummy-model-bytes"
+    file_path.write_bytes(payload)
+    manifest = {
+        "license": license_id,
+        "files": [{"path": "weights.bin", "sha256": hashlib.sha256(payload).hexdigest()}],
+        **extra,
+    }
+    manifest_path.write_text(json.dumps(manifest))
+
+
+def test_preflight_shared_validation(tmp_path, monkeypatch):
+    base = tmp_path / "base"
+    base_manifest = tmp_path / "base.json"
+    _dir_manifest(base, base_manifest, "CreativeML Open RAIL++-M", use_restrictions_included=True)
+    adapter = tmp_path / "adapter"
+    adapter_manifest = tmp_path / "adapter.json"
+    _dir_manifest(adapter, adapter_manifest, "Apache-2.0")
+    unet = tmp_path / "unet.safetensors"
+    unet.write_bytes(b"unet")
+    Path(str(unet) + ".license.json").write_text(json.dumps({
+        "artifact": "unet",
+        "source_url": "https://example.org/unet",
+        "revision": "rev1",
+        "sha256": hashlib.sha256(b"unet").hexdigest(),
+        "license": "CreativeML Open RAIL++-M",
+        "use_restrictions_included": True,
+    }))
+    dino = tmp_path / "dino"
+    dino_manifest = tmp_path / "dino.json"
+    _dir_manifest(dino, dino_manifest, "Apache-2.0", model="DINOv2-S/14", training_data="LVD-142M")
+    lpips = tmp_path / "lpips.pt"
+    lpips.write_bytes(b"lpips")
+    lpips_manifest = tmp_path / "lpips.json"
+    lpips_manifest.write_text(json.dumps({
+        "license": "MIT",
+        "training_data": "cc0-corpus",
+        "training_data_license": "CC0-1.0",
+        "source_url": "https://example.org/lpips",
+        "sha256": hashlib.sha256(b"lpips").hexdigest(),
+        "factory": "json:loads",
+    }))
+    monkeypatch.setattr("ml.train_student.ALLOWED_LPIPS_FACTORIES", frozenset({"json:loads"}))
+
+    teacher_cfg = tmp_path / "teacher.json"
+    teacher_cfg.write_text(json.dumps({
+        "kind": "sdxl-lightning-4step-t2i-adapter",
+        "base_dir": "base",
+        "base_license_manifest": "base.json",
+        "unet_checkpoint": "unet.safetensors",
+        "adapter_dir": "adapter",
+        "adapter_license_manifest": "adapter.json",
+        "adapter_kind": "depth",
+    }))
+    sources = tmp_path / "sources.jsonl"
+    cfg = tmp_path / "config.json"
+    cfg.write_text(json.dumps({
+        "source_manifest": "sources.jsonl",
+        "teacher_config": "teacher.json",
+        "dinov2_bundle": "dino",
+        "dinov2_manifest": "dino.json",
+        "lpips_bundle": "lpips.pt",
+        "lpips_manifest": "lpips.json",
+        "min_pairs": 1,
+        "seed": 2026,
+    }))
+
+    img, ctrl = _make_source_pair(tmp_path, "depth0")
+    sources.write_text(json.dumps(_source_entry(img, ctrl, control_kind="depth")))
+    with pytest.raises(ValueError, match="derivation provenance"):
+        preflight(cfg)
+
+    sources.write_text(json.dumps(_source_entry(img, ctrl, control_kind="depth", control_method="midas-mit")))
+    with pytest.raises(ValueError, match="missing preset"):
+        preflight(cfg)
+
+    rows = []
+    for preset in ("avatar", "icon", "scene"):
+        t_img, t_ctrl = _make_source_pair(tmp_path, f"{preset}-tr", color=(10 + len(preset) * 10, 50, 90, 255))
+        rows.append(json.dumps(_source_entry(
+            t_img, t_ctrl, preset=preset, control_kind="depth", control_method="midas-mit",
+            identity_group=_group_for_split("train", preset),
+        )))
+    sources.write_text("\n".join(rows))
+    with pytest.raises(ValueError, match="no 'validation' identity groups"):
+        preflight(cfg)
+
+    for idx, preset in enumerate(("avatar", "icon", "scene")):
+        v_img, v_ctrl = _make_source_pair(tmp_path, f"{preset}-va", color=(150 + idx * 20, 80, 40, 255))
+        rows.append(json.dumps(_source_entry(
+            v_img, v_ctrl, preset=preset, control_kind="depth", control_method="midas-mit",
+            identity_group=_group_for_split("validation", preset),
+        )))
+    sources.write_text("\n".join(rows))
+    result = preflight(cfg)
+    assert result["status"] == "PREFLIGHT_PASS"
+    assert result["splits"]["train"] == 3
+    assert result["splits"]["validation"] == 3
+    assert result["gpu_allocated"] is False

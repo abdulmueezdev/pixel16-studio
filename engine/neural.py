@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 
-from . import export, framing
+from . import export, framing, weights
 from .spatial import SSIM_FLOORS, area
 from .weights import ISNET, MODELS, YUNET, verified
 
@@ -88,12 +88,15 @@ def load_models(directory=MODELS):
     )
 
 
-def load_student(directory=MODELS):
+def load_student(directory=MODELS, *, expected_pin: tuple[str, int] | None = None):
     """Load the locally promoted M6 student, with FP32 or FP16 image I/O."""
-    path = directory / "student_fp16.onnx"
+    path = Path(directory) / weights.STUDENT
     if not path.is_file():
         return None
     try:
+        pin = weights.STUDENT_PIN if expected_pin is None else expected_pin
+        if pin is None or not weights.verify_file(path, pin[0], pin[1]):
+            raise ValueError("Unverified student weights")
         session = _session(path)
         inputs = {item.name: item for item in session.get_inputs()}
         image = inputs["image"]

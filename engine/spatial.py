@@ -42,32 +42,60 @@ def collapse(frame, h, w, mask=None):
     visible = coverage[..., 0] >= 0.5
     if not visible.any():
         raise ValueError("Empty subject")
-    reference = area(rgb * alpha, h, w) / coverage.clip(min=1e-12)
+    smooth = rgb * alpha
+    reference = area(smooth, h, w) / coverage.clip(min=1e-12)
     # CIE Lab L* guides spatial contrast only. Masked neighbors carry no weight.
     y = linear(rgb) @ LUMA
     light = np.where(y > 0.008856, 116 * np.cbrt(y) - 16, 903.3 * y)
-    smooth = rgb * alpha
+    del y
     mass = alpha.copy()
     dark = rgb.copy()
     low = light.copy()
     for axis in (0, 1):
+        if frame.shape[axis] <= 1:
+            continue
         for step in (-1, 1):
-            neighbor = np.roll(light, step, axis)
-            weight = np.roll(alpha, step, axis)
-            np.swapaxes(weight, 0, axis)[0 if step == 1 else -1] = 0
-            color = np.roll(rgb, step, axis)
-            pick = (neighbor < low) & (weight[..., 0] >= 0.5)
-            dark[pick] = color[pick]
-            low[pick] = neighbor[pick]
-            weight *= np.exp(-(((neighbor - light) / 10) ** 2))[..., None]
-            smooth += weight * color
-            mass += weight
+            if axis == 0:
+                dst: tuple[slice, slice] = (
+                    (slice(1, None), slice(None))
+                    if step == 1
+                    else (slice(None, -1), slice(None))
+                )
+                src: tuple[slice, slice] = (
+                    (slice(None, -1), slice(None))
+                    if step == 1
+                    else (slice(1, None), slice(None))
+                )
+            else:
+                dst = (
+                    (slice(None), slice(1, None))
+                    if step == 1
+                    else (slice(None), slice(None, -1))
+                )
+                src = (
+                    (slice(None), slice(None, -1))
+                    if step == 1
+                    else (slice(None), slice(1, None))
+                )
+            neighbor = light[src]
+            weight = alpha[src].copy()
+            pick = (neighbor < low[dst]) & (weight[..., 0] >= 0.5)
+            dark[dst][pick] = rgb[src][pick]
+            low[dst][pick] = neighbor[pick]
+            weight *= np.exp(-(((neighbor - light[dst]) / 10) ** 2))[..., None]
+            for c in range(3):
+                smooth[dst][..., c] += weight[..., 0] * rgb[src][..., c]
+            mass[dst] += weight
+    del rgb
     smooth /= mass.clip(min=1e-12)
     contrast = ((light - low - 12) / 55).clip(0, 1)[..., None]
     expansion = (
         0.32 * contrast * min(1, max(0, min(len(frame) / h, frame.shape[1] / w) - 1))
     )
-    expanded = smooth + expansion * (dark - smooth)
+    dark -= smooth
+    dark *= expansion
+    smooth += dark
+    del dark, low, mass, contrast, expansion
     # Retain extreme tones in high-contrast cells during reduction.
     local = area(light[..., None] * alpha, h, w) / coverage.clip(min=1e-12)
     iy, ix = [
@@ -75,7 +103,8 @@ def collapse(frame, h, w, mask=None):
         for n, m in zip(frame.shape, (h, w))
     ]
     weights = alpha * (1 + abs(light[..., None] - local[iy[:, None], ix]) / 40)
-    reduced = area(expanded * weights, h, w) / area(weights, h, w).clip(min=1e-12)
+    smooth *= weights
+    reduced = area(smooth, h, w) / area(weights, h, w).clip(min=1e-12)
     return reference, reduced, visible
 
 

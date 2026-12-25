@@ -11,7 +11,18 @@ import onnx
 import torch
 from onnx import TensorProto, helper, numpy_helper
 
-from ml.model import NAFNetSmall, parameter_count
+from engine.spatial import area
+from ml.model import PRESETS, NAFNetSmall, parameter_count
+from ml.train_student import PairTarDataset
+
+
+def _prepare_canvas(rgb_chw: torch.Tensor, height: int, width: int) -> np.ndarray:
+    rgb = np.clip(rgb_chw.permute(1, 2, 0).detach().cpu().numpy().astype(np.float64), 0.0, 1.0)
+    h, w = rgb.shape[:2]
+    ratio = min(1.0, height / h, width / w)
+    rh, rw = max(1, round(h * ratio)), max(1, round(w * ratio))
+    canvas = np.pad(area(rgb, rh, rw), ((0, height - rh), (0, width - rw), (0, 0)), mode="edge")
+    return canvas.transpose(2, 0, 1)[None].astype(np.float32)
 
 
 def _fp16_convolution_weights(model: onnx.ModelProto) -> int:
@@ -60,9 +71,13 @@ def export_model(
     width: int = 32,
     opset: int = 18,
     verify_runtime: bool = True,
+    validation_archive: str | Path | None = None,
+    max_validation_samples: int = 12,
 ) -> dict:
     if opset < 14:
         raise ValueError("M6 requires ONNX opset 14 or newer")
+    if max_validation_samples < 1:
+        raise ValueError("max_validation_samples must be at least 1")
     try:
         import onnxruntime as ort
     except ImportError as exc:
@@ -92,13 +107,46 @@ def export_model(
                                         "pixel16.layer_norm_and_rgb_head": "FP32"})
     onnx.checker.check_model(graph)
     onnx.save(graph, str(output_path))
-    parity = {"max_abs": 0.0, "mean_abs": 0.0, "allclose": True}
+    parity: dict[str, object] = {"max_abs": 0.0, "mean_abs": 0.0, "allclose": True, "samples": 0}
     if verify_runtime:
         session = ort.InferenceSession(str(output_path), providers=["CPUExecutionProvider"])
         max_error, mean_error = 0.0, 0.0
         count = 0
-        for preset_id in range(3):
-            test = np.random.default_rng(500 + preset_id).random((1, 3, height, width), dtype=np.float32)
+        presets_checked: set[str] = set()
+        if validation_archive is not None:
+            probes: list[tuple[np.ndarray, int]] = []
+            with PairTarDataset(validation_archive, "validation") as validation:
+                by_preset: dict[str, list[int]] = {preset: [] for preset in PRESETS}
+                for idx, record in enumerate(validation.records):
+                    by_preset[record["preset"]].append(idx)
+                missing = [preset for preset in PRESETS if not by_preset[preset]]
+                if missing:
+                    raise ValueError(f"validation archive missing preset(s): {', '.join(missing)}")
+                cursor = 0
+                while len(probes) < max_validation_samples:
+                    added = False
+                    for preset in PRESETS:
+                        bucket = by_preset[preset]
+                        if cursor < len(bucket) and len(probes) < max_validation_samples:
+                            row = validation[bucket[cursor]]
+                            probes.append((_prepare_canvas(row["input"][:3], height, width), PRESETS[preset]))
+                            presets_checked.add(preset)
+                            added = True
+                    if not added:
+                        break
+                    cursor += 1
+            source_kind = "validation"
+        else:
+            probes = [
+                (
+                    np.random.default_rng(500 + preset_id).random((1, 3, height, width), dtype=np.float32),
+                    preset_id,
+                )
+                for preset_id in range(len(PRESETS))
+            ]
+            presets_checked.update(PRESETS)
+            source_kind = "synthetic"
+        for test, preset_id in probes:
             with torch.inference_mode():
                 expected = model(torch.from_numpy(test), preset_id).numpy()
             actual = session.run(["simplified_rgb"], {"image": test,
@@ -109,7 +157,14 @@ def export_model(
             count += 1
             if not np.allclose(expected, actual, atol=2e-2, rtol=2e-2):
                 raise AssertionError(f"ONNX Runtime parity failed for preset {preset_id}: {delta.max()}")
-        parity = {"max_abs": max_error, "mean_abs": mean_error / count, "allclose": True}
+        parity = {
+            "max_abs": max_error,
+            "mean_abs": mean_error / count,
+            "allclose": True,
+            "samples": count,
+            "source": source_kind,
+            "presets_checked": sorted(presets_checked),
+        }
     return {"path": str(output_path), "bytes": output_path.stat().st_size,
             "params": parameter_count(model),
             "opset": next(item.version for item in graph.opset_import if item.domain == ""),
@@ -123,12 +178,19 @@ def main() -> None:
     parser.add_argument("--opset", type=int, default=18)
     parser.add_argument("--height", type=int, default=256)
     parser.add_argument("--width", type=int, default=256)
+    parser.add_argument("--validation-archive")
     args = parser.parse_args()
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
     model = NAFNetSmall()
     model.load_state_dict(checkpoint.get("model", checkpoint))
-    print(json.dumps(export_model(model, args.output, height=args.height, width=args.width,
-                                  opset=args.opset), sort_keys=True))
+    print(json.dumps(export_model(
+        model,
+        args.output,
+        height=args.height,
+        width=args.width,
+        opset=args.opset,
+        validation_archive=args.validation_archive,
+    ), sort_keys=True))
 
 
 if __name__ == "__main__":

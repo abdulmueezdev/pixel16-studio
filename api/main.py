@@ -1,6 +1,7 @@
 """Loopback-only contract implementation for Studio integration."""
 
 import json
+from threading import BoundedSemaphore
 from time import perf_counter
 
 from fastapi import FastAPI, Request
@@ -33,6 +34,8 @@ app.add_middleware(
 )
 models = neural.load_models()
 student = neural.load_student()
+MAX_CONCURRENT_CONVERSIONS = 2
+convert_slots = BoundedSemaphore(MAX_CONCURRENT_CONVERSIONS)
 catalog = ROOT / "assets/predefined-avatars/catalog.json"
 fixtures = json.loads((ROOT / "contracts/mock_responses.json").read_text())
 
@@ -109,6 +112,18 @@ def process(data, mime, fields, start):
 
 @app.post("/api/v1/convert", operation_id="convert")
 async def convert(request: Request):
+    if not convert_slots.acquire(blocking=False):
+        return JSONResponse(
+            {
+                "error": {
+                    "code": "cutout_unavailable",
+                    "field": None,
+                    "message": "Conversion server busy; retry shortly.",
+                }
+            },
+            status_code=503,
+            headers={"Retry-After": "1"},
+        )
     start = perf_counter()
     try:
         data, mime, fields = await read_form(request)
@@ -117,3 +132,5 @@ async def convert(request: Request):
         raise
     except Exception:  # noqa: BLE001 - keep encoder and model exceptions private
         raise Failure(500) from None
+    finally:
+        convert_slots.release()

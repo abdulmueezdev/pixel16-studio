@@ -57,7 +57,7 @@
     "flows": ["FLOW-1", "FLOW-2", "FLOW-3"],
     "dependencies": [],
     "specFilePath": ".agent/tasks/TASK-04.json",
-    "passes": false
+    "passes": true
   },
   {
     "id": "TASK-05",
@@ -69,7 +69,7 @@
     "flows": ["FLOW-1", "FLOW-2", "FLOW-3"],
     "dependencies": ["TASK-03", "TASK-04"],
     "specFilePath": ".agent/tasks/TASK-05.json",
-    "passes": false
+    "passes": true
   },
   {
     "id": "TASK-06",

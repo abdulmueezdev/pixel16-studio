@@ -135,6 +135,10 @@ class SDXLLightningAdapterTeacher:
     ) -> Image.Image:
         import torch
 
+        if control.size != source.size:
+            raise ValueError(
+                f"control size {control.size} does not match source size {source.size}"
+            )
         generator = torch.Generator(device=self.pipeline._execution_device).manual_seed(seed)
         image = self.pipeline(
             prompt=prompt,
@@ -146,6 +150,10 @@ class SDXLLightningAdapterTeacher:
             height=source.height,
             width=source.width,
         ).images[0]
+        if image.size != source.size:
+            raise ValueError(
+                f"teacher output size {image.size} does not match expected {source.size}"
+            )
         return image.convert("RGBA")
 
 

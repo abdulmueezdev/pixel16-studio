@@ -41,7 +41,12 @@ def main() -> None:
     pair_report = generate_pairs(
         local_path(config["source_manifest"]), dataset, teacher=teacher,
         identity_scorer=identity, identity_floor=config.get("identity_floor", 0.72),
-        min_pairs=config.get("min_pairs", 5000), seed=config.get("seed", 2026),
+        min_pairs=config.get("min_pairs", 5000),
+        max_pairs=config.get("max_pairs"),
+        max_attempts=config.get("max_attempts"),
+        max_seconds=config.get("max_seconds"),
+        require_splits=True,
+        seed=config.get("seed", 2026),
     )
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = NAFNetSmall().to(device)
@@ -61,6 +66,7 @@ def main() -> None:
     export_report = export_model(
         model, local_path(config["onnx_output"]), height=config.get("export_height", 256),
         width=config.get("export_width", 256), opset=config.get("opset", 18),
+        validation_archive=dataset,
     )
     digest = hashlib.sha256(local_path(config["onnx_output"]).read_bytes()).hexdigest()
     report = {"pairs": pair_report, "training": training_report, "onnx": export_report,

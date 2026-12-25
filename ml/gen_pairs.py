@@ -9,6 +9,7 @@ import io
 import json
 import tarfile
 import tempfile
+import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -17,7 +18,6 @@ import torch
 from PIL import Image
 
 from engine import framing
-from engine.export import GRIDS
 from engine.spatial import SSIM_FLOORS, collapse, ssim
 from ml.teachers import load_teacher
 
@@ -26,6 +26,13 @@ OPEN_IMAGES_LICENSE = "CC-BY-2.0"
 PROHIBITED_SOURCES = {"FFHQ", "CelebA", "ImageNet", "RMBG-1.4", "RMBG-2.0", "RMBG-3.0",
                       "AnimeGANv2", "AnimeGANv3", "WuZongWei6/Pixelization", "nerijs/pixel-art-xl"}
 DEFAULT_PROMPT = "faithful clean pixel art of the same subject, readable clusters, limited colors"
+PRESET_TARGET = {"avatar": ("32x32", 16), "icon": ("16x16", 12), "scene": ("256x144", 32)}
+VALID_SOURCE_KINDS = {"photo", "pixel_art"}
+PIXEL_ART_MAX_SCALE = 1.5
+
+
+def _nonempty_str(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
 
 
 def pixel_hash(image: Image.Image) -> str:
@@ -38,15 +45,20 @@ def pixel_hash(image: Image.Image) -> str:
 
 
 def _verify_source(record: dict) -> None:
-    source_id = str(record.get("source_id", ""))
-    if any(banned.casefold() in source_id.casefold() for banned in PROHIBITED_SOURCES) or record.get("registration_photo") is True:
+    required = ("source_id", "source_url", "license_url", "attribution")
+    missing = [field for field in required if not _nonempty_str(record.get(field))]
+    if missing:
+        raise ValueError(f"source provenance missing required field(s): {', '.join(missing)}")
+    source_id = str(record["source_id"])
+    haystack = " ".join(str(record[field]) for field in ("source_id", "source_url", "attribution"))
+    if any(banned.casefold() in haystack.casefold() for banned in PROHIBITED_SOURCES) or record.get("registration_photo") is True:
         raise ValueError(f"prohibited source in M6 manifest: {source_id}")
     license_id = record.get("license")
     if license_id in ALLOWED_CODE_LICENSES:
         return
     if license_id == OPEN_IMAGES_LICENSE and source_id == "open-images-v7":
-        if not all(record.get(field) for field in ("source_url", "license_url", "image_id", "attribution")):
-            raise ValueError("Open Images CC-BY-2.0 requires per-image source, license, ID, and attribution")
+        if not _nonempty_str(record.get("image_id")):
+            raise ValueError("Open Images CC-BY-2.0 requires per-image image_id")
         if record.get("annotation_license") not in {None, ""}:
             raise ValueError("Open Images annotations are excluded from the image-pair input")
         return
@@ -65,12 +77,90 @@ def _resolve_asset(root: Path, relative: str) -> Path:
     return path
 
 
+def validate_source_row(
+    row: dict,
+    root: Path,
+    expected_adapter_kind: str,
+    *,
+    row_number: int = 1,
+) -> tuple[Path, Path, str, str]:
+    """Validate provenance, preset, source kind, and control metadata for one manifest row."""
+    _verify_source(row)
+    preset = row.get("preset")
+    if preset not in PRESET_TARGET:
+        raise ValueError(f"invalid preset on row {row_number}")
+    source_kind = row.get("source_kind")
+    if source_kind not in VALID_SOURCE_KINDS:
+        raise ValueError(f"row {row_number} requires source_kind in {sorted(VALID_SOURCE_KINDS)}")
+    image_rel = row.get("image")
+    control_rel = row.get("control_image")
+    if not _nonempty_str(image_rel) or not _nonempty_str(control_rel):
+        raise ValueError("each source requires image and control_image paths")
+    image_path = _resolve_asset(root, str(image_rel))
+    control_path = _resolve_asset(root, str(control_rel))
+    control_kind = row.get("control_kind")
+    if control_kind not in {"canny", "depth"} or control_kind != expected_adapter_kind:
+        raise ValueError("source control_kind must match the licensed T2I-Adapter")
+    if control_kind == "depth" and not _nonempty_str(row.get("control_method")):
+        raise ValueError("depth controls require recorded derivation provenance")
+    return image_path, control_path, str(preset), str(source_kind)
+
+
+def validate_source_geometry(
+    source_size: tuple[int, int],
+    control_size: tuple[int, int],
+    preset: str,
+    source_kind: str,
+) -> None:
+    """Enforce matching control geometry and the 1.5x downscale ceiling on pixel-art inputs."""
+    if control_size != source_size:
+        raise ValueError(f"control_image size {control_size} does not match source size {source_size}")
+    if source_kind == "pixel_art":
+        target_w, target_h = map(int, PRESET_TARGET[preset][0].split("x"))
+        if source_size[0] > target_w * PIXEL_ART_MAX_SCALE or source_size[1] > target_h * PIXEL_ART_MAX_SCALE:
+            raise ValueError(
+                f"pixel_art source {source_size} exceeds {PIXEL_ART_MAX_SCALE}x downscale "
+                f"ceiling for {preset} ({target_w}x{target_h})"
+            )
+
+
+def validate_manifest_coverage(
+    rows: list[dict],
+    seed: int,
+    *,
+    fallback_groups: list[str] | None = None,
+) -> dict[str, int]:
+    """Verify all presets and disjoint train/validation identity splits are represented."""
+    present = {row.get("preset") for row in rows}
+    missing = set(PRESET_TARGET) - present
+    if missing:
+        raise ValueError(f"manifest is missing preset(s): {', '.join(sorted(missing))}")
+    split_counts: dict[str, int] = {"train": 0, "validation": 0, "test": 0}
+    split_presets: dict[str, set[str]] = defaultdict(set)
+    source_groups: dict[str, str] = {}
+    for index, row in enumerate(rows):
+        fallback = fallback_groups[index] if fallback_groups is not None else f"row-{index}"
+        raw_group = str(row.get("identity_group") or fallback)
+        if fallback_groups is not None:
+            group = source_groups.setdefault(fallback, raw_group)
+            if group != raw_group:
+                raise ValueError(f"duplicate source mapped to multiple identity groups: {group!r} vs {raw_group!r}")
+        else:
+            group = raw_group
+        split = _split_for(group, seed)
+        split_counts[split] += 1
+        split_presets[split].add(str(row["preset"]))
+    for required_split in ("train", "validation"):
+        if split_counts[required_split] == 0:
+            raise ValueError(f"manifest has no {required_split!r} identity groups")
+    val_missing = set(PRESET_TARGET) - split_presets["validation"]
+    if val_missing:
+        raise ValueError(f"validation split is missing preset(s): {', '.join(sorted(val_missing))}")
+    return split_counts
+
+
 def _render_v1(frame: Image.Image, preset: str) -> tuple[Image.Image, float]:
-    grid, colors = {
-        "avatar": ("32x32", 16),
-        "icon": ("16x16", 12),
-        "scene": ("256x144", 32),
-    }[preset]
+    grid, colors = PRESET_TARGET[preset]
     rgba = np.asarray(frame.convert("RGBA"), dtype=np.uint8)
     result, score = framing.render(
         rgba,
@@ -88,17 +178,22 @@ def _render_v1(frame: Image.Image, preset: str) -> tuple[Image.Image, float]:
     return Image.open(io.BytesIO(raw)).convert("RGBA"), score
 
 
-def _native_input(frame: Image.Image, preset: str, alpha: np.ndarray) -> Image.Image:
-    grid, _ = {"avatar": ("32x32", 16), "icon": ("16x16", 12), "scene": ("256x144", 32)}[preset]
+def _native_input(frame: Image.Image, preset: str, alpha: np.ndarray) -> tuple[Image.Image, Image.Image]:
+    grid, _ = PRESET_TARGET[preset]
     rgba = np.asarray(frame.convert("RGBA"), dtype=np.uint8)
     prepared, mask = framing.prepare(rgba, preset, grid, False, False)
     height, width = map(int, grid.split("x")[::-1])
-    _, reduced, visible = collapse(prepared, height, width, mask)
-    rgb = np.rint(np.clip(reduced, 0, 1) * 255).astype(np.uint8)
-    rgb[~visible] = 0
+    reference, reduced, visible = collapse(prepared, height, width, mask)
     if alpha.shape != visible.shape:
         raise ValueError("v1 source alpha does not match native grid")
-    return Image.fromarray(np.dstack((rgb, alpha)))
+    input_rgb = np.rint(np.clip(reduced, 0, 1) * 255).astype(np.uint8)
+    ref_rgb = np.rint(np.clip(reference, 0, 1) * 255).astype(np.uint8)
+    input_rgb[~visible] = 0
+    ref_rgb[~visible] = 0
+    return (
+        Image.fromarray(np.dstack((input_rgb, alpha))),
+        Image.fromarray(np.dstack((ref_rgb, alpha))),
+    )
 
 
 def _native_identity_ssim(left: Image.Image, right: Image.Image) -> float:
@@ -178,8 +273,20 @@ def generate_pairs(
     ssim_floors: dict[str, float] | None = None,
     seed: int = 2026,
     min_pairs: int = 5000,
+    max_pairs: int | None = None,
+    max_attempts: int | None = None,
+    max_seconds: float | None = None,
+    require_splits: bool = False,
 ) -> dict:
     """Generate pairs from a JSONL manifest and atomically pack one uncompressed tar."""
+    if min_pairs < 1:
+        raise ValueError("min_pairs must be at least 1")
+    if max_pairs is not None and (max_pairs < 1 or max_pairs < min_pairs):
+        raise ValueError("max_pairs must be at least 1 and >= min_pairs")
+    if max_attempts is not None and max_attempts < 1:
+        raise ValueError("max_attempts must be at least 1")
+    if max_seconds is not None and max_seconds <= 0:
+        raise ValueError("max_seconds must be positive")
     floors = SSIM_FLOORS if ssim_floors is None else ssim_floors
     manifest_path = Path(manifest_path)
     root = manifest_path.resolve().parent
@@ -191,27 +298,33 @@ def generate_pairs(
     seen: set[tuple[str, str, str]] = set()
     split_groups: dict[str, str] = {}
     source_groups: dict[str, str] = {}
+    accepted_records: list[dict] = []
     accepted = 0
+    attempts = 0
+    stop_reason: str | None = None
+    started = time.monotonic()
     rejected: dict[str, int] = defaultdict(int)
     with tempfile.TemporaryDirectory(prefix="pixel16-pairs-") as temporary:
         work = Path(temporary)
         records_path = work / "pairs.jsonl"
         with records_path.open("w", encoding="utf-8") as metadata:
             for row_number, row in enumerate(rows):
-                _verify_source(row)
-                preset = row.get("preset")
-                if preset not in GRIDS:
-                    raise ValueError(f"invalid preset on row {row_number + 1}")
-                source = _load_rgba(_resolve_asset(root, row["image"]))
-                control_path = row.get("control_image")
-                if not control_path:
-                    raise ValueError("each source requires a Canny or depth control_image")
-                control_kind = row.get("control_kind")
-                if control_kind not in {"canny", "depth"} or control_kind != teacher.adapter_kind:
-                    raise ValueError("source control_kind must match the licensed T2I-Adapter")
-                if control_kind == "depth" and not row.get("control_method"):
-                    raise ValueError("depth controls require recorded derivation provenance")
-                control = Image.open(_resolve_asset(root, control_path)).convert("RGB")
+                if max_pairs is not None and accepted >= max_pairs:
+                    stop_reason = "max_pairs"
+                    break
+                if max_attempts is not None and attempts >= max_attempts:
+                    stop_reason = "max_attempts"
+                    break
+                if max_seconds is not None and (time.monotonic() - started) >= max_seconds:
+                    stop_reason = "max_seconds"
+                    break
+                attempts += 1
+                image_path, control_path, preset, source_kind = validate_source_row(
+                    row, root, teacher.adapter_kind, row_number=row_number + 1
+                )
+                source = _load_rgba(image_path)
+                control = Image.open(control_path).convert("RGB")
+                validate_source_geometry(source.size, control.size, preset, source_kind)
                 teacher_result = teacher.generate(
                     source,
                     control,
@@ -219,7 +332,8 @@ def generate_pairs(
                     seed=seed + row_number,
                 ).convert("RGBA")
                 if teacher_result.size != source.size:
-                    teacher_result = teacher_result.resize(source.size, Image.Resampling.LANCZOS)
+                    rejected["teacher_geometry_mismatch"] += 1
+                    continue
                 if preset == "icon":
                     teacher_result.putalpha(source.getchannel("A"))
                 if identity_scorer.similarity(source, teacher_result) < identity_floor:
@@ -227,7 +341,9 @@ def generate_pairs(
                     continue
                 source_native, _ = _render_v1(source, preset)
                 clean_native, structural = _render_v1(teacher_result, preset)
-                input_native = _native_input(source, preset, np.asarray(source_native)[..., 3])
+                input_native, reference_native = _native_input(
+                    source, preset, np.asarray(source_native)[..., 3]
+                )
                 if structural < floors[preset] or _native_identity_ssim(source_native, clean_native) < floors[preset]:
                     rejected["ssim_floor"] += 1
                     continue
@@ -241,8 +357,13 @@ def generate_pairs(
                 split = split_groups.setdefault(identity_group, _split_for(identity_group, seed))
                 pair_id = hashlib.sha256("|".join(hashes).encode()).hexdigest()[:24]
                 files = {}
-                for label, image in (("source", source), ("teacher", teacher_result),
-                                     ("input", input_native), ("clean", clean_native)):
+                for label, image in (
+                    ("source", source),
+                    ("teacher", teacher_result),
+                    ("input", input_native),
+                    ("reference", reference_native),
+                    ("clean", clean_native),
+                ):
                     relative = f"pairs/{pair_id}-{label}.png"
                     image_path = work / relative
                     image_path.parent.mkdir(parents=True, exist_ok=True)
@@ -253,10 +374,15 @@ def generate_pairs(
                     "preset": preset,
                     "split": split,
                     "identity_group": identity_group,
-                    "source_id": row.get("source_id"),
-                    "source_url": row.get("source_url"),
-                    "license_url": row.get("license_url"),
-                    "attribution": row.get("attribution"),
+                    "source_id": row["source_id"],
+                    "source_url": row["source_url"],
+                    "license_url": row["license_url"],
+                    "attribution": row["attribution"],
+                    "image_id": row.get("image_id"),
+                    "source_kind": source_kind,
+                    "control_kind": row["control_kind"],
+                    "control_method": row.get("control_method"),
+                    "control_sha256": pixel_hash(control),
                     "license": row["license"],
                     "teacher": getattr(teacher, "provenance", {"model": "injected-test-teacher"}),
                     "seed": seed + row_number,
@@ -265,9 +391,25 @@ def generate_pairs(
                     "files": files,
                 }
                 metadata.write(json.dumps(record, sort_keys=True) + "\n")
+                accepted_records.append(record)
                 accepted += 1
+                if max_pairs is not None and accepted >= max_pairs:
+                    stop_reason = "max_pairs"
+                    break
         if accepted < min_pairs:
             raise ValueError(f"accepted {accepted} pairs; minimum is {min_pairs}")
+        if require_splits:
+            split_presets: dict[str, set[str]] = defaultdict(set)
+            for item in accepted_records:
+                split_presets[item["split"]].add(item["preset"])
+            for required_split in ("train", "validation"):
+                if not split_presets[required_split]:
+                    raise ValueError(f"accepted pairs have no {required_split!r} identity groups")
+            val_missing = set(PRESET_TARGET) - split_presets["validation"]
+            if val_missing:
+                raise ValueError(
+                    f"accepted validation split is missing preset(s): {', '.join(sorted(val_missing))}"
+                )
         grouped: dict[str, set[str]] = defaultdict(set)
         for group, split in split_groups.items():
             grouped[split].add(group)
@@ -281,7 +423,14 @@ def generate_pairs(
             for path in sorted((work / "pairs").glob("*.png")):
                 archive.add(path, arcname=path.relative_to(work).as_posix())
         temporary_tar.replace(output_tar)
-    return {"accepted": accepted, "rejected": dict(rejected), "output": str(output_tar)}
+    return {
+        "accepted": accepted,
+        "attempts": attempts,
+        "rejected": dict(rejected),
+        "stop_reason": stop_reason,
+        "elapsed_seconds": round(time.monotonic() - started, 3),
+        "output": str(output_tar),
+    }
 
 
 def main() -> None:
@@ -293,12 +442,26 @@ def main() -> None:
     parser.add_argument("--output", required=True, help="one output .tar")
     parser.add_argument("--identity-floor", type=float, default=0.72)
     parser.add_argument("--min-pairs", type=int, default=5000)
+    parser.add_argument("--max-pairs", type=int)
+    parser.add_argument("--max-attempts", type=int)
+    parser.add_argument("--max-seconds", type=float)
+    parser.add_argument("--require-splits", action="store_true")
     args = parser.parse_args()
     config = json.loads(Path(args.teacher_config).read_text())
     teacher = load_teacher(config)
     scorer = DINOv2IdentityFloor(args.dinov2_bundle, args.dinov2_manifest, device=config.get("device", "cuda"))
-    print(json.dumps(generate_pairs(args.manifest, args.output, teacher=teacher, identity_scorer=scorer,
-                                    identity_floor=args.identity_floor, min_pairs=args.min_pairs), sort_keys=True))
+    print(json.dumps(generate_pairs(
+        args.manifest,
+        args.output,
+        teacher=teacher,
+        identity_scorer=scorer,
+        identity_floor=args.identity_floor,
+        min_pairs=args.min_pairs,
+        max_pairs=args.max_pairs,
+        max_attempts=args.max_attempts,
+        max_seconds=args.max_seconds,
+        require_splits=args.require_splits,
+    ), sort_keys=True))
 
 
 if __name__ == "__main__":
