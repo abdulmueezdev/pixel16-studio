@@ -1,0 +1,48 @@
+{
+  "id": "TASK-03",
+  "title": "Serve the frozen FastAPI operations and publish host handoff",
+  "category": "integration",
+  "milestone": "M3",
+  "owner": "codex",
+  "execution": "sandbox",
+  "flows": ["FLOW-1", "FLOW-2", "FLOW-3"],
+  "dependencies": ["TASK-02"],
+  "prerequisites": ["P-1", "P-2"],
+  "writeScope": ["api/", "tests/", "Python dependency metadata"],
+  "description": "Serve the local HTTP boundary without changing the frozen client contract.",
+  "acceptanceCriteria": [
+    "Integration pytest validates four operations against OpenAPI and fixtures including representative 400/413/415/422/500/503 failures.",
+    "Multipart responses decode to verified native and scaled images, K and SSIM telemetry, .hex data and matching manifest. Every optional capability can be false.",
+    "Smoke all routes using a local server. Log per-preset CPU p95 with fixture sizes, sample count, warmup and environment. Publish a reproducible start command, base URL and tested SHA in memory."
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "description": "Bind routes",
+      "details": "Implement POST /api/v1/convert and GET /api/v1/palettes, /api/v1/avatars/predefined and /api/v1/health with operation IDs and wire types from contracts/api_contract.json.",
+      "pass": false
+    },
+    {
+      "step": 2,
+      "description": "Protect inputs",
+      "details": "Check streaming and decoded limits, MIME and signature, animation, orientation, duplicate fields, invalid cross-field combinations and typed errors. Keep photo data transient.",
+      "pass": false
+    },
+    {
+      "step": 3,
+      "description": "Connect engine",
+      "details": "Return immutable tables, validated catalog metadata or empty list if absent, real loaded status and synchronized conversion. Test catalog with fixtures outside locked paths.",
+      "pass": false
+    },
+    {
+      "step": 4,
+      "description": "Verify wire parity",
+      "details": "Run integration pytest, validate mock parity and curl all routes on loopback. Record p95 and hand off to M5. Stop task processes after proof.",
+      "pass": false
+    }
+  ],
+  "technicalNotes": [
+    "No live UI dependency. M5 starts the verified API on the host. Request any contract change through AI_MEMORY.md."
+  ],
+  "estimatedComplexity": "high"
+}

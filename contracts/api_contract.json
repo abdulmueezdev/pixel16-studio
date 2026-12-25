@@ -1,0 +1,284 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DuoKhata Pixel16 Studio",
+    "version": "1.0.0",
+    "description": "Frozen Phase A local interface. Same origin. Fixtures keyed by operationId in mock_responses.json. No persistence."
+  },
+  "paths": {
+    "/api/v1/convert": {
+      "post": {
+        "operationId": "convert",
+        "summary": "Convert one local photo or asset",
+        "responses": {
+          "200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Conversion"}}}},
+          "500": {"description": "Invariant failure or catalog unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "400": {"description": "invalid_image (malformed or animated)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "413": {"description": "too_large (byte or decoded limit)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "415": {
+            "description": "unsupported_media (unsupported format or mismatched signature)",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "422": {
+            "description": "invalid_request (field, preset, empty image or missing icon alpha)",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          },
+          "503": {
+            "description": "cutout_unavailable (retry with transparent input or disable cutout where allowed)",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"multipart/form-data": {"schema": {"$ref": "#/components/schemas/ConvertRequest"}, "encoding": {"image": {"contentType": "image/png, image/jpeg"}}}}
+        }
+      }
+    },
+    "/api/v1/palettes": {
+      "get": {
+        "operationId": "listPalettes",
+        "summary": "Read the four ordered locked palettes",
+        "responses": {
+          "200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Palettes"}}}},
+          "500": {"description": "Invariant failure or catalog unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      }
+    },
+    "/api/v1/avatars/predefined": {
+      "get": {
+        "operationId": "listPredefinedAvatars",
+        "summary": "Read gallery metadata without uploading",
+        "responses": {
+          "200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Gallery"}}}},
+          "500": {"description": "Invariant failure or catalog unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Check optional loaded models",
+        "responses": {
+          "200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Health"}}}},
+          "500": {"description": "Invariant failure or catalog unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "LockedId": {"enum": ["DuoKhata-32", "Endesga 32", "DawnBringer 32", "Sweetie 16"]},
+      "Hex": {"type": "string", "pattern": "^#[0-9A-F]{6}$"},
+      "PaletteHex": {
+        "type": "array",
+        "items": {"$ref": "#/components/schemas/Hex"},
+        "minItems": 1,
+        "maxItems": 64,
+        "uniqueItems": true,
+        "description": "Used opaque swatches only, in palette order. Remove # and join with LF, including the final LF, for a .hex file."
+      },
+      "Palettes": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["palettes"],
+        "properties": {
+          "palettes": {
+            "type": "array",
+            "items": {},
+            "minItems": 4,
+            "maxItems": 4,
+            "prefixItems": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "colors"],
+                "properties": {
+                  "id": {"const": "DuoKhata-32"},
+                  "colors": {"type": "array", "items": {"$ref": "#/components/schemas/Hex"}, "minItems": 32, "maxItems": 32, "uniqueItems": true}
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "colors"],
+                "properties": {
+                  "id": {"const": "Endesga 32"},
+                  "colors": {"type": "array", "items": {"$ref": "#/components/schemas/Hex"}, "minItems": 32, "maxItems": 32, "uniqueItems": true}
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "colors"],
+                "properties": {
+                  "id": {"const": "DawnBringer 32"},
+                  "colors": {"type": "array", "items": {"$ref": "#/components/schemas/Hex"}, "minItems": 32, "maxItems": 32, "uniqueItems": true}
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "colors"],
+                "properties": {
+                  "id": {"const": "Sweetie 16"},
+                  "colors": {"type": "array", "items": {"$ref": "#/components/schemas/Hex"}, "minItems": 16, "maxItems": 16, "uniqueItems": true}
+                }
+              }
+            ],
+            "description": "Locked tables in order. Values must match mock_responses.json#/listPalettes. Adaptive mode has no table."
+          }
+        }
+      },
+      "Avatar": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "grid_size", "palette", "asset_url"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+          "name": {"type": "string", "minLength": 1},
+          "grid_size": {"enum": ["32x32", "48x48"]},
+          "palette": {"$ref": "#/components/schemas/LockedId"},
+          "asset_url": {"type": "string", "pattern": "^/assets/predefined-avatars/[a-z0-9-]+[.]png$"}
+        }
+      },
+      "Gallery": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["avatars"],
+        "properties": {
+          "avatars": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/Avatar"},
+            "minItems": 0,
+            "description": "Stable unique IDs. Empty until an approved catalog is available. Same-origin asset URLs are served by the web host."
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["yunet", "cutout", "nafnet_student_v2"],
+        "properties": {"yunet": {"type": "boolean"}, "cutout": {"type": "boolean"}, "nafnet_student_v2": {"type": "boolean"}},
+        "description": "True means loaded and available. cutout is true if either backend is ready. HTTP 200 when optional models are absent."
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "message", "field"],
+            "properties": {
+              "code": {"enum": ["invalid_image", "invalid_request", "too_large", "unsupported_media", "cutout_unavailable", "invariant_failed", "catalog_unavailable"]},
+              "message": {"type": "string", "minLength": 1},
+              "field": {"type": ["string", "null"]}
+            }
+          }
+        }
+      },
+      "ConvertRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["image", "preset", "grid_size", "palette_id", "max_colors", "dither_strength", "remove_bg", "face_crop", "outline_mode", "scale_factor"],
+        "properties": {
+          "image": {"type": "string", "format": "binary", "description": "One still PNG or JPEG. At most 10485760 bytes and 16777216 decoded pixels."},
+          "preset": {"enum": ["avatar", "icon", "scene"]},
+          "grid_size": {"enum": ["32x32", "48x48", "16x16", "24x24", "160x90", "256x144", "320x180"]},
+          "palette_id": {"enum": ["DuoKhata-32", "Endesga 32", "DawnBringer 32", "Sweetie 16", "Adaptive Oklab K-Means"]},
+          "max_colors": {"type": "integer", "minimum": 6, "maximum": 64},
+          "dither_strength": {"type": "number", "minimum": 0, "maximum": 0.3},
+          "remove_bg": {"type": "boolean"},
+          "face_crop": {"type": "boolean"},
+          "outline_mode": {"enum": ["none", "sel-out"]},
+          "scale_factor": {"enum": [2, 4, 8]}
+        },
+        "description": "One part per key. Scalars use text/plain decimal numbers or lowercase true/false. Validate decoded types, reject duplicates, extra parts and invalid combinations. Defaults are UI choices in SYSTEM_SPEC.md.",
+        "oneOf": [
+          {
+            "properties": {
+              "preset": {"enum": ["avatar"]},
+              "grid_size": {"enum": ["32x32", "48x48"]},
+              "max_colors": {"type": "integer", "minimum": 12, "maximum": 16},
+              "dither_strength": {"enum": [0]}
+            }
+          },
+          {
+            "properties": {
+              "preset": {"enum": ["icon"]},
+              "grid_size": {"enum": ["16x16", "24x24"]},
+              "palette_id": {"enum": ["DuoKhata-32"]},
+              "max_colors": {"type": "integer", "minimum": 6, "maximum": 12},
+              "dither_strength": {"enum": [0]},
+              "face_crop": {"enum": [false]},
+              "outline_mode": {"enum": ["sel-out"]}
+            }
+          },
+          {
+            "properties": {
+              "preset": {"enum": ["scene"]},
+              "grid_size": {"enum": ["160x90", "256x144", "320x180"]},
+              "remove_bg": {"enum": [false]},
+              "face_crop": {"enum": [false]},
+              "outline_mode": {"enum": ["none"]},
+              "dither_strength": {"anyOf": [{"enum": [0]}, {"type": "number", "minimum": 0.15, "maximum": 0.3}]}
+            },
+            "oneOf": [
+              {
+                "properties": {"palette_id": {"enum": ["DuoKhata-32", "Endesga 32", "DawnBringer 32"]}, "max_colors": {"type": "integer", "minimum": 24, "maximum": 32}}
+              },
+              {"properties": {"palette_id": {"enum": ["Adaptive Oklab K-Means"]}, "max_colors": {"type": "integer", "minimum": 24, "maximum": 64}}}
+            ]
+          }
+        ]
+      },
+      "Png": {
+        "type": "string",
+        "contentEncoding": "base64",
+        "contentMediaType": "image/png",
+        "pattern": "^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$",
+        "description": "Raw RFC 4648 base64. No URL prefix or line breaks. RGBA8 PNG."
+      },
+      "Manifest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["preset", "grid_size", "scale_factor", "palette_id", "max_colors", "palette_hex"],
+        "properties": {
+          "preset": {"enum": ["avatar", "icon", "scene"]},
+          "grid_size": {"enum": ["32x32", "48x48", "16x16", "24x24", "160x90", "256x144", "320x180"]},
+          "scale_factor": {"enum": [2, 4, 8]},
+          "palette_id": {"enum": ["DuoKhata-32", "Endesga 32", "DawnBringer 32", "Sweetie 16", "Adaptive Oklab K-Means"]},
+          "max_colors": {"type": "integer", "minimum": 6, "maximum": 64},
+          "palette_hex": {"$ref": "#/components/schemas/PaletteHex"}
+        }
+      },
+      "Telemetry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["zero_mixel_pass", "binary_alpha_pass", "unique_colors", "ssim_score", "engine_mode", "latency_ms"],
+        "properties": {
+          "zero_mixel_pass": {"const": true},
+          "binary_alpha_pass": {"const": true},
+          "unique_colors": {"type": "integer", "minimum": 1, "maximum": 64},
+          "ssim_score": {"type": "number", "minimum": -1, "maximum": 1},
+          "engine_mode": {"enum": ["v1_deterministic", "v2_neural", "v1_fallback"]},
+          "latency_ms": {"type": "number", "minimum": 0}
+        }
+      },
+      "Conversion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["native_1x_png", "scaled_nx_png", "palette_hex", "manifest", "telemetry"],
+        "properties": {
+          "native_1x_png": {"$ref": "#/components/schemas/Png"},
+          "scaled_nx_png": {"$ref": "#/components/schemas/Png"},
+          "palette_hex": {"$ref": "#/components/schemas/PaletteHex"},
+          "manifest": {"$ref": "#/components/schemas/Manifest"},
+          "telemetry": {"$ref": "#/components/schemas/Telemetry"}
+        },
+        "description": "Manifest echoes request geometry, K and palette ID. Both palette_hex arrays must match. Their length equals telemetry.unique_colors and cannot exceed K. PNG content must pass SYSTEM_SPEC gates. Telemetry measures final output and total server time including fallback."
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+# Keep local assistant settings and bundled examples out of the shared project graph.
+.mcp.json
+.claude/
+.gemini/
+.agents/
+.agent/skills/
+.agent/history/
+.agent/screenshots/
+scripts/assets/
+/lib/
+# The preinstalled Ralph distribution is host tooling.
+ralph.sh
+scripts/lib/

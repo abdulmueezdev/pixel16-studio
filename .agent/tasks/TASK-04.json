@@ -1,0 +1,49 @@
+{
+  "id": "TASK-04",
+  "title": "Build accessible registration, gallery and Studio against mocks",
+  "category": "feature",
+  "milestone": "M4",
+  "owner": "antigravity",
+  "execution": "host_only",
+  "flows": ["FLOW-1", "FLOW-2", "FLOW-3"],
+  "dependencies": [],
+  "prerequisites": ["P-1", "P-5"],
+  "writeScope": ["web/", "assets/predefined-avatars/"],
+  "description": "Start independently of Python. Build the React/Vite/Tailwind editor and approved local gallery with an explicit Mock / Live switch.",
+  "acceptanceCriteria": [
+    "Both registration paths can be confirmed by keyboard. Gallery sends no convert request. Cards resolve approved native PNGs and match catalog IDs.",
+    "Mock fixture previews decode for all presets. UI exposes legal options, empty/error/retry states, comparison, integer zoom and the four exports. Live failures are never masked.",
+    "Build has zero errors or warnings. Lint, type checks, unit and Playwright tests pass. Capture desktop, 320 px, 200% zoom, RTL, contrast, focus and reduced-motion evidence."
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "description": "Hydrate and map",
+      "details": "Use view_file on the relevant host SKILL.md files per AGENTS.md before any UI edit or verification. Read docs/SYSTEM_SPEC.md, Content §6, contracts/api_contract.json and mock_responses.json.",
+      "pass": false
+    },
+    {
+      "step": 2,
+      "description": "Build two registration paths",
+      "details": "Use labeled picker and keyboard drop alternative. Provide radio gallery, visible focus, circular preview and stable ID confirmation. Store only licensed assets with catalog.json and rights evidence under assets/predefined-avatars/.",
+      "pass": false
+    },
+    {
+      "step": 3,
+      "description": "Wire Studio",
+      "details": "Map operation IDs, fixed sample settings, galleryMockPng and errors to a visibly labeled mock mode. In live mode use same-origin multipart and real asset URLs. Keep unsupported sample settings explicit.",
+      "pass": false
+    },
+    {
+      "step": 4,
+      "description": "Verify and hand off",
+      "details": "Check exact zoom, downloads, disabled options, stale requests, retry and all locale/accessibility states. Run npm run build, lint, types, unit and Playwright checks from web/. Append commands and results to AI_MEMORY.md.",
+      "pass": false
+    }
+  ],
+  "technicalNotes": [
+    "TASK-04 is ready at Phase A handoff. No dependency on M0 or M3.",
+    "Never change contracts or .agent/. Use UI tests under web/. Codex host reconciles status."
+  ],
+  "estimatedComplexity": "high"
+}

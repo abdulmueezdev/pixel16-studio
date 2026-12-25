@@ -1,0 +1,49 @@
+{
+  "id": "TASK-00",
+  "title": "Audit baseline and confirm repository skeleton",
+  "category": "setup",
+  "milestone": "M0",
+  "owner": "codex",
+  "execution": "sandbox",
+  "flows": [],
+  "dependencies": [],
+  "prerequisites": ["P-1", "P-2"],
+  "writeScope": [".agent/logs/LOG.md"],
+  "description": "Record a reproducible starting point for the Python lane without building the app.",
+  "acceptanceCriteria": [
+    "All seven scaffold paths, two research documents and both graph outputs are present and readable.",
+    "All eight index rows agree with their specs and form an acyclic graph. Initial sandbox candidate is TASK-00. Initial UI candidate is TASK-04.",
+    "Record actual versions, HEAD, branch, upstream state, Git ignore probes and exit codes. Distinguish absent suites from passing suites. No application edits."
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "description": "Check the mount",
+      "details": "Read memory and graph first. Inspect git status --short --branch, git log -1, remotes, graphify --version, jq, Python, pytest and available configs. Record any missing sandbox capability.",
+      "pass": false
+    },
+    {
+      "step": 2,
+      "description": "Audit the skeleton",
+      "details": "Check engine, api, ml, web, assets/palettes, assets/predefined-avatars and tests through the Git tree only. Check ignored .env, .venv, node_modules, datasets and ONNX probes. Verify tracked docs, contracts and graph paths.",
+      "pass": false
+    },
+    {
+      "step": 3,
+      "description": "Check handoff integrity",
+      "details": "Parse JSON, resolve OpenAPI references, check mocks against response schemas, validate spec IDs, dependencies, owners and execution filters. Do not execute host tooling.",
+      "pass": false
+    },
+    {
+      "step": 4,
+      "description": "Log baseline",
+      "details": "Run available non-UI checks and a bounded graph query. Log exact findings and missing suites in .agent/logs/LOG.md. No model downloads or app scaffolding beyond the existing placeholders.",
+      "pass": false
+    }
+  ],
+  "technicalNotes": [
+    "Phase A is not a completed audit. Inspect locked paths as Git metadata only.",
+    "All tasks also update memory and follow AGENTS.md. Codex alone maintains the index."
+  ],
+  "estimatedComplexity": "low"
+}

@@ -1,0 +1,46 @@
+{
+  "id": "TASK-07",
+  "title": "Integrate gated v2 and prove deterministic recovery",
+  "category": "assembly",
+  "milestone": "M7",
+  "owner": "shared",
+  "execution": "host_only",
+  "flows": ["FLOW-1", "FLOW-2", "FLOW-3"],
+  "dependencies": ["TASK-05", "TASK-06"],
+  "prerequisites": ["P-7"],
+  "writeScope": ["Codex: engine/, api/, tests/", "Antigravity: web/, assets/predefined-avatars/"],
+  "description": "Codex integrates the checked local student. Antigravity verifies the combined release on host. Preserve every v1 interface.",
+  "acceptanceCriteria": [
+    "pytest proves ordinary v1, accepted v2, exact-floor equality, below-floor, NaN, model error, malformed blocks, illegal colors, bad alpha and deterministic failure. No retry loops.",
+    "Every rejected student returns the full v1 result with v1_fallback telemetry or a structured failure. No partial assets. Native and scaled PNGs match the deterministic baseline on fallback.",
+    "Full API and Playwright suites, live Reticle verified: \"yes\" for both paths, accessibility review and final gate pass. Both agents append evidence before Codex closes M7."
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "description": "Reconcile prerequisites",
+      "details": "Codex host checks M5 evidence, M6 artifact digest, licensing and calibrated thresholds. Confirm memory and index agree.",
+      "pass": false
+    },
+    {
+      "step": 2,
+      "description": "Wire one stage",
+      "details": "Codex replaces only stage 3 with conditional NAFNet-Small FP16 ONNX, retaining mask, framing, stages 4–6 and v1 default when absent.",
+      "pass": false
+    },
+    {
+      "step": 3,
+      "description": "Fault inject",
+      "details": "Codex runs pytest and API integration with all failure classes. Check final engine_mode, output hashes, palette, SSIM, JSON and no stale telemetry.",
+      "pass": false
+    },
+    {
+      "step": 4,
+      "description": "Walk through release",
+      "details": "Antigravity hydrates relevant skills before verification. Drive all three live flows with real accepted and rejected v2 cases, run the M5 suite and Reticle gate. Codex records the joint verdict and coordinates one commit.",
+      "pass": false
+    }
+  ],
+  "technicalNotes": ["Shared host work only. Each agent respects directory locks. A failing student stays disabled."],
+  "estimatedComplexity": "high"
+}

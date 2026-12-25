@@ -1,0 +1,49 @@
+{
+  "id": "TASK-05",
+  "title": "Prove all three flows live through Reticle MCP",
+  "category": "e2e",
+  "milestone": "M5",
+  "owner": "antigravity",
+  "execution": "host_only",
+  "flows": ["FLOW-1", "FLOW-2", "FLOW-3"],
+  "dependencies": ["TASK-03", "TASK-04"],
+  "prerequisites": ["P-5"],
+  "writeScope": ["web/", "assets/predefined-avatars/"],
+  "description": "Assemble real FastAPI and web processes on host, with mocks disabled. Exercise the registration and design flows end to end.",
+  "acceptanceCriteria": [
+    "Reticle returns verified: \"yes\" for each critical interaction backed by real DOM, network and console evidence. Reject unknown, no, no-fault and mock traffic.",
+    "HTTP 200 for real conversions and GETs, no POST for predefined selection, no unhandled console errors. Verify invalid upload, retry and downloads.",
+    "Full Playwright suite and npx @reticlehq/server gate --since HEAD~1 pass. Append exact base SHA, proof references and outcomes to memory."
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "description": "Hydrate host tools",
+      "details": "Use view_file including reticle, fixing-accessibility and fixing-motion-performance. Confirm M3 and M4 proofs in memory. Start the documented API and Vite host with Live selected.",
+      "pass": false
+    },
+    {
+      "step": 2,
+      "description": "Exercise real paths",
+      "details": "Declare reticle_intent before actions, use reticle_act_and_wait and reticle_assert. Cover custom upload, gallery confirm, icon and scene switches, bad input and recovery. Inspect DOM, actual requests and console.",
+      "pass": false
+    },
+    {
+      "step": 3,
+      "description": "Check outputs",
+      "details": "Decode native and scaled downloads, .hex and JSON. Check masks, dimensions and parity. Retest keyboard, viewport, RTL and reduced motion.",
+      "pass": false
+    },
+    {
+      "step": 4,
+      "description": "Gate",
+      "details": "Run the full web suite and Reticle gate. Record only actual verified yes verdicts. Request backend fixes via the queue. Stop owned processes.",
+      "pass": false
+    }
+  ],
+  "technicalNotes": [
+    "A screenshot alone never proves live behavior. No push or deployment.",
+    "verified: \"yes\" is required evidence, never an initial task state."
+  ],
+  "estimatedComplexity": "high"
+}

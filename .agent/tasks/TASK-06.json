@@ -1,0 +1,46 @@
+{
+  "id": "TASK-06",
+  "title": "Distill and validate a compact ONNX student on approved host compute",
+  "category": "integration",
+  "milestone": "M6",
+  "owner": "codex",
+  "execution": "host_only",
+  "flows": ["FLOW-1", "FLOW-3"],
+  "dependencies": ["TASK-03"],
+  "prerequisites": ["P-6"],
+  "writeScope": ["ml/"],
+  "description": "Create modular Google Colab training scripts and an operator runbook. Use cleared offline pairs only.",
+  "acceptanceCriteria": [
+    "Runbook covers google-colab-cli authorization, budget, new, upload, exec, download, stop and sessions. Dry-run tests pass without a GPU.",
+    "Report 5,000 cleaned, deduplicated pairs with disjoint splits, teacher and data provenance. Hold out portraits for LPIPS comparison and calibrate SSIM per preset.",
+    "ONNX checker and parity tests pass. Record actual parameter count, file bytes, digest, validation improvement vs v1 and no remaining session created by this job."
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "description": "Check host dependencies",
+      "details": "Verify CLI version, credentials, quota and explicit compute authorization before allocation. Gate sources, teachers, T2I-Adapter and LPIPS lineage against docs/ARCHITECTURE.md. Block unverified or ImageNet-derived weights.",
+      "pass": false
+    },
+    {
+      "step": 2,
+      "description": "Build modular scripts",
+      "details": "Prepare ml/gen_pairs.py, ml/train_student.py and ml/export_onnx.py with dry-run tests. Share the v1 engine. Generate structured pairs, project targets and remove leakage.",
+      "pass": false
+    },
+    {
+      "step": 3,
+      "description": "Train and measure",
+      "details": "Run host google-colab-cli with explicit multi-file upload. Distill width-24 NAFNet-Small with Oklab-L1, LPIPS, PatchGAN, Sobel and STE-Palette. Compare held-out portrait LPIPS to v1.",
+      "pass": false
+    },
+    {
+      "step": 4,
+      "description": "Export and clean up",
+      "details": "Check opset ≥14, FP16 convolutions with FP32 LayerNorm and RGB head, onnx.checker.check_model and runtime parity. Download outside Git. Stop the owned session even on errors and verify with colab sessions.",
+      "pass": false
+    }
+  ],
+  "technicalNotes": ["Host only. Never launch from Ralph. Source research Data §§4–6. M6 can run alongside live verification."],
+  "estimatedComplexity": "high"
+}
