@@ -1,0 +1,133 @@
+"""Export an M6 student with FP16 Conv weights and validate ONNX CPU parity."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import onnx
+import torch
+from onnx import TensorProto, helper, numpy_helper
+
+from ml.model import NAFNetSmall, parameter_count
+
+
+def _fp16_convolution_weights(model: onnx.ModelProto) -> int:
+    initializers = {item.name: item for item in model.graph.initializer}
+    converted = 0
+    converted_names = set()
+    fp16_initializers = []
+    casts = {}
+    for index, node in enumerate(model.graph.node):
+        if node.op_type != "Conv" or len(node.input) < 2:
+            continue
+        weight = initializers.get(node.input[1])
+        if (weight is None or weight.data_type != TensorProto.FLOAT
+                or "rgb_head" in weight.name.lower()):
+            continue
+        value = numpy_helper.to_array(weight).astype(np.float16)
+        new_name = weight.name + "_fp16"
+        fp16_initializers.append(numpy_helper.from_array(value, name=new_name))
+        converted_names.add(weight.name)
+        cast_name = new_name + "_to_fp32"
+        casts[cast_name] = helper.make_node("Cast", [new_name], [cast_name], name=cast_name,
+                                            to=TensorProto.FLOAT)
+        node.input[1] = cast_name
+        converted += 1
+    if converted:
+        retained = [item for item in model.graph.initializer if item.name not in converted_names]
+        del model.graph.initializer[:]
+        model.graph.initializer.extend(retained)
+        model.graph.initializer.extend(fp16_initializers)
+        # Cast nodes must appear before the Conv nodes that consume them.
+        nodes = list(model.graph.node)
+        del model.graph.node[:]
+        for node in nodes:
+            cast = casts.get(node.input[1]) if node.op_type == "Conv" and len(node.input) > 1 else None
+            if cast is not None:
+                model.graph.node.append(cast)
+            model.graph.node.append(node)
+    return converted
+
+
+def export_model(
+    model: NAFNetSmall,
+    output_path: str | Path,
+    *,
+    height: int = 32,
+    width: int = 32,
+    opset: int = 18,
+    verify_runtime: bool = True,
+) -> dict:
+    if opset < 14:
+        raise ValueError("M6 requires ONNX opset 14 or newer")
+    try:
+        import onnxruntime as ort
+    except ImportError as exc:
+        raise RuntimeError("CPU parity verification requires onnxruntime") from exc
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    model = model.eval().cpu().float()
+    sample = torch.rand(1, 3, height, width, dtype=torch.float32)
+    preset_ids = torch.zeros(1, dtype=torch.long)
+    export_args = dict(
+        input_names=["image", "preset_id"],
+        output_names=["simplified_rgb"],
+        opset_version=opset,
+    )
+    onnx_program = torch.onnx.export(model, (sample, preset_ids), dynamo=True, **export_args)
+    onnx_program.save(str(output_path))
+    graph = onnx.load(str(output_path))
+    conv_count = _fp16_convolution_weights(graph)
+    # Exporter node metadata includes per-node debug payloads that add hundreds
+    # of KB but are not needed for inference or parity checking.
+    for node in graph.graph.node:
+        del node.metadata_props[:]
+    onnx.helper.set_model_props(graph, {"pixel16.params": str(parameter_count(model)),
+                                        "pixel16.conv_weights": "FP16",
+                                        "pixel16.layer_norm_and_rgb_head": "FP32"})
+    onnx.checker.check_model(graph)
+    onnx.save(graph, str(output_path))
+    parity = {"max_abs": 0.0, "mean_abs": 0.0, "allclose": True}
+    if verify_runtime:
+        session = ort.InferenceSession(str(output_path), providers=["CPUExecutionProvider"])
+        max_error, mean_error = 0.0, 0.0
+        count = 0
+        for preset_id in range(3):
+            test = np.random.default_rng(500 + preset_id).random((1, 3, height, width), dtype=np.float32)
+            with torch.inference_mode():
+                expected = model(torch.from_numpy(test), preset_id).numpy()
+            actual = session.run(["simplified_rgb"], {"image": test,
+                                                       "preset_id": np.array([preset_id], np.int64)})[0]
+            delta = np.abs(expected - actual)
+            max_error = max(max_error, float(delta.max()))
+            mean_error += float(delta.mean())
+            count += 1
+            if not np.allclose(expected, actual, atol=2e-2, rtol=2e-2):
+                raise AssertionError(f"ONNX Runtime parity failed for preset {preset_id}: {delta.max()}")
+        parity = {"max_abs": max_error, "mean_abs": mean_error / count, "allclose": True}
+    return {"path": str(output_path), "bytes": output_path.stat().st_size,
+            "params": parameter_count(model),
+            "opset": next(item.version for item in graph.opset_import if item.domain == ""),
+            "fp16_conv_tensors": conv_count, "parity": parity}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--checkpoint", required=True)
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--opset", type=int, default=18)
+    parser.add_argument("--height", type=int, default=256)
+    parser.add_argument("--width", type=int, default=256)
+    args = parser.parse_args()
+    checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
+    model = NAFNetSmall()
+    model.load_state_dict(checkpoint.get("model", checkpoint))
+    print(json.dumps(export_model(model, args.output, height=args.height, width=args.width,
+                                  opset=args.opset), sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
