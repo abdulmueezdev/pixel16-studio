@@ -1,0 +1,106 @@
+"""Loopback-only contract implementation for Studio integration."""
+
+import json
+from time import perf_counter
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from jsonschema import ValidationError
+from starlette.concurrency import run_in_threadpool
+
+from engine import color, framing
+
+from .upload import CONTRACT, ROOT, Failure, decode, read_form, validator
+
+
+class Studio(FastAPI):
+    def openapi(self):
+        return CONTRACT
+
+
+app = Studio(docs_url=None, redoc_url=None)
+models = framing.Models()
+catalog = ROOT / "assets/predefined-avatars/catalog.json"
+fixtures = json.loads((ROOT / "contracts/mock_responses.json").read_text())
+
+
+@app.exception_handler(Failure)
+async def error(request: Request, exc: Failure):
+    payload = fixtures["errors"][str(exc.status)]["error"].copy()
+    if exc.status == 422 and exc.field != "dither_strength":
+        payload.update(field=exc.field, message="Check the image and preset settings.")
+    if exc.status == 500 and request.url.path.endswith("/predefined"):
+        payload.update(
+            code="catalog_unavailable", message="Avatar catalog unavailable."
+        )
+    return JSONResponse({"error": payload}, status_code=exc.status)
+
+
+@app.get("/api/v1/health", operation_id="health")
+def health():
+    return dict(models.capabilities, nafnet_student_v2=False)
+
+
+@app.get("/api/v1/palettes", operation_id="listPalettes")
+def palettes():
+    try:
+        data = fixtures["listPalettes"]
+        validator("Palettes").validate(data)
+        if data["palettes"][0]["colors"] != [
+            "#" + bytes(c).hex().upper() for c in color.brand()
+        ]:
+            raise Failure(500)
+        return data
+    except (OSError, ValueError, TypeError, KeyError, ValidationError):
+        raise Failure(500) from None
+
+
+@app.get("/api/v1/avatars/predefined", operation_id="listPredefinedAvatars")
+def gallery():
+    try:
+        data = json.loads(catalog.read_text())
+        validator("Gallery").validate(data)
+        ids = [item["id"] for item in data["avatars"]]
+        if len(ids) != len(set(ids)):
+            raise Failure(500)
+        return data
+    except FileNotFoundError:
+        return {"avatars": []}
+    except (OSError, ValueError, TypeError, KeyError, ValidationError):
+        raise Failure(500) from None
+
+
+def process(data, mime, fields, start):
+    frame = decode(data, mime)
+    if fields["palette_id"] not in ("DuoKhata-32", color.ADAPTIVE):
+        raise Failure(field="palette_id")
+    try:
+        result, score = framing.render(frame, models=models, **fields)
+    except framing.CutoutUnavailable:
+        raise Failure(503) from None
+    except ValueError as exc:
+        if str(exc) in {"Empty subject", "Icon requires transparent input"}:
+            raise Failure(field="image") from None
+        raise
+    result["telemetry"] = {
+        "zero_mixel_pass": True,
+        "binary_alpha_pass": True,
+        "unique_colors": len(result["palette_hex"]),
+        "ssim_score": float(score),
+        "engine_mode": "v1_deterministic",
+        "latency_ms": (perf_counter() - start) * 1000,
+    }
+    validator("Conversion").validate(result)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/v1/convert", operation_id="convert")
+async def convert(request: Request):
+    start = perf_counter()
+    try:
+        data, mime, fields = await read_form(request)
+        return await run_in_threadpool(process, data, mime, fields, start)
+    except Failure:
+        raise
+    except Exception:  # noqa: BLE001 - keep encoder and model exceptions private
+        raise Failure(500) from None

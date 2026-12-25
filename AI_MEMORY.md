@@ -30,7 +30,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`. Branch/SHA records
 | M0 · audit | VERIFIED | Codex | feat/codex-backend / fe107b6 | TASK-00 baseline passed, see .agent/logs/LOG.md |
 | M1 · core | VERIFIED | Codex | feat/codex-backend / 7ea4028 | 38 tests passed, candidate SSIM 0.71 (B02) |
 | M2 · framing | VERIFIED | Codex | feat/codex-backend / 90643f0 | 69 tests passed, floors in B03 |
-| M3 · API | TODO | Codex | feat/codex-backend / 66634eb | contract + p95 pending |
+| M3 · API | VERIFIED | Codex | feat/codex-backend / 061f363 | 76 tests, JPEG, loopback and p95 in B04 |
 | M4 · registration | TODO | Antigravity | master / — | mock build + a11y pending |
 | M5 · live | TODO | Antigravity | master / — | Reticle pending |
 | M6 · distillation | TODO | Codex host | feat/codex-backend / 66634eb | Google AI Pro included L4/T4 units; `google-colab-cli`, `colab stop`, session check pending |
@@ -79,6 +79,11 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
 | Scene 160×90 flattened | 0.839726 | 0.584540 | 0.804462 | 0.720943 | — |
 
 - B03 | M6 must reuse engine.spatial.SSIM_FLOORS and validate held-out data. First float above each worst failure, equality passes. Avatar 0.8276064572765718, icon 0.8944220200894524, scene 0.8044620169399483. No overlap, respective gaps 0.156518, 0.092747 and 0.028795. V1 remains diagnostic.
+
+- B04 | Codex → M5 and M6 | M3 | VERIFIED | Local-only base 061f3638522dfa408b1e3cfa479fd3d334beee32. From root in a Python 3.14 venv run `uv pip install -r requirements.txt`, `cargo build --locked --release --manifest-path api/decoder/Cargo.toml`, then `python -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --no-access-log`. Base http://127.0.0.1:8000/api/v1. Health 200, all three optional capabilities false. Missing catalog returned an empty gallery. Both smoke servers stopped by PID.
+  - Local contract parity only. GET palettes matches the four fixture tables. Three reference palettes remain blocked for product use and return 422 on conversion. DuoKhata-32 and Adaptive available under preset rules. Python distribution metadata confirms FastAPI/jsonschema MIT, Starlette/Uvicorn BSD-3-Clause and python-multipart Apache-2.0. Cargo metadata and active tree confirm image 0.25.10 MIT/Apache-2.0, moxcms 0.8.2 BSD-3-Clause/Apache-2.0 and allowed active dependencies. Optional zlib-rs is inactive. Decoder requires Rust and a linker.
+  - `uv pip install -r requirements-test.txt`, then `python -m pytest -q` passed 76 with one Starlette httpx deprecation warning. `cargo test --locked --release --manifest-path api/decoder/Cargo.toml` passed JPEG. `ruff check api engine tests`, `mypy --check-untyped-defs --ignore-missing-imports api engine tests`, `openapi-spec-validator contracts/api_contract.json` passed. Reviewed decoded 1×/4× eyes, icon margin and stepped horizon. Graphify update, code-only, restored missing index links and cluster-only produced 317 nodes and 584 edges. Python audit verified 8 dependencies, 4 operation links, 27 refs and 16 response cases.
+  - `PYTHONPATH=. python tests/api_smoke.py` curled all four routes. CPU-only Linux x86_64 Intel Xeon, 8 logical CPUs, Python 3.14.11, Rust 1.101.0 release, one Uvicorn worker. Sequential server latency_ms nearest-rank p95, 2 warmups then 20 per preset, 3× synthetic PNGs with fixture form fields. Avatar 96×96 443 B 32.60 ms, icon 48×48 155 B 29.21 ms, scene 768×432 4701 B 980.72 ms.
 
 ## 6. Sync protocol
 
