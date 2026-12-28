@@ -1,7 +1,7 @@
 # Graph Report - pixel16-studio  (2026-12-29)
 
 ## Corpus Check
-- 87 files · ~77,450 words
+- 87 files · ~77,985 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 18 file(s) not represented in the graph (top: (none) 16, .example 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e4ad995c`
+- Built from commit: `3c8bc68f`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -70,8 +70,8 @@
 ## God Nodes (most connected - your core abstractions)
 1. `App()` - 27 edges
 2. `convert()` - 22 edges
-3. `generate_pairs()` - 21 edges
-4. `PairTarDataset` - 21 edges
+3. `PairTarDataset` - 21 edges
+4. `generate_pairs()` - 21 edges
 5. `fixture()` - 20 edges
 6. `train()` - 19 edges
 7. `compilerOptions` - 19 edges
@@ -82,14 +82,14 @@
 ## Surprising Connections (you probably didn't know these)
 - `process()` --indirect_call--> `adaptive()`  [INFERRED]
   api/main.py → engine/color.py
-- `palettes()` --calls--> `brand()`  [EXTRACTED]
-  api/main.py → engine/color.py
-- `process()` --calls--> `render()`  [EXTRACTED]
-  api/main.py → engine/neural.py
-- `convert()` --references--> `post()`  [EXTRACTED]
-  api/main.py → tests/test_api.py
-- `_palette_tensor()` --calls--> `brand()`  [EXTRACTED]
-  ml/train_student.py → engine/color.py
+- `test_cpu_one_step_and_fp16_onnx_runtime_parity()` --calls--> `NAFNetSmall`  [EXTRACTED]
+  tests/test_ml_pipeline.py → ml/model.py
+- `test_training_loop_reports_real_v1_baseline_and_parity()` --calls--> `NAFNetSmall`  [EXTRACTED]
+  tests/test_ml_pipeline.py → ml/model.py
+- `test_pair_tar_dataset_indexes_once_and_reuses_handle()` --calls--> `PairTarDataset`  [EXTRACTED]
+  tests/test_ml_pipeline.py → ml/train_student.py
+- `test_sparse_ssim_and_nonfinite_rejection()` --calls--> `PairTarDataset`  [EXTRACTED]
+  tests/test_ml_pipeline.py → ml/train_student.py
 
 ## Import Cycles
 - None detected.

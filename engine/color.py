@@ -4,7 +4,14 @@ from pathlib import Path
 
 import numpy as np
 
-BRAND = Path(__file__).resolve().parents[1] / "assets/palettes/duokhata-32.json"
+from .theme import grade
+
+PALETTES = Path(__file__).resolve().parents[1] / "assets/palettes"
+BRAND = PALETTES / "pixel16-32.json"
+THEMED = {
+    "Pixel16-Medieval-32": PALETTES / "medieval-32.json",
+    "Pixel16-DarkFantasy-32": PALETTES / "darkfantasy-32.json",
+}
 ADAPTIVE = "Adaptive Oklab K-Means"
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])
 LMS = np.array(
@@ -38,11 +45,15 @@ def srgb(lab):
     return np.where(x <= 0.0031308, 12.92 * x, 1.055 * x ** (1 / 2.4) - 0.055)
 
 
-def brand():
-    data = json.loads(BRAND.read_text())
+def brand(palette="Pixel16-32"):
+    """Load an approved locked palette as ordered RGB bytes."""
+    path = BRAND if palette == "Pixel16-32" else THEMED.get(palette)
+    if path is None:
+        raise ValueError("Uncleared palette")
+    data = json.loads(path.read_text())
     colors = data["colors"]
     if (
-        data["id"] != "DuoKhata-32"
+        data["id"] != palette
         or len(colors) != 32
         or len(set(colors)) != 32
         or not all(re.fullmatch("#[0-9A-F]{6}", c) for c in colors)
@@ -75,7 +86,9 @@ def adaptive(points, k, weights=None):
         if total > 0:
             nxt = int(rng.choice(len(samples), p=probs / total))
         else:
-            remaining = np.setdiff1d(np.arange(len(samples)), chosen, assume_unique=True)
+            remaining = np.setdiff1d(
+                np.arange(len(samples)), chosen, assume_unique=True
+            )
             nxt = int(rng.choice(remaining))
         chosen.append(nxt)
         dist = np.sum((samples - samples[nxt]) ** 2, axis=1)
@@ -99,9 +112,20 @@ def adaptive(points, k, weights=None):
     return np.unique(np.rint(srgb(centers) * 255).astype(np.uint8), axis=0)
 
 
-def project(rgb, visible, k, palette, strength, outline, *, preset=None, face_mask=None):
+def project(
+    rgb,
+    visible,
+    k,
+    palette,
+    strength,
+    outline,
+    *,
+    preset=None,
+    face_mask=None,
+    theme_id="none",
+):
     """Snap native normalized RGB to a budgeted table and return indices and bytes."""
-    lab = oklab(rgb)
+    lab = grade(oklab(rgb), theme_id)
     points = lab[visible]
     avatar_silhouette = preset == "avatar" and outline and not visible.all()
     if palette == ADAPTIVE:
@@ -119,14 +143,12 @@ def project(rgb, visible, k, palette, strength, outline, *, preset=None, face_ma
             table = np.vstack([anchor[None], base])[:k]
         else:
             table = adaptive(points, k, weights=weights)
-    elif palette == "Pixel16-32":
-        table = brand()
+    else:
+        table = brand(palette)
         votes = np.bincount(nearest(points, oklab(table / 255)), minlength=len(table))
         if outline:
             votes[0] += len(points) + 1
         table = table[np.sort(np.argsort(-votes, kind="stable")[:k])]
-    else:
-        raise ValueError("Uncleared palette")
     if strength:
         y, x = np.indices(visible.shape)
         lab[..., 0] = (lab[..., 0] + strength * (BAYER[y % 4, x % 4] / 16 - 0.5)).clip(

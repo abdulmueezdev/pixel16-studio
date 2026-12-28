@@ -117,7 +117,7 @@ def test_bayer(monkeypatch):
 
 
 @pytest.mark.parametrize("preset,grid", [(p, g) for p in GRIDS for g in GRIDS[p]])
-@pytest.mark.parametrize("n", [2, 4, 8])
+@pytest.mark.parametrize("n", [2, 3, 4, 8])
 def test_exports(preset, grid, n):
     opts = dict(options(preset, grid), palette_id="Pixel16-32", scale_factor=n)
     result, score = convert(fixture(preset, grid), **opts)
@@ -189,7 +189,7 @@ def test_coverage():
     )
 
 
-@pytest.mark.parametrize("k", [0, 11, 25, 12.5])
+@pytest.mark.parametrize("k", [0, 11, 65, 12.5])
 def test_budget(k):
     with pytest.raises(ValueError):
         convert(

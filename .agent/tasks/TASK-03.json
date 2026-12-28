@@ -34,19 +34,19 @@
       "step": 1,
       "description": "Capture old export bytes",
       "details": "Capture old export bytes. Reuse engine.color, framing, neural and export. Migrate active callers and verify palette distances. Check shape only with ^\\d{1,3}x\\d{1,3}$. Parse decimal W and H, then enforce 8 <= W,H <= 512 and W*H <= 262144 numerically. Test 512x512 passes and 513 or 519 on either axis fails.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 2,
       "description": "Compare native and scaled bytes with equivalent old framing including explicit cover",
       "details": "Compare native and scaled bytes with equivalent old framing including explicit cover. Prove containment and both grades.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 3,
       "description": "Run calibration, full Python gates and tests/api_smoke.py",
       "details": "Run calibration, full Python gates and tests/api_smoke.py. Inspect native art.",
-      "pass": false
+      "pass": true
     }
   ],
   "preservationRules": [

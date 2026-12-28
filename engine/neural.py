@@ -182,6 +182,7 @@ def render(frame, models, student, *, use_neural_for_icons: bool = False, **fiel
         fields.pop("remove_bg"),
         fields.pop("face_crop"),
         models,
+        framing=fields.pop("framing", "contain"),
     )
     try:
         result, score = export.convert(

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .export import GRIDS, convert
+from .export import GRIDS, convert, grid_dimensions
 from .spatial import CREAM, area
 
 
@@ -171,20 +171,32 @@ def _rescue_dark_hair(crop_rgb, mask, face_roi):
     return rescued
 
 
-def prepare_with_roi(frame, preset, grid_size, remove_bg, face_crop, models=Models()):
+def prepare_with_roi(
+    frame,
+    preset,
+    grid_size,
+    remove_bg,
+    face_crop,
+    models=Models(),
+    *,
+    framing="contain",
+):
     """Return registered RGBA, optional byte coverage, and normalized face ROI."""
     if (
         frame.dtype != np.uint8
         or frame.ndim != 3
         or frame.shape[-1] != 4
         or not frame.size
-        or grid_size not in GRIDS.get(preset, ())
+        or preset not in GRIDS
+        or framing not in ("contain", "cover")
+        or (framing == "cover" and preset != "scene")
         or type(remove_bg) != bool
         or type(face_crop) != bool
         or (face_crop and preset != "avatar")
         or (remove_bg and preset == "scene")
     ):
         raise ValueError("Invalid framing controls or input")
+    width, height = grid_dimensions(grid_size)
     h, w = frame.shape[:2]
     if preset == "avatar":
         y, x, s, face_roi = _portrait_with_face(
@@ -201,19 +213,43 @@ def prepare_with_roi(frame, preset, grid_size, remove_bg, face_crop, models=Mode
         if mask is not None:
             frame = frame.copy()
             frame[..., 3] = np.rint(frame[..., 3] * (mask / 255)).astype(np.uint8)
-        return _contain(frame, int(grid_size.split("x")[0])), None, None
-    ch, cw = min(h, max(1, round(w * 9 / 16))), min(w, max(1, round(h * 16 / 9)))
-    y, x = (h - ch) // 2, (w - cw) // 2
-    result = frame[y : y + ch, x : x + cw].copy()
+        return _contain(frame, min(width, height)), None, None
+    if framing == "cover":
+        ch = min(h, max(1, round(w * height / width)))
+        cw = min(w, max(1, round(h * width / height)))
+        y, x = (h - ch) // 2, (w - cw) // 2
+        frame = frame[y : y + ch, x : x + cw]
+    result = frame.copy()
     alpha = result[..., 3:] / 255
     result[..., :3] = np.rint(result[..., :3] * alpha + CREAM * 255 * (1 - alpha))
     result[..., 3] = 255
+    if framing == "contain" and w * height != h * width:
+        # Fit inside the grid instead of padding an unbounded source panorama.
+        scale = min(width / w, height / h)
+        rh, rw = max(1, round(h * scale)), max(1, round(w * scale))
+        fitted = _resize(result, rh, rw) if scale >= 1 else area(result, rh, rw).round()
+        result = np.empty((height, width, 4), np.uint8)
+        result[..., :3] = np.rint(CREAM * 255)
+        result[..., 3] = 255
+        y, x = (height - rh) // 2, (width - rw) // 2
+        result[y : y + rh, x : x + rw] = fitted
     return result, None, None
 
 
-def prepare(frame, preset, grid_size, remove_bg, face_crop, models=Models()):
+def prepare(
+    frame,
+    preset,
+    grid_size,
+    remove_bg,
+    face_crop,
+    models=Models(),
+    *,
+    framing="contain",
+):
     """Return registered RGBA and optional byte coverage for the requested grid."""
-    return prepare_with_roi(frame, preset, grid_size, remove_bg, face_crop, models)[:2]
+    return prepare_with_roi(
+        frame, preset, grid_size, remove_bg, face_crop, models, framing=framing
+    )[:2]
 
 
 def render(
@@ -229,12 +265,14 @@ def render(
     dither_strength,
     outline_mode,
     scale_factor,
+    theme_id="none",
+    framing="contain",
 ):
     """Route decoded ConvertRequest fields to verified artifacts and diagnostic SSIM."""
     if type(dither_strength) not in (float, int):
         raise ValueError("Invalid dither strength")
     image, mask, face_roi = prepare_with_roi(
-        frame, preset, grid_size, remove_bg, face_crop, models
+        frame, preset, grid_size, remove_bg, face_crop, models, framing=framing
     )
     return convert(
         image,
@@ -247,4 +285,5 @@ def render(
         dither_strength=dither_strength,
         outline_mode=outline_mode,
         scale_factor=scale_factor,
+        theme_id=theme_id,
     )

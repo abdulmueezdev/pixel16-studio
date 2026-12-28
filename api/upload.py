@@ -67,7 +67,7 @@ async def read_form(request: Request):
     ):
         raise Failure(415)
     parser = MemoryForm(
-        request.headers, bounded(request), max_files=1, max_fields=9, max_part_size=256
+        request.headers, bounded(request), max_files=1, max_fields=len(FORM.schema["properties"]) - 1, max_part_size=256
     )
     try:
         form = await parser.parse()

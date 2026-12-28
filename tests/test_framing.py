@@ -116,8 +116,8 @@ def test_registration(faces, x, y, s, has_roi):
         ("avatar", {"dither_strength": False}),
         ("scene", {"dither_strength": 0.14}),
         ("icon", {"outline_mode": "none"}),
-        ("avatar", {"grid_size": "16x16"}),
-        ("scene", {"max_colors": 33}),
+        ("avatar", {"grid_size": "7x16"}),
+        ("scene", {"max_colors": 65}),
     ],
 )
 def test_rejection(preset, change):
@@ -204,6 +204,6 @@ def test_lite_and_contain():
     assert image.shape == (46, 46, 4)
     assert np.count_nonzero(image[..., 3]) == 400
     render(source, models=Models(lite), **MOCK["formFields"]["icon"])
-    scene, _ = prepare(source * 0, "scene", "160x90", False, False)
+    scene, _ = prepare(source * 0, "scene", "160x90", False, False, framing="cover")
     assert scene.shape == (20, 36, 4)
     assert (scene == [247, 243, 234, 255]).all()

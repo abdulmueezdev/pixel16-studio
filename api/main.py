@@ -62,10 +62,11 @@ def palettes():
     try:
         data = fixtures["listPalettes"]
         validator("Palettes").validate(data)
-        if data["palettes"][0]["colors"] != [
-            "#" + bytes(c).hex().upper() for c in color.brand()
-        ]:
-            raise Failure(500)
+        for table in data["palettes"]:
+            if table["id"] != color.ADAPTIVE and table["colors"] != [
+                "#" + bytes(c).hex().upper() for c in color.brand(table["id"])
+            ]:
+                raise Failure(500)
         return data
     except (OSError, ValueError, TypeError, KeyError, ValidationError):
         raise Failure(500) from None
@@ -91,8 +92,6 @@ def gallery():
 
 def process(data, mime, fields, start):
     frame = decode(data, mime)
-    if fields["palette_id"] not in ("Pixel16-32", color.ADAPTIVE):
-        raise Failure(field="palette_id")
     try:
         result, score, mode = neural.render(frame, models, student, **fields)
     except framing.CutoutUnavailable:

@@ -6,7 +6,7 @@
 
 | Agent | Runtime and tools | Lane |
 | --- | --- | --- |
-| Codex | `~/.local/bin/codex`, Ralph Loop KVM sandbox, `$ponytail`, `$graphify`. Host `google-colab-cli` for M6 only. Google AI Pro includes 200 Colab Compute Units/month. TASK-06 uses included L4/T4 units on the host and always runs `colab stop` in cleanup, then confirms the session is absent. | M0–M3 sandbox, M6 host, M7 integration |
+| Codex | `~/.local/bin/codex`, Ralph Loop KVM sandbox, inlined Ponytail discipline, Graphify CLI. Host `google-colab-cli` for M6 only. Google AI Pro includes 200 Colab Compute Units/month. TASK-06 uses included L4/T4 units on the host and always runs `colab stop` in cleanup, then confirms the session is absent. | M0–M3 sandbox, M6 host, M7 integration |
 | Antigravity 2.0 | Host UI and live browser, Reticle MCP. Hydrate skills below with `view_file` before editing or verifying. | M4–M5, M7 live proof |
 
 Host skill root `/home/alucard/Documents/Antigraivty_Data/.agents/skills/`. The 15-skill suite is `skill-inspector`, `chisle`, `baseline-ui`, `create-design-md`, `improve-ui`, `fixing-accessibility`, `fixing-metadata`, `fixing-motion-performance`, `antislop`, `antislop-code`, `antislop-copywriting`, `antislop-human`, `antislop-layoutmobile`, `antislop-ui` and `reticle`.
@@ -35,7 +35,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 also uses `CODE
 | M5 · live | VERIFIED_LIVE | Antigravity | feat/m5-live-reticle / 4c9a3fd | Reticle 21/21 verified:yes + gate PASS + 13 vitest + 4 playwright + 7 pytest |
 | M6 · distillation | HELD_AT_V1_5 | Codex | feat/m6-colab-smoke / 826b35e | B13 passed structure and parity. Avatar palette and coral border failed. STUDENT_PIN remains None. |
 | M7 · integration | IN_PROGRESS | shared | master / 694d802 | B14–B16 verified deterministic live paths and 125 tests. Student held. Follow up audit D1–D9 in Wave 2. |
-| v2 · Wave 1 | IN_PROGRESS | Codex | feat/codex-backend / e4ad995 | TASK-03 in progress |
+| v2 · Wave 1 | IN_PROGRESS | Codex | feat/codex-backend / 3c8bc68 | TASK-03 VERIFIED at host fallback. 146 pytest, Ruff, Mypy, OpenAPI, exact legacy bytes and loopback smoke passed. |
 
 ## 4. Decisions and invariants · append only
 
@@ -124,8 +124,10 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
 
 - V02a | Codex → Ralph | sandbox directives | CHECKED | Host synced fd9261b with origin/master. For Ralph, the host performs §6 branch sync and graph rebuilds. Use local HEAD, inlined Ponytail discipline and read-only graph navigation. Verified 11 specs against the prompt with unchanged order and flags. Shape plus numeric checks accepted 512x512 and rejected 513 and 519 on either axis. pytest -W error tests/test_contract.py passed 4. TASK-03 remains next.
 
+- V03 | Codex → both | TASK-03 | VERIFIED | Reconciled named stash and Ralph edits. Exact legacy bytes; themes, framing and grid gate. 146 pytest, Ruff, Mypy 12+13 files, OpenAPI and live API smoke pass @ 3c8bc68. Ralph blocker from stale sandbox rebase guidance is recorded in .agent/logs/LOG.md.
+
 ## 6. Sync protocol
 
-1. Read memory and graph before source. Check clean ownership, branch and upstream. Mandatory `git pull --rebase` before editing on the shared branch, then re-read changed memory and graph. On the initial local-only branch without upstream, record this exception and use local HEAD. No remote is configured at bootstrap. No unsolicited remote changes or pushes.
+1. Read memory and graph before source. The host runs `git pull --rebase origin master` before launching Ralph and syncs after a verified merge. Inside the sandbox, never fetch, pull, push or rebase. Ralph uses its mounted local HEAD and commits only its own verified task by exact paths. Never change remotes or discard others’ work.
 2. Claim only eligible work. Set own row IN_PROGRESS. Respect locks, resolve collisions by preserving both append histories and the other agent's row. Stop and request the owner if locked content conflicts.
 3. Run the specified gates. Update own row, append `ID | from → to | module | state | outcome | command + result @ base SHA` under §5 before committing. No fabricated green checks. One conventional commit per task, staged by exact paths. Coordinate published commits through the same PR. Refresh before new work.

@@ -1,10 +1,11 @@
 import base64
+import re
 from io import BytesIO
 
 import numpy as np
 import png
 
-from .color import ADAPTIVE, project
+from .color import project
 from .spatial import collapse, ssim
 
 GRIDS = {
@@ -14,10 +15,22 @@ GRIDS = {
 }
 
 
+def grid_dimensions(grid):
+    """Parse a decimal grid and return validated width and height."""
+    if not isinstance(grid, str) or not re.fullmatch(
+        r"^\d{1,3}x\d{1,3}$", grid, re.ASCII
+    ):
+        raise ValueError("Invalid grid")
+    w, h = map(int, grid.split("x"))
+    if not (8 <= w <= 512 and 8 <= h <= 512 and w * h <= 262144):
+        raise ValueError("Invalid grid")
+    return w, h
+
+
 def verify(native, scaled, table, k, h, w, n):
     """Raise ValueError for invalid RGBA pairs and return used palette indices."""
     if (
-        n not in (2, 4, 8)
+        n not in (2, 3, 4, 8)
         or native.shape != (h, w, 4)
         or scaled.shape != (h * n, w * n, 4)
         or native.dtype != np.uint8
@@ -40,7 +53,7 @@ def encode(image):
     stream = BytesIO()
     h, w, _ = image.shape
     png.Writer(w, h, greyscale=False, alpha=True).write(
-        stream, image.reshape(h, -1).tolist()
+        stream, image.reshape(h, -1)
     )
     return base64.b64encode(stream.getvalue()).decode("ascii")
 
@@ -63,6 +76,7 @@ def convert(
     mask=None,
     face_roi=None,
     student=None,
+    theme_id="none",
 ):
     """Convert framed uint8 RGBA and optional byte mask to artifacts and diagnostic SSIM."""
     k, n = max_colors, scale_factor
@@ -71,23 +85,19 @@ def convert(
         or frame.shape[-1] != 4
         or frame.dtype != np.uint8
         or not frame.size
-        or grid_size not in GRIDS.get(preset, ())
+        or preset not in GRIDS
         or type(n) != int
-        or n not in (2, 4, 8)
+        or n not in (2, 3, 4, 8)
     ):
         raise ValueError("Invalid frame, grid or scale")
-    h, w = map(int, grid_size.split("x")[::-1])
-    lower, upper = {
-        "avatar": (12, 24),
-        "icon": (6, 12),
-        "scene": (24, 64 if palette_id == ADAPTIVE else 32),
-    }[preset]
-    if type(k) != int or not lower <= k <= upper:
+    w, h = grid_dimensions(grid_size)
+    lower = {"avatar": 12, "icon": 6, "scene": 24}[preset]
+    if type(k) != int or not lower <= k <= 64:
         raise ValueError("Invalid budget")
     outline = outline_mode == "sel-out"
     if (
         outline_mode not in ("none", "sel-out")
-        or (preset == "icon" and (not outline or palette_id != "Pixel16-32"))
+        or (preset == "icon" and not outline)
         or (preset == "scene" and outline)
         or (
             dither_strength != 0
@@ -128,6 +138,7 @@ def convert(
         outline,
         preset=preset,
         face_mask=face_mask,
+        theme_id=theme_id,
     )
     native = np.zeros((h, w, 4), np.uint8)
     native[visible, :3] = table[ids[visible]]
