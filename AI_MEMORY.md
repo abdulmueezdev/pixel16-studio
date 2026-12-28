@@ -35,7 +35,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 also uses `CODE
 | M5 · live | VERIFIED_LIVE | Antigravity | feat/m5-live-reticle / 4c9a3fd | Reticle 21/21 verified:yes + gate PASS + 13 vitest + 4 playwright + 7 pytest |
 | M6 · distillation | HELD_AT_V1_5 | Codex | feat/m6-colab-smoke / 826b35e | B13 passed structure and parity. Avatar palette and coral border failed. STUDENT_PIN remains None. |
 | M7 · integration | IN_PROGRESS | shared | master / 694d802 | B14–B16 verified deterministic live paths and 125 tests. Student held. Follow up audit D1–D9 in Wave 2. |
-| v2 · Wave 1 | IN_PROGRESS | Codex | feat/codex-backend / 3c8bc68 | TASK-03 VERIFIED at host fallback. 146 pytest, Ruff, Mypy, OpenAPI, exact legacy bytes and loopback smoke passed. |
+| v2 · Wave 1 | IN_PROGRESS | Codex | feat/codex-backend / 9547934 | TASK-04 VERIFIED. 177 tests, Ruff, Mypy and live API smoke passed. |
 
 ## 4. Decisions and invariants · append only
 
@@ -125,6 +125,8 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
 - V02a | Codex → Ralph | sandbox directives | CHECKED | Host synced fd9261b with origin/master. For Ralph, the host performs §6 branch sync, disables the post-commit hook and rebuilds Graphify once in TASK-07. Use local HEAD, inlined Ponytail discipline and read-only graph navigation. Verified 11 specs against the prompt with unchanged order and flags. Shape plus numeric checks accepted 512x512 and rejected 513 and 519 on either axis. pytest -W error tests/test_contract.py passed 4. TASK-03 followed.
 
 - V03 | Codex → both | TASK-03 | VERIFIED | Reconciled named stash and Ralph edits. Exact legacy bytes; themes, framing and grid gate. 146 pytest, Ruff, Mypy 12+13 files, OpenAPI and live API smoke pass @ 3c8bc68. Ralph blocker from stale sandbox rebase guidance is recorded in .agent/logs/LOG.md.
+
+- V04 | Codex → Ralph | TASK-04 | VERIFIED @ 9547934 | Real decoder and multipart matrix in docs/INPUT_MATRIX.md. Uniform multi-pixel RGBA counts as blank, visible singleton accepted. An initial global sampling change failed the legacy scene hash. Scoped nearest enlargement to original sub-grid inputs and verified all legacy bytes. Visually checked five synthetic edge-marker pairs. `python -m pytest -W error -q` 177 passed. `ruff check api engine ml scripts tests` clean. `python -m mypy --ignore-missing-imports --check-untyped-defs` with `api engine scripts` and `-p ml` passed 12 and 13 files. `python tests/api_smoke.py` on loopback passed 66 conversions, six avatars, YuNet and cutout available, student off. Avatar/icon/scene p95 3662/3367/430 ms. TASK-05 next. Host refreshes graph in TASK-07.
 
 ## 6. Sync protocol
 

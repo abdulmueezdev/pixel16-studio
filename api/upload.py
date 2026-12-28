@@ -109,6 +109,23 @@ def controls(fields):
     return fields
 
 
+def _animation_chunks(data):
+    # An orphan acTL alone is malformed, not a framed animation.
+    offset = 8
+    animated = False
+    while offset + 12 <= len(data):
+        size = int.from_bytes(data[offset : offset + 4], "big")
+        kind = data[offset + 4 : offset + 8]
+        offset += size + 12
+        if offset > len(data) or kind == b"IEND":
+            break
+        if kind == b"acTL" and size == 8:
+            animated = True
+        if animated and kind == b"fcTL" and size == 26:
+            return True
+    return False
+
+
 def decode(data, mime):
     signature = {"image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff"}.get(
         mime
@@ -119,9 +136,14 @@ def decode(data, mime):
         [DECODER], input=data, capture_output=True, timeout=15, check=False
     )
     if result.returncode:
+        if result.returncode == 1 and mime == "image/png" and _animation_chunks(data):
+            raise Failure(415)
         raise Failure({2: 413, 1: 400}.get(result.returncode, 500))
     width = int.from_bytes(result.stdout[:4], "little")
     frame = np.frombuffer(result.stdout, np.uint8, offset=4).reshape(-1, width, 4)
     if frame[..., 3].max() < 128:
+        raise Failure(field="image")
+    pixels = frame.view(np.uint32).reshape(-1)
+    if pixels.size > 1 and np.all(pixels == pixels[0]):
         raise Failure(field="image")
     return frame

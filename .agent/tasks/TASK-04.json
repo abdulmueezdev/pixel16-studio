@@ -34,19 +34,19 @@
       "step": 1,
       "description": "Exercise actual decoder and multipart requests",
       "details": "Exercise actual decoder and multipart requests. Fix validation at the shared boundary.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 2,
       "description": "Use edge markers, valid padded files and exact pixel counts",
       "details": "Use edge markers, valid padded files and exact pixel counts. Check shape only with ^\\d{1,3}x\\d{1,3}$. Parse decimal W and H, then enforce 8 <= W,H <= 512 and W*H <= 262144 numerically. Test 512x512 passes and 513 or 519 on either axis fails.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 3,
       "description": "Publish status matrix, run decoder tests, full Python gates and live smoke.",
       "details": "Publish status matrix, run decoder tests, full Python gates and live smoke.",
-      "pass": false
+      "pass": true
     }
   ],
   "preservationRules": [

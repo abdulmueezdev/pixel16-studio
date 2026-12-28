@@ -274,6 +274,12 @@ def render(
     image, mask, face_roi = prepare_with_roi(
         frame, preset, grid_size, remove_bg, face_crop, models, framing=framing
     )
+    # A crop of a larger source keeps the established area projection.
+    width, height = grid_dimensions(grid_size)
+    if frame.shape[0] < height and frame.shape[1] < width:
+        image = _resize(image, height, width)
+        if mask is not None:
+            mask = _resize(mask, height, width)
     return convert(
         image,
         mask=mask,
