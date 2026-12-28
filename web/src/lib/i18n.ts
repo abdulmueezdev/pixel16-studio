@@ -1,9 +1,23 @@
-import type { PaletteId } from './types';
+import type { PaletteId, SubjectKind, ThemeId } from './types';
 
 export function formatPaletteLabel(id: PaletteId): string {
   if (id === 'Adaptive Oklab K-Means') return 'Adaptive colors';
-  if (id === 'DuoKhata-32') return 'Studio 32';
+  if (id === 'Pixel16-32') return 'Pixel16-32';
+  if (id === 'Pixel16-Medieval-32') return 'Medieval 32';
+  if (id === 'Pixel16-DarkFantasy-32') return 'Dark Fantasy 32';
   return id;
+}
+
+export function formatThemeLabel(theme: ThemeId): string {
+  if (theme === 'medieval') return 'Medieval Era';
+  if (theme === 'darkfantasy') return 'Dark Fantasy';
+  return 'None';
+}
+
+export function formatSubjectLabel(subject: SubjectKind): string {
+  if (subject === 'human') return 'Human';
+  if (subject === 'character') return 'Character';
+  return 'Unknown';
 }
 
 export const COPY = {
@@ -27,31 +41,35 @@ export const COPY = {
   presetAvatar: 'Avatar',
   presetIcon: 'UI Icon',
   presetScene: 'Scene Banner',
+  themeLabel: 'Theme',
+  themeNone: 'None',
+  themeMedieval: 'Medieval Era',
+  themeDarkFantasy: 'Dark Fantasy',
   gridLabel: 'Output size',
+  customWidthLabel: 'Width',
+  customHeightLabel: 'Height',
+  framingLabel: 'Framing',
+  framingFit: 'Fit',
+  framingFill: 'Fill',
+  framingFitNote: 'Whole image kept inside frame on parchment.',
+  framingFillNote: 'Center-cropped to fill the output aspect ratio.',
   avatarGrid32: '32×32 Mini',
   avatarGrid48: '48×48 Standard',
   avatarGrid64: '64×64 Detailed',
   paletteLabel: 'Palette',
   adaptiveLabel: 'Adaptive colors',
   adaptiveShort: 'Adaptive',
-  paletteLockedIcon: 'UI Icon uses the Studio 32 palette.',
-  paletteRestrictedTag: 'unavailable',
-  paletteDisabledTag: 'disabled',
-  paletteRestrictedNote: 'Choose Adaptive colors or the fixed Studio 32 palette.',
+  paletteNote: 'Locked tables cap output at 32 colors. Adaptive supports up to 64.',
   maxColorsLabel: 'Max colors',
   faceCropLabel: 'Smart face crop',
-  faceCropLocked: 'Available on Avatar only.',
   removeBgLabel: 'Background cutout',
-  removeBgLockedScene: 'Scene Banner stays opaque.',
   selOutLabel: '1px pixel outline',
-  selOutLockedIcon: 'Required on UI Icon.',
-  selOutLockedScene: 'Disabled on Scene Banner.',
   ditherLabel: 'Ordered dither',
-  ditherLocked: 'Not used on Avatar or UI Icon.',
   scaleLabel: 'Export scale',
   convertButton: 'Convert to 16-Bit',
   converting: 'Converting...',
   needPhotoHint: 'Choose a PNG or JPEG image before converting.',
+  invalidGridHint: 'Fix the custom output size before converting.',
   stageOriginal: 'Original',
   stageOutput: 'Crisp pixel output',
   stageEmptyTitle: 'No preview yet',
@@ -74,6 +92,7 @@ export const COPY = {
   zeroMixelPass: 'Zero-Mixel PASS',
   binaryAlphaPass: 'Binary Alpha PASS',
   colorsLabel: 'Colors',
+  subjectLabel: 'Subject',
   engineLabel: 'Renderer',
   engineV1Deterministic: 'Deterministic',
   engineV2Neural: 'Neural',

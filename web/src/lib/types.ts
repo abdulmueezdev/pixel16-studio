@@ -1,26 +1,25 @@
 export type PresetId = 'avatar' | 'icon' | 'scene';
 
-export type GridSize =
-  | '32x32'
-  | '48x48'
-  | '64x64'
-  | '16x16'
-  | '24x24'
-  | '160x90'
-  | '256x144'
-  | '320x180';
+export type GridSize = string;
+
+export type AvatarGridSize = '32x32' | '48x48' | '64x64';
 
 export type LockedPaletteId =
-  | 'DuoKhata-32'
-  | 'Endesga 32'
-  | 'DawnBringer 32'
-  | 'Sweetie 16';
+  | 'Pixel16-32'
+  | 'Pixel16-Medieval-32'
+  | 'Pixel16-DarkFantasy-32';
 
 export type PaletteId = LockedPaletteId | 'Adaptive Oklab K-Means';
 
+export type ThemeId = 'none' | 'medieval' | 'darkfantasy';
+
+export type FramingMode = 'contain' | 'cover';
+
+export type SubjectKind = 'human' | 'character' | 'unknown';
+
 export type OutlineMode = 'none' | 'sel-out';
 
-export type ScaleFactor = 2 | 4 | 8;
+export type ScaleFactor = 2 | 3 | 4 | 8;
 
 export type ZoomFactor = 1 | 2 | 4 | 8;
 
@@ -45,7 +44,7 @@ export type MatteBackdrop = 'cream' | 'midnight';
 export type BadgeTreatment = 'none' | 'parchment';
 
 export interface PaletteEntry {
-  id: LockedPaletteId;
+  id: PaletteId;
   colors: string[];
 }
 
@@ -56,7 +55,7 @@ export interface PalettesResponse {
 export interface PredefinedAvatar {
   id: string;
   name: string;
-  grid_size: '32x32' | '48x48' | '64x64';
+  grid_size: AvatarGridSize;
   palette: LockedPaletteId;
   asset_url: string;
 }
@@ -95,6 +94,7 @@ export interface ConversionTelemetry {
   ssim_score: number;
   engine_mode: EngineMode;
   latency_ms: number;
+  subject?: SubjectKind;
 }
 
 export interface ConversionResponse {
@@ -115,6 +115,8 @@ export interface ConvertParams {
   preset: PresetId;
   grid_size: GridSize;
   palette_id: PaletteId;
+  theme_id: ThemeId;
+  framing: FramingMode;
   max_colors: number;
   dither_strength: number;
   remove_bg: boolean;
@@ -128,7 +130,7 @@ export type RegistrationPayload =
       kind: 'predefined';
       avatar_id: string;
       name: string;
-      grid_size: '32x32' | '48x48' | '64x64';
+      grid_size: AvatarGridSize;
       palette: LockedPaletteId;
       asset_url: string;
       badge: BadgeTreatment;

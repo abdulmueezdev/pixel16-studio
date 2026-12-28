@@ -11,7 +11,7 @@ const CATALOG_PATH = path.resolve(
   '../../assets/predefined-avatars/catalog.json',
 );
 
-test('mock mode converts all presets, enforces integer zoom, and downloads exports', async ({
+test('mock mode converts all presets, exercises v2 controls, and downloads exports', async ({
   page,
 }) => {
   const consoleErrors: string[] = [];
@@ -25,11 +25,23 @@ test('mock mode converts all presets, enforces integer zoom, and downloads expor
   await expect(page.getByText('MOCK MODE', { exact: true })).toBeVisible();
 
   await page.locator('#photo-upload').setInputFiles(TEST_PNG_PATH);
+  await page.getByTestId('theme-option-medieval').click();
+  await expect(page.getByTestId('theme-option-medieval')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('scale-option-3').click();
+  await expect(page.getByTestId('scale-option-3')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByTestId('custom-grid-width').fill('513');
+  await expect(page.getByTestId('custom-grid-error')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Convert to 16-Bit/i })).toBeDisabled();
+  await page.getByRole('button', { name: '48×48 Standard' }).click();
+  await expect(page.getByTestId('custom-grid-error')).toHaveCount(0);
+
   await page.getByRole('button', { name: /Convert to 16-Bit/i }).click();
 
   await expect(page.getByText('Zero-Mixel PASS')).toBeVisible();
   await expect(page.getByText('Binary Alpha PASS')).toBeVisible();
   await expect(page.getByText('Colors 15/16')).toBeVisible();
+  await expect(page.getByTestId('telemetry-subject')).toHaveText('Subject: Unknown');
 
   const sprite = page.getByAltText('Converted avatar sprite 48x48');
   await expect(sprite).toHaveCSS('image-rendering', /pixelated|crisp-edges/);
@@ -80,24 +92,23 @@ test('mock mode converts all presets, enforces integer zoom, and downloads expor
   await expect(page.locator('#dither-range')).toHaveCount(0);
   await expect(page.locator('#face-crop-switch')).toHaveCount(0);
   await expect(page.locator('#sel-out-switch')).toHaveCount(0);
-  await expect(page.locator('#palette-select')).toHaveCount(0);
+  await expect(page.getByTestId('framing-option-contain')).toHaveCount(0);
   await page.getByRole('button', { name: /Convert to 16-Bit/i }).click();
   await expect(page.getByAltText('Converted icon sprite 16x16')).toBeVisible();
 
   await page.getByRole('button', { name: 'Avatar', exact: true }).click();
-  await expect(page.locator('#palette-select')).toHaveCount(0);
   await expect(page.getByTestId('palette-option-adaptive')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('palette-option-duokhata')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.getByText(/Endesga|DawnBringer|Sweetie/i)).toHaveCount(0);
+  await expect(page.getByTestId('palette-option-pixel16')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('palette-option-medieval')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('palette-option-darkfantasy')).toHaveAttribute('aria-pressed', 'false');
 
   await page.getByRole('button', { name: 'Scene Banner' }).click();
   await expect(page.locator('#dither-range')).toBeVisible();
   await expect(page.locator('#face-crop-switch')).toHaveCount(0);
   await expect(page.locator('#remove-bg-switch')).toHaveCount(0);
   await expect(page.locator('#sel-out-switch')).toHaveCount(0);
-  await expect(page.locator('#palette-select')).toHaveCount(0);
-  await expect(page.getByTestId('palette-option-duokhata')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText(/Endesga|DawnBringer|Sweetie/i)).toHaveCount(0);
+  await expect(page.getByTestId('framing-option-contain')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('palette-option-pixel16')).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: /Convert to 16-Bit/i }).click();
   const sceneImg = page.getByAltText('Converted scene sprite 256x144');
   await expect(sceneImg).toBeVisible();
@@ -115,7 +126,7 @@ test('mock mode converts all presets, enforces integer zoom, and downloads expor
   expect(pageErrors).toEqual([]);
 });
 
-test('gallery selects predefined avatar by keyboard without calling convert', async ({ page }) => {
+test('gallery selects de-branded avatar by keyboard without calling convert', async ({ page }) => {
   const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8')) as {
     avatars: { id: string; name: string }[];
   };
@@ -142,13 +153,16 @@ test('gallery selects predefined avatar by keyboard without calling convert', as
   const teapotRadio = page.getByRole('radio', { name: 'Copper Teapot', exact: true });
   await expect(teapotRadio).toBeVisible();
   await expect(
-    page.locator('label[for="avatar-radio-dhaba-teapot"]'),
-  ).toContainText('Studio 32');
+    page.locator('label[for="avatar-radio-copper-teapot"]'),
+  ).toContainText('Pixel16-32');
+  await expect(
+    page.locator('label[for="avatar-radio-ledger-book"]'),
+  ).toContainText('Ledger Book');
 
-  const firstRadio = page.getByRole('radio', { name: 'Chai Kulhad', exact: true });
+  const firstRadio = page.getByRole('radio', { name: 'Chai Cup', exact: true });
   await firstRadio.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('radio', { name: 'Dhaba Lantern', exact: true })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Lantern', exact: true })).toBeChecked();
 
   await page.getByRole('button', { name: /Use as Avatar/i }).click();
   await expect(page.getByText(/ID: lantern/)).toBeVisible();
@@ -204,7 +218,6 @@ test('EN layout across 320px, 640px, 768px, and 1280px has no overflow and >=44p
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByRole('group', { name: 'Language' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'اردو' })).toHaveCount(0);
 
   const smallButtons = await page.evaluate(() => {
     const els = Array.from(document.querySelectorAll('button, [role="tab"], label[for="photo-upload"]'));

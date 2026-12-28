@@ -20,7 +20,7 @@ import { COPY } from './lib/i18n';
 import {
   clampMaxColorsForPalette,
   createDefaultParams,
-  isRestrictedPalette,
+  isValidGridSize,
   normalizeParamsForPreset,
   validateImageFile,
 } from './lib/presets';
@@ -62,6 +62,7 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
   const [selectedAvatarId, setSelectedAvatarId] = useState<string | null>(null);
 
   const [params, setParams] = useState<ConvertParams>(() => createDefaultParams('avatar'));
+  const [gridError, setGridError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [originalUrl, setOriginalUrl] = useState<string | null>(null);
   const [fileDimensions, setFileDimensions] = useState<{ width: number; height: number } | null>(
@@ -216,7 +217,8 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
 
   const handlePresetChange = (preset: PresetId) => {
     invalidateConversion();
-    setParams((prev) => normalizeParamsForPreset(preset, prev));
+    setGridError(null);
+    setParams((prev) => normalizeParamsForPreset(preset, prev, palettes));
     setZoom('fit');
   };
 
@@ -226,17 +228,16 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
   };
 
   const handlePaletteChange = (paletteId: PaletteId) => {
-    if (isRestrictedPalette(paletteId)) return;
     invalidateConversion();
     setParams((prev) => ({
       ...prev,
       palette_id: paletteId,
-      max_colors: clampMaxColorsForPalette(prev.preset, paletteId, prev.max_colors),
+      max_colors: clampMaxColorsForPalette(prev.preset, paletteId, prev.max_colors, palettes),
     }));
   };
 
   const handleConvert = async () => {
-    if (!file) return;
+    if (!file || gridError || !isValidGridSize(params.grid_size)) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -275,7 +276,7 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
   const emitRegistration = (payload: RegistrationPayload) => {
     setConfirmed(payload);
     onConfirmAvatar?.(payload);
-    window.dispatchEvent(new CustomEvent('duokhata:avatar-selected', { detail: payload }));
+    window.dispatchEvent(new CustomEvent('pixel16:avatar-selected', { detail: payload }));
   };
 
   const handleConfirmCustom = () => {
@@ -382,6 +383,7 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
                     apiMode={apiMode}
                     originalUrl={originalUrl}
                     fileDimensions={fileDimensions}
+                    framing={params.framing}
                     result={result}
                     invalidated={invalidated}
                     isConverting={isConverting}
@@ -410,10 +412,12 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
                     health={health}
                     apiMode={apiMode}
                     hasFile={Boolean(file)}
+                    gridError={gridError}
                     isConverting={isConverting}
                     onPresetChange={handlePresetChange}
                     onParamsChange={handleParamsChange}
                     onPaletteChange={handlePaletteChange}
+                    onGridErrorChange={setGridError}
                     onConvert={handleConvert}
                   />
                 </section>

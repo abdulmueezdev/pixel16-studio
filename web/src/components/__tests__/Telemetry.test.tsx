@@ -8,21 +8,21 @@ import { StudioHeader } from '../StudioHeader';
 import { getBundledPalettes } from '../../lib/api';
 import { COPY } from '../../lib/i18n';
 import { createDefaultParams } from '../../lib/presets';
-import type { ConversionResponse, EngineMode } from '../../lib/types';
+import type { ConversionResponse, EngineMode, SubjectKind } from '../../lib/types';
 
-function makeConvertResult(mode: EngineMode) {
+function makeConvertResult(mode: EngineMode, subject: SubjectKind = 'unknown') {
   const base = mockResponses.convert as unknown as ConversionResponse;
   return {
     conversion: {
       ...base,
-      telemetry: { ...base.telemetry, engine_mode: mode },
+      telemetry: { ...base.telemetry, engine_mode: mode, subject },
     },
     source: 'live' as const,
     mockSampleDiffers: false,
   };
 }
 
-describe('M7 telemetry and palette gating', () => {
+describe('Wave 2b controls and telemetry', () => {
   it.each<[EngineMode, string]>([
     ['v1_deterministic', 'Renderer: Deterministic'],
     ['v2_neural', 'Renderer: Neural'],
@@ -33,6 +33,7 @@ describe('M7 telemetry and palette gating', () => {
         copy={COPY}
         apiMode="live"
         originalUrl={null}
+        framing="contain"
         result={makeConvertResult(mode)}
         invalidated={false}
         isConverting={false}
@@ -54,14 +55,44 @@ describe('M7 telemetry and palette gating', () => {
     expect(badge).toHaveTextContent(expectedLabel);
     expect(badge).toHaveAttribute('data-engine-mode', mode);
     if (mode === 'v1_fallback') {
-      expect(
-        screen.getByText(COPY.engineFallbackNote),
-      ).toBeInTheDocument();
+      expect(screen.getByText(COPY.engineFallbackNote)).toBeInTheDocument();
     } else {
-      expect(
-        screen.queryByText(COPY.engineFallbackNote),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByText(COPY.engineFallbackNote)).not.toBeInTheDocument();
     }
+  });
+
+  it.each<[SubjectKind, string]>([
+    ['human', 'Subject: Human'],
+    ['character', 'Subject: Character'],
+    ['unknown', 'Subject: Unknown'],
+  ])('renders subject chip %s with aria-live polite', (subject, label) => {
+    render(
+      <PixelStage
+        copy={COPY}
+        apiMode="live"
+        originalUrl={null}
+        framing="contain"
+        result={makeConvertResult('v1_deterministic', subject)}
+        invalidated={false}
+        isConverting={false}
+        error={null}
+        zoom={4}
+        matte="cream"
+        badge="parchment"
+        onZoomChange={vi.fn()}
+        onMatteChange={vi.fn()}
+        onBadgeChange={vi.fn()}
+        onRetry={vi.fn()}
+        onOpenGallery={vi.fn()}
+        onSwitchToMock={vi.fn()}
+        onConfirmCustom={vi.fn()}
+      />,
+    );
+
+    const chip = screen.getByTestId('telemetry-subject');
+    expect(chip).toHaveTextContent(label);
+    expect(chip).toHaveAttribute('aria-live', 'polite');
+    expect(chip).toHaveAttribute('data-subject', subject);
   });
 
   it('shows live health capability chips in StudioHeader', () => {
@@ -83,8 +114,9 @@ describe('M7 telemetry and palette gating', () => {
     expect(screen.getByTestId('health-cap-v2')).toHaveAttribute('data-active', 'true');
   });
 
-  it('hides inapplicable controls and renders a single palette picker per preset', () => {
+  it('renders 4 v2 palettes, theme picker, scale 2/3/4/8, and scene-only framing toggle', () => {
     const onPaletteChange = vi.fn();
+    const onParamsChange = vi.fn();
     const { container, rerender } = render(
       <ConvertControls
         copy={COPY}
@@ -93,31 +125,33 @@ describe('M7 telemetry and palette gating', () => {
         health={{ yunet: true, cutout: true, nafnet_student_v2: false }}
         apiMode="live"
         hasFile={true}
+        gridError={null}
         isConverting={false}
         onPresetChange={vi.fn()}
-        onParamsChange={vi.fn()}
+        onParamsChange={onParamsChange}
         onPaletteChange={onPaletteChange}
+        onGridErrorChange={vi.fn()}
         onConvert={vi.fn()}
       />,
     );
 
-    expect(container.querySelector('#palette-select')).toBeNull();
     expect(container.querySelector('#dither-range')).toBeNull();
-    expect(container.querySelector('#face-crop-switch')).not.toBeNull();
-    expect(container.querySelector('#remove-bg-switch')).not.toBeNull();
-    expect(container.querySelector('#sel-out-switch')).not.toBeNull();
-    expect(screen.queryByText(/Endesga|DawnBringer|Sweetie/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '32×32 Mini' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '48×48 Standard' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByRole('button', { name: '64×64 Detailed' })).toBeInTheDocument();
+    expect(screen.queryByTestId('framing-option-contain')).toBeNull();
+    expect(screen.getByTestId('theme-option-none')).toHaveAttribute('aria-pressed', 'true');
+    screen.getByTestId('theme-option-medieval').click();
+    expect(onParamsChange).toHaveBeenCalledWith({ theme_id: 'medieval' });
+
+    expect(screen.getByTestId('palette-option-pixel16')).toBeInTheDocument();
+    expect(screen.getByTestId('palette-option-medieval')).toBeInTheDocument();
+    expect(screen.getByTestId('palette-option-darkfantasy')).toBeInTheDocument();
     expect(screen.getByTestId('palette-option-adaptive')).toHaveAttribute('aria-pressed', 'true');
-    screen.getByTestId('palette-option-duokhata').click();
-    expect(onPaletteChange).toHaveBeenCalledWith('DuoKhata-32');
-    expect(screen.getByText(/Face crop: On/i)).toBeInTheDocument();
-    expect(screen.getByText(/Cutout: On/i)).toBeInTheDocument();
+    screen.getByTestId('palette-option-pixel16').click();
+    expect(onPaletteChange).toHaveBeenCalledWith('Pixel16-32');
+
+    expect(screen.getByTestId('scale-option-2')).toBeInTheDocument();
+    expect(screen.getByTestId('scale-option-3')).toBeInTheDocument();
+    expect(screen.getByTestId('scale-option-4')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('scale-option-8')).toBeInTheDocument();
 
     rerender(
       <ConvertControls
@@ -127,18 +161,19 @@ describe('M7 telemetry and palette gating', () => {
         health={{ yunet: true, cutout: true, nafnet_student_v2: false }}
         apiMode="live"
         hasFile={true}
+        gridError={null}
         isConverting={false}
         onPresetChange={vi.fn()}
-        onParamsChange={vi.fn()}
+        onParamsChange={onParamsChange}
         onPaletteChange={onPaletteChange}
+        onGridErrorChange={vi.fn()}
         onConvert={vi.fn()}
       />,
     );
     expect(container.querySelector('#face-crop-switch')).toBeNull();
     expect(container.querySelector('#sel-out-switch')).toBeNull();
-    expect(container.querySelector('#dither-range')).toBeNull();
-    expect(container.querySelector('#remove-bg-switch')).not.toBeNull();
-    expect(screen.getByText('Studio 32')).toBeInTheDocument();
+    expect(screen.queryByTestId('framing-option-contain')).toBeNull();
+    expect(screen.getByTestId('palette-option-pixel16')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('#0E1326')).toBeInTheDocument();
 
     rerender(
@@ -149,10 +184,12 @@ describe('M7 telemetry and palette gating', () => {
         health={{ yunet: true, cutout: true, nafnet_student_v2: false }}
         apiMode="live"
         hasFile={true}
+        gridError={null}
         isConverting={false}
         onPresetChange={vi.fn()}
-        onParamsChange={vi.fn()}
+        onParamsChange={onParamsChange}
         onPaletteChange={onPaletteChange}
+        onGridErrorChange={vi.fn()}
         onConvert={vi.fn()}
       />,
     );
@@ -160,16 +197,19 @@ describe('M7 telemetry and palette gating', () => {
     expect(container.querySelector('#remove-bg-switch')).toBeNull();
     expect(container.querySelector('#sel-out-switch')).toBeNull();
     expect(container.querySelector('#dither-range')).not.toBeNull();
+    expect(screen.getByTestId('framing-option-contain')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('framing-option-cover')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('uses solid backdrop on opaque scenes and shows crop hint when aspect differs from 16:9', () => {
+  it('shows Fit vs Fill aspect hint on opaque scenes', () => {
     const scene = mockResponses.convertScene as unknown as ConversionResponse;
-    render(
+    const { rerender } = render(
       <PixelStage
         copy={COPY}
         apiMode="live"
         originalUrl="blob:source"
         fileDimensions={{ width: 768, height: 768 }}
+        framing="contain"
         result={{ conversion: scene, source: 'live', mockSampleDiffers: false }}
         invalidated={false}
         isConverting={false}
@@ -188,7 +228,32 @@ describe('M7 telemetry and palette gating', () => {
     );
 
     expect(screen.getByTestId('pixel-output-viewport')).toHaveAttribute('data-backdrop', 'solid');
-    expect(screen.getByText(/Center-cropped to 16:9 from 768×768/i)).toBeInTheDocument();
+    expect(screen.getByText(/Whole image preserved inside 256×144 from 768×768/i)).toBeInTheDocument();
+
+    rerender(
+      <PixelStage
+        copy={COPY}
+        apiMode="live"
+        originalUrl="blob:source"
+        fileDimensions={{ width: 768, height: 768 }}
+        framing="cover"
+        result={{ conversion: scene, source: 'live', mockSampleDiffers: false }}
+        invalidated={false}
+        isConverting={false}
+        error={null}
+        zoom="fit"
+        matte="cream"
+        badge="parchment"
+        onZoomChange={vi.fn()}
+        onMatteChange={vi.fn()}
+        onBadgeChange={vi.fn()}
+        onRetry={vi.fn()}
+        onOpenGallery={vi.fn()}
+        onSwitchToMock={vi.fn()}
+        onConfirmCustom={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Center-cropped to 256×144 from 768×768/i)).toBeInTheDocument();
   });
 
   it.each<['32x32' | '48x48' | '64x64', string]>([
@@ -202,9 +267,9 @@ describe('M7 telemetry and palette gating', () => {
         payload={{
           kind: 'predefined',
           avatar_id: 'lantern',
-          name: 'Dhaba Lantern',
+          name: 'Lantern',
           grid_size: grid,
-          palette: 'DuoKhata-32',
+          palette: 'Pixel16-32',
           asset_url: '/assets/predefined-avatars/lantern.png',
           badge: 'parchment',
         }}
@@ -212,7 +277,7 @@ describe('M7 telemetry and palette gating', () => {
       />,
     );
 
-    const img = screen.getByAltText('Dhaba Lantern');
+    const img = screen.getByAltText('Lantern');
     expect(img).toHaveStyle({ width: expectedPx, height: expectedPx });
   });
 });

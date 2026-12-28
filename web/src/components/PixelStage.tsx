@@ -7,6 +7,7 @@ import type {
   ApiMode,
   BadgeTreatment,
   ConvertResult,
+  FramingMode,
   MatteBackdrop,
   ZoomFactor,
   ZoomMode,
@@ -19,6 +20,7 @@ interface PixelStageProps {
   apiMode: ApiMode;
   originalUrl: string | null;
   fileDimensions?: { width: number; height: number } | null;
+  framing: FramingMode;
   result: ConvertResult | null;
   invalidated: boolean;
   isConverting: boolean;
@@ -43,6 +45,7 @@ export function PixelStage({
   apiMode,
   originalUrl,
   fileDimensions,
+  framing,
   result,
   invalidated,
   isConverting,
@@ -98,11 +101,13 @@ export function PixelStage({
         ? 'checker-midnight'
         : 'checker-cream';
 
-  const sceneWasCropped =
+  const sceneAspectMismatch =
     isOpaqueScene &&
+    nativeSize &&
     fileDimensions &&
     fileDimensions.height > 0 &&
-    Math.abs(fileDimensions.width / fileDimensions.height - 16 / 9) > 0.05;
+    Math.abs(fileDimensions.width / fileDimensions.height - nativeSize.width / nativeSize.height) >
+      0.05;
 
   return (
     <section
@@ -249,9 +254,11 @@ export function PixelStage({
               </p>
             )}
           </div>
-          {sceneWasCropped && fileDimensions && (
+          {sceneAspectMismatch && fileDimensions && nativeSize && (
             <p className="text-xs font-semibold tabular-nums text-[var(--ink-muted)]">
-              Center-cropped to 16:9 from {fileDimensions.width}×{fileDimensions.height}.
+              {framing === 'contain'
+                ? `Whole image preserved inside ${nativeSize.width}×${nativeSize.height} from ${fileDimensions.width}×${fileDimensions.height}.`
+                : `Center-cropped to ${nativeSize.width}×${nativeSize.height} from ${fileDimensions.width}×${fileDimensions.height}.`}
             </p>
           )}
         </div>

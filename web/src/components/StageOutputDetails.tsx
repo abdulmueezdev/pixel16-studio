@@ -1,5 +1,5 @@
 import { cn } from '../lib/cn';
-import type { CopyBundle } from '../lib/i18n';
+import { formatSubjectLabel, type CopyBundle } from '../lib/i18n';
 import type {
   BadgeTreatment,
   ConversionResponse,
@@ -178,6 +178,16 @@ export function StageOutputDetails({
           <span className="font-pixel-badge tabular-nums border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] px-2.5 py-1 text-xs font-bold text-[var(--ink-midnight)]">
             {copy.latencyLabel} {conversion.telemetry.latency_ms.toFixed(1)} ms
           </span>
+          {conversion.telemetry.subject && (
+            <span
+              data-testid="telemetry-subject"
+              data-subject={conversion.telemetry.subject}
+              aria-live="polite"
+              className="font-pixel-badge border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] px-2.5 py-1 text-xs font-bold text-[var(--ink-midnight)]"
+            >
+              {copy.subjectLabel}: {formatSubjectLabel(conversion.telemetry.subject)}
+            </span>
+          )}
         </div>
         {conversion.telemetry.engine_mode === 'v1_fallback' && (
           <p role="status" className="text-pretty text-xs font-semibold text-[var(--ink-midnight)]">

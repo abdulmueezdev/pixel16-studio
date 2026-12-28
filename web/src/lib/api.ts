@@ -184,6 +184,8 @@ function differsFromSample(params: ConvertParams, fixture: ConversionResponse): 
   return (
     params.grid_size !== m.grid_size ||
     params.palette_id !== m.palette_id ||
+    params.theme_id !== 'none' ||
+    (params.preset === 'scene' && params.framing !== 'contain') ||
     params.max_colors !== m.max_colors ||
     params.scale_factor !== m.scale_factor ||
     params.dither_strength !== 0 ||
