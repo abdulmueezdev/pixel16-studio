@@ -33,19 +33,19 @@
       "step": 1,
       "description": "Reuse existing adapters after orientation",
       "details": "Reuse existing adapters after orientation. Handle unavailable detections and preserve render behavior.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 2,
       "description": "Test precedence, independent subject cases and unavailable models via injection",
       "details": "Test precedence, independent subject cases and unavailable models via injection. Compare output bytes.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 3,
       "description": "Check live telemetry and Python gates.",
       "details": "Check live telemetry and Python gates.",
-      "pass": false
+      "pass": true
     }
   ],
   "preservationRules": [

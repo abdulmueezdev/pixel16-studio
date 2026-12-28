@@ -37,6 +37,7 @@ if __name__ == "__main__":
         times = []
         for _ in range(22):
             result = curl("convert", *args, data=png)
+            assert result["telemetry"]["subject"] in {"human", "character", "unknown"}
             times.append(result["telemetry"]["latency_ms"])
         assert decode(result).size
         samples = sorted(times[2:])

@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from jsonschema import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from engine import color, framing, neural
+from engine import color, detect, framing, neural
 
 from .upload import CONTRACT, ROOT, Failure, decode, read_form, validator
 
@@ -101,6 +101,7 @@ def process(data, mime, fields, start):
             raise Failure(field="image") from None
         raise
     result["telemetry"] = {
+        "subject": detect.subject(frame, models),
         "zero_mixel_pass": True,
         "binary_alpha_pass": True,
         "unique_colors": len(result["palette_hex"]),
