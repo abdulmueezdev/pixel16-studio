@@ -156,9 +156,23 @@ def preflight(config_path: str | Path) -> dict:
     factory_module = lpips["factory"].partition(":")[0]
     if importlib.util.find_spec(factory_module) is None:
         raise ValueError(f"LPIPS feature factory module is missing: {factory_module}")
+    exemplar_count = 0
+    exemplar_manifest = config.get("theme_exemplar_manifest")
+    themes = {row.get("theme_id", "none") for row in rows} | {config.get("theme_id", "none")}
+    themes.discard("none")
+    if themes and not exemplar_manifest:
+        raise ValueError("themed runs require exemplar provenance")
+    if exemplar_manifest is not None:
+        from ml.themes.bank import validate_bank_manifest
+
+        sprites = validate_bank_manifest(_path(root, exemplar_manifest))
+        if themes - {sprite["theme_id"] for sprite in sprites}:
+            raise ValueError("missing exemplar provenance for requested theme")
+        exemplar_count = len(sprites)
     return {"status": "PREFLIGHT_PASS", "source_rows": len(rows),
             "unique_source_files": len(seen_sources), "min_pairs": minimum,
             "splits": splits,
+            "theme_exemplars": exemplar_count,
             "remote_fetch_artifacts": remote_artifacts,
             "teacher": "SDXL-Lightning-4-step + T2I-Adapter", "gpu_allocated": False}
 

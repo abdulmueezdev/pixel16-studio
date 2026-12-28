@@ -110,7 +110,7 @@
       "TASK-05"
     ],
     "specFilePath": ".agent/tasks/TASK-06.json",
-    "passes": false
+    "passes": true
   },
   {
     "id": "TASK-07",

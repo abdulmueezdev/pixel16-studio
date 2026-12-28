@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="1536" viewBox="0 0 256 1536">
+  <title>Original dark fantasy tall mannequin, 1:6</title>
+  <g fill="#81706b" stroke="#291f26" stroke-width="12" stroke-linejoin="round">
+    <path d="M128 34 82 116 93 206 163 206 174 116Z" fill="#342b32"/>
+    <path d="M87 202 169 202 218 476 187 558 202 1274 161 1476 124 1476 126 864 109 1476 72 1476 55 1274 69 558 38 476Z"/>
+    <path d="M72 272 28 742 59 778 104 464M184 272 228 742 197 778 152 464" fill="#57464b"/>
+    <path d="m128 241 20 87-20 89-20-89Z" fill="#742f39" stroke="#a3474d"/>
+    <path d="M60 1268 102 1268 94 1484 55 1504 32 1487ZM154 1268 196 1268 224 1487 201 1504 162 1484Z" fill="#3f343b"/>
+  </g>
+  <path d="M104 145h12m24 0h12" stroke="#bd9d8d" stroke-width="10" stroke-linecap="round"/>
+</svg>

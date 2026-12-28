@@ -13,6 +13,7 @@ from torch import nn
 from torch.nn import functional as F
 
 PRESETS = {"avatar": 0, "icon": 1, "scene": 2}
+THEMES = {"none": 0, "medieval": 1, "darkfantasy": 2}
 WIDTH = 24
 ENCODER_BLOCKS = (1, 1, 2, 8)
 MIDDLE_BLOCKS = 7
@@ -40,7 +41,7 @@ class NAFBlock(nn.Module):
             raise ValueError("NAF hidden width must be even")
         self.norm1 = LayerNorm2d(channels)
         self.conv1 = nn.Conv2d(channels, hidden, 1)
-        self.dwconv = nn.Conv2d(hidden, hidden, 3, padding=1, groups=hidden)
+        self.dwconv = nn.Conv2d(hidden, hidden, 3, padding=0, groups=hidden)
         self.sca = nn.Conv2d(hidden // 2, hidden // 2, 1)
         self.conv3 = nn.Conv2d(hidden // 2, channels, 1)
         self.norm2 = LayerNorm2d(channels)
@@ -55,7 +56,7 @@ class NAFBlock(nn.Module):
         return left * right
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        y = self.dwconv(self.conv1(self.norm1(x)))
+        y = self.dwconv(F.pad(self.conv1(self.norm1(x)), (1, 1, 1, 1), mode="replicate"))
         y = self.simple_gate(y)
         y = y * self.sca(F.adaptive_avg_pool2d(y, 1))
         x = x + self.beta * self.conv3(y)
@@ -66,15 +67,21 @@ class NAFBlock(nn.Module):
 class PresetFiLM(nn.Module):
     """Small learned FiLM/AdaIN affine per resolution level."""
 
-    def __init__(self, embedding_size: int, channels: int) -> None:
+    def __init__(self, embedding_size: int, channels: int, theme_size: int = 8) -> None:
         super().__init__()
         self.affine = nn.Linear(embedding_size, channels * 2)
+        self.theme_affine = nn.Linear(theme_size, channels * 2, bias=False)
         # Start as identity conditioning, keeping the initial model well behaved.
         nn.init.zeros_(self.affine.weight)
         nn.init.zeros_(self.affine.bias)
+        nn.init.zeros_(self.theme_affine.weight)
 
-    def forward(self, x: torch.Tensor, condition: torch.Tensor) -> torch.Tensor:
+    def forward(
+        self, x: torch.Tensor, condition: torch.Tensor, theme_condition: torch.Tensor
+    ) -> torch.Tensor:
         scale, bias = self.affine(condition).chunk(2, dim=-1)
+        theme_scale, theme_bias = self.theme_affine(theme_condition).chunk(2, dim=-1)
+        scale, bias = scale + theme_scale, bias + theme_bias
         return x * (1 + scale[:, :, None, None]) + bias[:, :, None, None]
 
 
@@ -100,7 +107,11 @@ class NAFNetSmall(nn.Module):
             raise ValueError("Expected three decoder depths and a non-empty bottleneck")
         self.width = width
         self.preset_embedding = nn.Embedding(len(PRESETS), 16)
-        self.intro = nn.Conv2d(3, width, 3, padding=1)
+        self.theme_embedding = nn.Embedding(len(THEMES), 8)
+        nn.init.normal_(self.theme_embedding.weight, std=0.02)
+        with torch.no_grad():
+            self.theme_embedding.weight[THEMES["none"]].zero_()
+        self.intro = nn.Conv2d(3, width, 3, padding=0)
         channels = [width * (2**level) for level in range(4)]
         self.encoder = nn.ModuleList(
             nn.Sequential(*(NAFBlock(c) for _ in range(depth)))
@@ -111,11 +122,11 @@ class NAFNetSmall(nn.Module):
             for i in range(3)
         )
         self.middle = nn.Sequential(*(NAFBlock(channels[-1]) for _ in range(middle_blocks)))
+        self.upsample = nn.ModuleList(
+            nn.Upsample(scale_factor=2, mode="nearest") for _ in range(3)
+        )
         self.up = nn.ModuleList(
-            nn.Sequential(
-                nn.Upsample(scale_factor=2, mode="nearest"),
-                nn.Conv2d(channels[i + 1], channels[i], 3, padding=1),
-            )
+            nn.Conv2d(channels[i + 1], channels[i], 3, padding=0)
             for i in reversed(range(3))
         )
         self.decoder = nn.ModuleList(
@@ -124,7 +135,7 @@ class NAFNetSmall(nn.Module):
         )
         self.film = nn.ModuleList(PresetFiLM(16, c) for c in channels)
         self.output_norm = LayerNorm2d(width)
-        self.rgb_head = nn.Conv2d(width, 3, 3, padding=1)
+        self.rgb_head = nn.Conv2d(width, 3, 3, padding=0)
         # Zero-init residual head so epoch 0 starts at exact input identity.
         nn.init.zeros_(self.rgb_head.weight)
         if self.rgb_head.bias is not None:
@@ -156,7 +167,47 @@ class NAFNetSmall(nn.Module):
             ids = ids.reshape(1)
         return ids.reshape(-1)
 
-    def forward(self, image: torch.Tensor, preset: str | int | torch.Tensor = "avatar"):
+    @staticmethod
+    def _theme_ids(
+        theme_id: str | int | torch.Tensor | list[str | int] | tuple[str | int, ...],
+        batch: int,
+        device: torch.device,
+    ):
+        if isinstance(theme_id, str):
+            if theme_id not in THEMES:
+                raise ValueError(f"unknown theme: {theme_id}")
+            return torch.full((batch,), THEMES[theme_id], device=device, dtype=torch.long)
+        if isinstance(theme_id, int):
+            if theme_id not in THEMES.values():
+                raise ValueError(f"unknown theme ID: {theme_id}")
+            return torch.full((batch,), theme_id, device=device, dtype=torch.long)
+        if isinstance(theme_id, (tuple, list)):
+            if len(theme_id) != batch:
+                raise ValueError("theme count must match the batch")
+            try:
+                return torch.tensor(
+                    [THEMES[value] if isinstance(value, str) else int(value) for value in theme_id],
+                    device=device,
+                    dtype=torch.long,
+                )
+            except (KeyError, ValueError, TypeError) as exc:
+                raise ValueError("unknown theme in batch") from exc
+        ids = theme_id.to(device=device, dtype=torch.long)
+        if ids.ndim == 0:
+            ids = ids.reshape(1)
+        ids = ids.reshape(-1)
+        if ids.numel() == 1 and batch > 1:
+            ids = ids.expand(batch)
+        if ids.numel() != batch:
+            raise ValueError("theme IDs must match the batch")
+        return ids
+
+    def forward(
+        self,
+        image: torch.Tensor,
+        preset: str | int | torch.Tensor = "avatar",
+        theme_id: str | int | torch.Tensor | list[str | int] | tuple[str | int, ...] = "none",
+    ):
         if image.ndim != 4 or image.shape[1] != 3:
             raise ValueError("expected B×3×H×W RGB input")
         original_h, original_w = image.shape[-2:]
@@ -164,19 +215,24 @@ class NAFNetSmall(nn.Module):
         if pad_h or pad_w:
             image = F.pad(image, (0, pad_w, 0, pad_h), mode="replicate")
         condition = self.preset_embedding(self._preset_ids(preset, image.shape[0], image.device))
-        x = self.intro(image)
+        theme_ids = self._theme_ids(theme_id, image.shape[0], image.device)
+        theme_condition = self.theme_embedding(theme_ids)
+        theme_condition = theme_condition.masked_fill((theme_ids == THEMES["none"])[:, None], 0)
+        x = self.intro(F.pad(image, (1, 1, 1, 1), mode="replicate"))
         skips = []
         for level, block in enumerate(self.encoder):
-            x = self.film[level](block(x), condition)
+            x = self.film[level](block(x), condition, theme_condition)
             skips.append(x)
             if level < len(self.down):
                 x = self.down[level](x)
-        x = self.film[-1](self.middle(x), condition)
-        for index, (up, block) in enumerate(zip(self.up, self.decoder)):
+        x = self.film[-1](self.middle(x), condition, theme_condition)
+        for index, (upsample, up, block) in enumerate(
+            zip(self.upsample, self.up, self.decoder)
+        ):
             level = len(self.up) - index - 1
-            x = up(x) + skips[level]
-            x = self.film[level](block(x), condition)
-        delta = self.rgb_head(self.output_norm(x))
+            x = up(F.pad(upsample(x), (1, 1, 1, 1), mode="replicate")) + skips[level]
+            x = self.film[level](block(x), condition, theme_condition)
+        delta = self.rgb_head(F.pad(self.output_norm(x), (1, 1, 1, 1), mode="replicate"))
         result = torch.clamp(image + delta, 0.0, 1.0)
         return result[..., :original_h, :original_w]
 

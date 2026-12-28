@@ -34,19 +34,19 @@
       "step": 1,
       "description": "Trace model, training, pair generation and ONNX callers",
       "details": "Trace model, training, pair generation and ONNX callers. Test edge behavior with a nonzero residual.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 2,
       "description": "Build locally testable provenance checks, original templates and forge path",
       "details": "Build locally testable provenance checks, original templates and forge path. Verify refusal of unsafe inputs.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 3,
       "description": "Measure v1 on the identical held-out split and record full precision",
       "details": "Measure v1 on the identical held-out split and record full precision. Run smoke preflight, CPU export and Python gates.",
-      "pass": false
+      "pass": true
     }
   ],
   "preservationRules": [

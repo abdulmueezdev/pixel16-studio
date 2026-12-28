@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from ml.lpips_factory import (
 from ml.preflight import preflight
 from ml.prepare_smoke_sources import _nms_faces, canny_edges, validate_smoke_bundle
 from ml.remote_weights import validate_remote_manifest
+from ml.themes.bank import CURATION_CHECKS
 from ml.train_student import load_lpips, verify_lpips_bundle
 
 
@@ -135,6 +137,26 @@ def test_preflight_accepts_remote_manifests_and_blocks_oversized_pixel_art(tmp_p
         "adapter_kind": "canny",
     }))
     write_cleanroom_lpips_bundle(tmp_path / "lpips.pt", tmp_path / "lpips.json")
+    exemplar_path = tmp_path / "exemplar.png"
+    Image.new("RGBA", (32, 32), (140, 110, 80, 255)).save(exemplar_path)
+    exemplar = {
+        "id": "smoke-exemplar",
+        "file": exemplar_path.name,
+        "theme_id": "medieval",
+        "source_id": "cc0-smoke-base",
+        "source_url": "https://example.org/cc0-smoke.png",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attribution": "CC0 smoke fixture",
+        "license": "CC0-1.0",
+        "sha256": hashlib.sha256(exemplar_path.read_bytes()).hexdigest(),
+        "model": "SDXL-Lightning",
+        "model_source_url": "https://example.org/sdxl-lightning",
+        "model_revision": "c" * 40,
+        "model_license": "CreativeML Open RAIL++-M",
+        "use_restrictions_included": True,
+        "curation": {check: True for check in CURATION_CHECKS},
+    }
+    (tmp_path / "theme-bank.json").write_text(json.dumps({"version": 1, "sprites": [exemplar]}))
 
     (tmp_path / "images").mkdir()
     (tmp_path / "controls").mkdir()
@@ -174,14 +196,21 @@ def test_preflight_accepts_remote_manifests_and_blocks_oversized_pixel_art(tmp_p
         "max_attempts": 6,
         "max_seconds": 60,
         "seed": 2026,
+        "theme_exemplar_manifest": "theme-bank.json",
     }))
     summary = validate_smoke_bundle(tmp_path)
     assert summary["total"] == 6
     res = preflight(cfg)
     assert res["status"] == "PREFLIGHT_PASS"
     assert res["gpu_allocated"] is False
+    assert res["theme_exemplars"] == 1
     assert sorted(res["remote_fetch_artifacts"]) == ["dinov2_small", "sdxl_base", "sdxl_lightning_unet", "t2i_adapter"]
 
+    original = cfg.read_text()
+    cfg.write_text(json.dumps({**json.loads(original), "theme_id": "medieval", "theme_exemplar_manifest": None}))
+    with pytest.raises(ValueError, match="exemplar provenance"):
+        preflight(cfg)
+    cfg.write_text(original)
     rows[0]["source_kind"] = "pixel_art"
     (tmp_path / "sources.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
     with pytest.raises(ValueError, match="1.5x downscale ceiling"):

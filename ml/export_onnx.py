@@ -12,7 +12,7 @@ import torch
 from onnx import TensorProto, helper, numpy_helper
 
 from engine.spatial import area
-from ml.model import PRESETS, NAFNetSmall, parameter_count
+from ml.model import PRESETS, THEMES, NAFNetSmall, parameter_count
 from ml.train_student import PairTarDataset
 
 
@@ -73,6 +73,7 @@ def export_model(
     verify_runtime: bool = True,
     validation_archive: str | Path | None = None,
     max_validation_samples: int = 12,
+    themed: bool = False,
 ) -> dict:
     if opset < 14:
         raise ValueError("M6 requires ONNX opset 14 or newer")
@@ -87,9 +88,10 @@ def export_model(
     model = model.eval().cpu().float()
     sample = torch.rand(1, 3, height, width, dtype=torch.float32)
     preset_ids = torch.zeros(1, dtype=torch.long)
+    theme_ids = torch.zeros(1, dtype=torch.long)
     onnx_program = torch.onnx.export(
-        model, (sample, preset_ids), dynamo=True,
-        input_names=["image", "preset_id"],
+        model, (sample, preset_ids, theme_ids) if themed else (sample, preset_ids), dynamo=True,
+        input_names=["image", "preset_id"] + (["theme_id"] if themed else []),
         output_names=["simplified_rgb"],
         opset_version=opset,
     )
@@ -114,7 +116,7 @@ def export_model(
         count = 0
         presets_checked: set[str] = set()
         if validation_archive is not None:
-            probes: list[tuple[np.ndarray, int]] = []
+            probes: list[tuple[np.ndarray, int, int]] = []
             with PairTarDataset(validation_archive, "validation") as validation:
                 by_preset: dict[str, list[int]] = {preset: [] for preset in PRESETS}
                 for idx, record in enumerate(validation.records):
@@ -129,7 +131,10 @@ def export_model(
                         bucket = by_preset[preset]
                         if cursor < len(bucket) and len(probes) < max_validation_samples:
                             row = validation[bucket[cursor]]
-                            probes.append((_prepare_canvas(row["input"][:3], height, width), PRESETS[preset]))
+                            probes.append(
+                                (_prepare_canvas(row["input"][:3], height, width), PRESETS[preset],
+                                 THEMES[row["theme_id"]] if themed else 0)
+                            )
                             presets_checked.add(preset)
                             added = True
                     if not added:
@@ -141,16 +146,19 @@ def export_model(
                 (
                     np.random.default_rng(500 + preset_id).random((1, 3, height, width), dtype=np.float32),
                     preset_id,
+                    theme_id,
                 )
                 for preset_id in range(len(PRESETS))
+                for theme_id in range(len(THEMES) if themed else 1)
             ]
             presets_checked.update(PRESETS)
             source_kind = "synthetic"
-        for test, preset_id in probes:
+        for test, preset_id, theme_id in probes:
             with torch.inference_mode():
-                expected = model(torch.from_numpy(test), preset_id).numpy()
+                expected = model(torch.from_numpy(test), preset_id, theme_id).numpy()
             actual = session.run(["simplified_rgb"], {"image": test,
-                                                       "preset_id": np.array([preset_id], np.int64)})[0]
+                                                       "preset_id": np.array([preset_id], np.int64),
+                                                       **({"theme_id": np.array([theme_id], np.int64)} if themed else {})})[0]
             delta = np.abs(expected - actual)
             max_error = max(max_error, float(delta.max()))
             mean_error += float(delta.mean())
@@ -179,6 +187,7 @@ def main() -> None:
     parser.add_argument("--height", type=int, default=256)
     parser.add_argument("--width", type=int, default=256)
     parser.add_argument("--validation-archive")
+    parser.add_argument("--themed", action="store_true")
     args = parser.parse_args()
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
     model = NAFNetSmall()
@@ -189,7 +198,7 @@ def main() -> None:
         height=args.height,
         width=args.width,
         opset=args.opset,
-        validation_archive=args.validation_archive,
+        validation_archive=args.validation_archive, themed=args.themed,
     ), sort_keys=True))
 
 

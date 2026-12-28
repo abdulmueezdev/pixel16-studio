@@ -29,7 +29,7 @@ from ml.losses import (
     patchgan_discriminator_loss,
     straight_through_palette,
 )
-from ml.model import PRESETS, NAFNetSmall
+from ml.model import PRESETS, THEMES, NAFNetSmall
 
 ALLOWED_LICENSES = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0"}
 ALLOWED_LPIPS_FACTORIES: frozenset[str] = frozenset({
@@ -47,6 +47,7 @@ PRESET_PROJECTION = {
 
 class Pair(TypedDict):
     preset: str
+    theme_id: str
     input: torch.Tensor
     clean: torch.Tensor
     reference: torch.Tensor
@@ -129,6 +130,7 @@ class PairTarDataset(Dataset):
             raise ValueError("input, clean, and reference native grids must match")
         return Pair(
             preset=record["preset"],
+            theme_id=record.get("theme_id", "none"),
             input=result["input"],
             clean=result["clean"],
             reference=result["reference"],
@@ -202,7 +204,12 @@ def _palette_tensor(device: torch.device) -> torch.Tensor:
     return torch.from_numpy(brand().copy()).to(device=device, dtype=torch.float32) / 255
 
 
-def _project_and_ssim(rgb_chw: torch.Tensor, reference_rgba: torch.Tensor, preset: str) -> tuple[np.ndarray, float]:
+def _project_and_ssim(
+    rgb_chw: torch.Tensor,
+    reference_rgba: torch.Tensor,
+    preset: str,
+    theme_id: str = "none",
+) -> tuple[np.ndarray, float]:
     """Run shared runtime projection and masked matte SSIM against the native area reference."""
     rgb = rgb_chw.permute(1, 2, 0).detach().cpu().numpy().astype(np.float64)
     if not np.isfinite(rgb).all():
@@ -212,7 +219,10 @@ def _project_and_ssim(rgb_chw: torch.Tensor, reference_rgba: torch.Tensor, prese
     if not visible.any():
         raise ValueError("Empty visibility mask in validation pair")
     k, palette_id, dither_strength, outline = PRESET_PROJECTION[preset]
-    ids, table = project(np.clip(rgb, 0.0, 1.0), visible, k, palette_id, dither_strength, outline)
+    ids, table = project(
+        np.clip(rgb, 0.0, 1.0), visible, k, palette_id, dither_strength, outline,
+        preset=preset, theme_id=theme_id,
+    )
     projected = np.zeros_like(ref_rgb)
     projected[visible] = table[ids[visible]] / 255.0
     score = ssim(ref_rgb, projected, visible)
@@ -250,14 +260,24 @@ def evaluate(model, dataset: PairTarDataset, lpips, device: torch.device, palett
         reference = row["reference"]
         truth = _as_rgb(target)
         alpha = target[:, 3:4]
+        if row["theme_id"] not in THEMES:
+            raise ValueError(f"unknown pair theme: {row['theme_id']}")
         if model is not None:
-            prediction = model(_as_rgb(source), row["preset"])
+            prediction = (
+                model(_as_rgb(source), row["preset"])
+                if row["theme_id"] == "none"
+                else model(_as_rgb(source), row["preset"], row["theme_id"])
+            )
             if not bool(torch.isfinite(prediction).all()):
                 raise ValueError("Non-finite student prediction")
-            _, ssim_score = _project_and_ssim(prediction[0], reference, row["preset"])
+            _, ssim_score = _project_and_ssim(
+                prediction[0], reference, row["preset"], row["theme_id"]
+            )
             metric_tensor = prediction.float()
         else:
-            projected, ssim_score = _project_and_ssim(row["input"][:3], reference, row["preset"])
+            projected, ssim_score = _project_and_ssim(
+                row["input"][:3], reference, row["preset"], row["theme_id"]
+            )
             metric_tensor = torch.from_numpy(projected.astype(np.float32)).permute(2, 0, 1).unsqueeze(0).to(device)
         lpips_score = float(lpips(metric_tensor, truth.float()).item())
         palette_score = _palette_accuracy(metric_tensor, truth.float(), alpha, palette)
@@ -281,6 +301,20 @@ def evaluate(model, dataset: PairTarDataset, lpips, device: torch.device, palett
         "lpips": float(np.mean([scores["lpips"] for scores in by_preset.values()])),
         "ssim": float(np.mean([scores["ssim"] for scores in by_preset.values()])),
         "palette_accuracy": float(np.mean([scores["palette_accuracy"] for scores in by_preset.values()])),
+    }
+
+
+def _palette_promotion_gate(student: dict, v1_reference: dict) -> dict[str, object]:
+    baseline = float(v1_reference["palette_accuracy"])
+    observed = float(student["palette_accuracy"])
+    threshold = baseline - 0.02
+    return {
+        "split": "validation",
+        "v1_baseline": baseline,
+        "margin": 0.02,
+        "minimum_palette_accuracy": threshold,
+        "student_palette_accuracy": observed,
+        "pass": observed >= threshold,
     }
 
 
@@ -371,6 +405,7 @@ def train(
                     source = torch.stack([row["input"] for row in rows]).to(device)
                     target = torch.stack([row["clean"] for row in rows]).to(device)
                     preset_batch = [row["preset"] for row in rows]
+                    theme_batch = [row["theme_id"] for row in rows]
                     source_rgb, target_rgb = _as_rgb(source), _as_rgb(target)
                     sources, targets = zip(*[
                         _augment(source_rgb[i], target_rgb[i], rng=rng, palette=palette)
@@ -384,7 +419,11 @@ def train(
                     optimizer.zero_grad(set_to_none=True)
                     discriminator_optimizer.zero_grad(set_to_none=True)
                     with autocast:
-                        prediction = model(source_rgb, preset_batch)
+                        prediction = (
+                            model(source_rgb, preset_batch)
+                            if all(theme == "none" for theme in theme_batch)
+                            else model(source_rgb, preset_batch, theme_batch)
+                        )
                         d_loss = patchgan_discriminator_loss(discriminator, prediction, target_rgb)
                     scaler.scale(d_loss).backward()
                     scaler.step(discriminator_optimizer)
@@ -392,7 +431,11 @@ def train(
                     for parameter in discriminator.parameters():
                         parameter.requires_grad_(False)
                     with autocast:
-                        prediction = model(source_rgb, preset_batch)
+                        prediction = (
+                            model(source_rgb, preset_batch)
+                            if all(theme == "none" for theme in theme_batch)
+                            else model(source_rgb, preset_batch, theme_batch)
+                        )
                         terms = distillation_loss(
                             prediction,
                             target_rgb,
@@ -452,12 +495,22 @@ def train(
             model.load_state_dict({k: v.to(device) for k, v in best_state.items()})
         metrics = best_metrics if best_metrics is not None else evaluate(model, validation, lpips, device, palette)
         v1_reference = evaluate(None, validation, lpips, device, palette)
+    palette_gate = _palette_promotion_gate(metrics, v1_reference)
+    print(
+        "[promotion] palette_accuracy "
+        f"v1_baseline={palette_gate['v1_baseline']!r} "
+        f"minimum={palette_gate['minimum_palette_accuracy']!r} "
+        f"student={palette_gate['student_palette_accuracy']!r} "
+        f"pass={palette_gate['pass']}",
+        flush=True,
+    )
     return {
         "epochs": epochs,
         "best_epoch": best_epoch,
         "steps": step,
         "validation": metrics,
         "v1_reference": v1_reference,
+        "promotion_gate": palette_gate,
     }
 
 

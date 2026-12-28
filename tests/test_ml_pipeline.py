@@ -17,7 +17,7 @@ from engine.color import brand
 from ml.export_onnx import export_model
 from ml.gen_pairs import _split_for, _verify_source, generate_pairs
 from ml.losses import LPIPSFeatureDistance, PatchDiscriminator, distillation_loss
-from ml.model import NAFNetSmall, parameter_count
+from ml.model import LayerNorm2d, NAFNetSmall, parameter_count
 from ml.preflight import preflight
 from ml.train_student import (
     PairTarDataset,
@@ -60,6 +60,50 @@ def test_nafnet_small_parameters_and_preset_shapes():
         assert model(batch, ids).shape == batch.shape
 
 
+def test_theme_none_is_exact_and_theme_conditioning_is_live():
+    torch.set_num_threads(1)
+    torch.manual_seed(17)
+    model = NAFNetSmall().eval()
+    image = torch.rand(1, 3, 16, 16)
+    with torch.no_grad():
+        model.theme_embedding.weight[0].fill_(0.4)
+        model.theme_embedding.weight[1].fill_(0.2)
+        model.film[0].theme_affine.weight[0, 0] = 1.0
+        model.rgb_head.weight.normal_(0.0, 0.01)
+    with torch.inference_mode():
+        baseline = model(image, "avatar")
+        explicit_none = model(image, "avatar", "none")
+        medieval = model(image, "avatar", "medieval")
+    assert torch.equal(baseline, explicit_none)
+    assert not torch.equal(baseline, medieval)
+
+
+def test_replicate_padding_prevents_pink_synthetic_portrait_border():
+    torch.set_num_threads(1)
+    model = NAFNetSmall().eval()
+    portrait = torch.full((1, 3, 16, 16), 0.6)
+    portrait[:, :, 3:7, 6:10] = 0.32
+    portrait[:, :, 7:13, 4:12] = 0.42
+    with torch.no_grad():
+        for parameter in model.parameters():
+            parameter.zero_()
+        for module in model.modules():
+            if isinstance(module, LayerNorm2d):
+                module.norm.weight.fill_(1.0)
+        model.intro.weight[0, 0, 2, 1] = 1.0
+        model.rgb_head.weight[0, 0, 1, 1] = -0.01
+    convolutions = [
+        module for module in model.modules()
+        if isinstance(module, nn.Conv2d) and module.kernel_size == (3, 3)
+    ]
+    assert convolutions and all(module.padding == (0, 0) for module in convolutions)
+    with torch.inference_mode():
+        result = model(portrait)
+    last_row_redness = result[0, 0, -1] - result[0, 1, -1]
+    prior_row_redness = result[0, 0, -2] - result[0, 1, -2]
+    assert float((last_row_redness - prior_row_redness).abs().max()) < 0.02
+
+
 def test_all_five_loss_terms_backpropagate_finite_gradients():
     torch.set_num_threads(1)
     prediction = torch.rand(2, 3, 24, 24, requires_grad=True)
@@ -96,7 +140,7 @@ def test_cpu_one_step_and_fp16_onnx_runtime_parity(tmp_path):
                for parameter in model.parameters())
     optimizer.step()
     output = tmp_path / "student-fp16.onnx"
-    report = export_model(model, output, height=16, width=24)
+    report = export_model(model, output, height=16, width=24, themed=True)
     assert report["params"] == parameter_count(model)
     assert report["fp16_conv_tensors"] > 0
     assert report["bytes"] == output.stat().st_size <= 12_000_000
@@ -344,6 +388,9 @@ def test_training_loop_reports_real_v1_baseline_and_parity(tmp_path):
         "lpips", "ssim", "palette_accuracy", "ssim_floor", "structural_pass"
     }
     v1_ref = report["v1_reference"]
+    gate = report["promotion_gate"]
+    assert gate["minimum_palette_accuracy"] == v1_ref["palette_accuracy"] - 0.02
+    assert gate["pass"] == (report["validation"]["palette_accuracy"] >= gate["minimum_palette_accuracy"])
     assert v1_ref["lpips"] > 0.0
     assert v1_ref["palette_accuracy"] < 1.0
     assert -1.0 <= v1_ref["ssim"] <= 1.0

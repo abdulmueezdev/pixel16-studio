@@ -1,0 +1,12 @@
+{
+  "theme_id": "medieval",
+  "model": "SDXL-Lightning",
+  "model_license": "CreativeML Open RAIL++-M",
+  "adapter": "canny-t2i-adapter",
+  "base_exemplars": "CC0-1.0",
+  "rank": 16,
+  "alpha": 16,
+  "target_modules": ["to_q", "to_k", "to_v", "to_out.0"],
+  "prompt_style": "warm medieval chibi, original subject, readable pixel clusters",
+  "device_policy": "cpu-dry-run-only"
+}

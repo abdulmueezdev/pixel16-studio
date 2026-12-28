@@ -47,9 +47,9 @@ def _render_samples(
             visible = ref[3].numpy() >= 0.5
             inp = row["input"][:3].unsqueeze(0).to(device)
             with torch.inference_mode():
-                pred = model(inp, preset)[0].cpu()
-            v1_proj, v1_ssim = _project_and_ssim(row["input"][:3], ref, preset)
-            v2_proj, v2_ssim = _project_and_ssim(pred, ref, preset)
+                pred = model(inp, preset, row["theme_id"])[0].cpu()
+            v1_proj, v1_ssim = _project_and_ssim(row["input"][:3], ref, preset, row["theme_id"])
+            v2_proj, v2_ssim = _project_and_ssim(pred, ref, preset, row["theme_id"])
 
             def to_tile(rgb_arr: np.ndarray, mask: np.ndarray, h: int, w: int) -> Image.Image:
                 scale = max(1, 256 // h)
@@ -182,7 +182,7 @@ def main() -> None:
     export_report = export_model(
         model, local_path(config["onnx_output"]), height=config.get("export_height", 256),
         width=config.get("export_width", 256), opset=config.get("opset", 18),
-        validation_archive=dataset,
+        validation_archive=dataset, themed=bool(config.get("theme_exemplar_manifest")),
     )
     print("[colab] stage 5/5: rendering side-by-side validation samples", flush=True)
     sample_report = _render_samples(

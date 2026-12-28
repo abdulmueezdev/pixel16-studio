@@ -24,8 +24,15 @@ from ml.teachers import load_teacher
 ALLOWED_CODE_LICENSES = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0"}
 OPEN_IMAGES_LICENSE = "CC-BY-2.0"
 PROHIBITED_SOURCES = {"FFHQ", "CelebA", "ImageNet", "RMBG-1.4", "RMBG-2.0", "RMBG-3.0",
-                      "AnimeGANv2", "AnimeGANv3", "WuZongWei6/Pixelization", "nerijs/pixel-art-xl"}
+                      "AnimeGANv2", "AnimeGANv3", "WuZongWei6/Pixelization", "nerijs/pixel-art-xl",
+                      "Eastward", "Blasphemous", "Danbooru", "InsightFace", "InstantID",
+                      "game asset", "game screenshot", "game capture"}
 DEFAULT_PROMPT = "faithful clean pixel art of the same subject, readable clusters, limited colors"
+THEME_PROMPTS = {
+    "none": "",
+    "medieval": "warm medieval fantasy, original chibi subject",
+    "darkfantasy": "dark fantasy, original tall subject, gothic blood accents",
+}
 PRESET_TARGET = {"avatar": ("32x32", 16), "icon": ("16x16", 12), "scene": ("256x144", 32)}
 VALID_SOURCE_KINDS = {"photo", "pixel_art"}
 PIXEL_ART_MAX_SCALE = 1.5
@@ -50,7 +57,7 @@ def _verify_source(record: dict) -> None:
     if missing:
         raise ValueError(f"source provenance missing required field(s): {', '.join(missing)}")
     source_id = str(record["source_id"])
-    haystack = " ".join(str(record[field]) for field in ("source_id", "source_url", "attribution"))
+    haystack = " ".join(str(record[field]) for field in ("source_id", "source_url", "attribution")) + " " + str(record.get("prompt", ""))
     if any(banned.casefold() in haystack.casefold() for banned in PROHIBITED_SOURCES) or record.get("registration_photo") is True:
         raise ValueError(f"prohibited source in M6 manifest: {source_id}")
     license_id = record.get("license")
@@ -92,6 +99,8 @@ def validate_source_row(
     source_kind = row.get("source_kind")
     if source_kind not in VALID_SOURCE_KINDS:
         raise ValueError(f"row {row_number} requires source_kind in {sorted(VALID_SOURCE_KINDS)}")
+    if row.get("theme_id", "none") not in THEME_PROMPTS:
+        raise ValueError(f"row {row_number} has an invalid theme_id")
     image_rel = row.get("image")
     control_rel = row.get("control_image")
     if not _nonempty_str(image_rel) or not _nonempty_str(control_rel):
@@ -328,13 +337,14 @@ def generate_pairs(
                 image_path, control_path, preset, source_kind = validate_source_row(
                     row, root, teacher.adapter_kind, row_number=row_number + 1
                 )
+                theme_id = row.get("theme_id", "none")
                 source = _load_rgba(image_path)
                 control = Image.open(control_path).convert("RGB")
                 validate_source_geometry(source.size, control.size, preset, source_kind)
                 teacher_result = teacher.generate(
                     source,
                     control,
-                    prompt=row.get("prompt", DEFAULT_PROMPT),
+                    prompt=" ".join(filter(None, (row.get("prompt", DEFAULT_PROMPT), THEME_PROMPTS[theme_id]))),
                     seed=seed + row_number,
                 ).convert("RGBA")
                 if teacher_result.size != source.size:
@@ -393,6 +403,7 @@ def generate_pairs(
                 record = {
                     "id": pair_id,
                     "preset": preset,
+                    "theme_id": theme_id,
                     "split": split,
                     "identity_group": identity_group,
                     "source_id": row["source_id"],
