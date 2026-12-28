@@ -6,9 +6,9 @@ from .color import linear
 CREAM = np.array([247, 243, 234]) / 255
 LUMA = np.array([0.2126, 0.7152, 0.0722])
 
-# First float above each maximum structural failure in TASK-02.
+# First float above each maximum structural failure in TASK-02 (avatar recalibrated in TASK-10).
 SSIM_FLOORS = {
-    "avatar": 0.8276064572765718,
+    "avatar": 0.8901706384198982,
     "icon": 0.8944220200894524,
     "scene": 0.8044620169399483,
 }

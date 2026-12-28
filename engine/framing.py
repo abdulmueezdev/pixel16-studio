@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import detect
+from . import detect, foreground
 from .export import GRIDS, convert, grid_dimensions
 from .spatial import CREAM, area
 
@@ -93,11 +93,17 @@ def _portrait_with_face(rgb, detector):
         return top, left, side, None
     face = min(candidates, key=lambda item: item[0])[1]
     fx, fy, fw, fh = face[:4]
-    cx, cy = face[4:14].reshape(5, 2).mean(axis=0)
-    # Keep head and face at ~55-65% of the square frame with forehead headroom.
-    side = min(side, max(1, round(1.7 * max(fw, fh))))
-    left = int(np.clip(round(cx - side / 2), 0, w - side))
-    top = int(np.clip(round(min(cy - side * 0.48, fy - fh * 0.30)), 0, h - side))
+    # Leave room for hair and shoulders before fitting the retained component.
+    lo, hi = 0, w
+    for _, other in candidates:
+        ox, _, ow = other[:3]
+        if ox + ow <= fx:
+            lo = max(lo, int(np.ceil(ox + ow)))
+        elif ox >= fx + fw:
+            hi = min(hi, int(ox))
+    side = min(side, hi - lo, max(1, round(1.7 * max(fw, fh))))
+    left = int(np.clip(round(fx - (side - fw) / 2), lo, hi - side))
+    top = int(np.clip(round(fy - 0.30 * fh), 0, h - side))
     y0 = float(np.clip((fy - top) / side, 0.0, 1.0))
     x0 = float(np.clip((fx - left) / side, 0.0, 1.0))
     y1 = float(np.clip((fy + fh - top) / side, 0.0, 1.0))
@@ -208,6 +214,8 @@ def prepare_with_roi(
         mask = _cutout(cropped, models) if remove_bg else None
         detect.record(frame, detected, mask)
         mask = _rescue_dark_hair(cropped[..., :3], mask, face_roi)
+        if face_roi is not None and remove_bg:
+            return foreground.fit(cropped, cropped[..., 3] if mask is None else mask, face_roi)
         return cropped, mask, face_roi
     mask = _cutout(frame, models) if remove_bg else None
     detect.record(frame, mask=mask)

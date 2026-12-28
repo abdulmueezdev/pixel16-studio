@@ -14,8 +14,8 @@ from engine.spatial import area, collapse, ssim
 MOCK = json.loads(Path("contracts/mock_responses.json").read_text())
 RECORDS = [
     "e4a891edde76d2684e75e35e57a33451b78c4fae86b6f9bf89a1a69af7ceea7d",
-    "d9178780d6c8282d79207f3913c7583ea9f015ccd010eaf63a91569563ddd4e9",
-    "da5e816dca0ce39156c553b3378f4923f04493ba89c26a9a141f9f0a170bb306",
+    "1fddd11d906dfd8560c79ec7c2431a7dc942d2df8d311267a8239cf0c40a3eef",
+    "856c98bd579842dbcdd8915e419f4e040d9bff5f8164b1564d1e05a31ceba675",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 ]
 

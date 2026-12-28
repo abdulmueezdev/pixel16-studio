@@ -94,3 +94,28 @@ def test_grid_bounds():
         for grid in (f"{n}x8", f"8x{n}"):
             with pytest.raises(ValueError):
                 grid_dimensions(grid)
+
+
+def test_grading_limits_and_feature_protection():
+    lab = np.array([[0., 0., 0.], [0.18, 0.09, 0.0], [1., 0., 0.], [0.5, .15, .04]])
+    warm = theme.grade(lab, "medieval")
+    assert warm[:, 0].min() >= .20 and warm[:, 0].max() <= .95
+    dark = theme.grade(lab, "darkfantasy")
+    assert np.linalg.norm(dark[1, 1:]) <= .05
+    np.testing.assert_array_equal(dark[-1], lab[-1])
+    light = np.full((20, 20), .5)
+    light[:, 15:] = .9
+    visible = np.ones_like(light, bool)
+    face = np.zeros_like(visible)
+    face[2:18, 3:13] = True
+    allowed = theme.smooth(light, visible, face)
+    assert not allowed[:, 14:16].any()
+    assert allowed[4, 6] and not allowed[9, 6] and not allowed[14, 6]
+
+
+def test_palette_distributions():
+    warm, dark = [color.oklab(color.brand(name) / 255) for name in color.THEMED]
+    assert .19 < warm[:, 0].min() < .21
+    assert .11 < dark[:, 0].min() < .13
+    chroma = np.linalg.norm(dark[:, 1:], axis=1)
+    assert .025 < np.median(chroma) < .04 and .17 < chroma.max() < .19

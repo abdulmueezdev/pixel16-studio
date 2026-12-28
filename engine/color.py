@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .theme import grade
+from .theme import grade, smooth
 
 PALETTES = Path(__file__).resolve().parents[1] / "assets/palettes"
 BRAND = PALETTES / "pixel16-32.json"
@@ -125,7 +125,12 @@ def project(
     theme_id="none",
 ):
     """Snap native normalized RGB to a budgeted table and return indices and bytes."""
-    lab = grade(oklab(rgb), theme_id)
+    source = oklab(rgb)
+    lab = grade(source, theme_id)
+    if theme_id == "medieval":
+        strength = 0.075
+    elif theme_id == "darkfantasy":
+        strength = 0
     points = lab[visible]
     avatar_silhouette = preset == "avatar" and outline and not visible.all()
     if palette == ADAPTIVE:
@@ -137,7 +142,7 @@ def project(
                 boost = float(np.clip(1.2 * (1.0 - frac) / max(frac, 0.05), 1.5, 4.0))
                 weights = np.where(in_face, boost, 1.0)
         if avatar_silhouette:
-            anchor = brand()[0]
+            anchor = brand({"medieval": "Pixel16-Medieval-32", "darkfantasy": "Pixel16-DarkFantasy-32"}.get(theme_id, "Pixel16-32"))[0]
             base = adaptive(points, max(1, k - 1), weights=weights)
             base = base[np.any(base != anchor, axis=1)]
             table = np.vstack([anchor[None], base])[:k]
@@ -151,9 +156,12 @@ def project(
         table = table[np.sort(np.argsort(-votes, kind="stable")[:k])]
     if strength:
         y, x = np.indices(visible.shape)
-        lab[..., 0] = (lab[..., 0] + strength * (BAYER[y % 4, x % 4] / 16 - 0.5)).clip(
-            0, 1
-        )
+        delta = strength * (BAYER[y % 4, x % 4] / 16 - 0.5)
+        if theme_id == "medieval":
+            delta *= smooth(source[..., 0], visible, face_mask)
+            lab[..., 0] = (lab[..., 0] + delta).clip(0.20, 0.95)
+        else:
+            lab[..., 0] = (lab[..., 0] + delta).clip(0, 1)
     tones = oklab(table / 255)
     ids = nearest(lab, tones)
     if outline:

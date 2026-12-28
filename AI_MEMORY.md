@@ -57,6 +57,9 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 also uses `CODE
 - A14 · TASK-08 ratified. Preserve usable source alpha, including the six approved icon PNG changes. Keep alpha icon p95 ≤60 ms.
 - A15 · Freeze contract v2.1.0 for the personal converter and offline forge. Retire predefined avatars, registration, their route, schemas and mocks. Supersedes A11 gallery migration. Antigravity removes obsolete UI in Wave 3.
 
+- A16 · Original CC0 32-color Medieval and Dark Fantasy ramps replace the old values only. Contract v2.1.0 frozen. The research PDF provided anchors and distributions, not complete tables. Intermediates follow those targets. Min ΔE_ok 0.030769796267842625 and 0.03265806472356275 respectively.
+- TASK-10 · Post-framing eye and mouth erase, one-pixel displacement, quarter roll and masked boundary removal on 32/48/64 grids. Minimum pass 0.9775796435205653, maximum failure 0.8901706384198981 (64 masked shift), gap 0.08740900510066718. Avatar floor 0.8276064572765718 → 0.8901706384198982 (next float). Icon 0.8944220200894524 and scene 0.8044620169399483 unchanged.
+
 ## 5. Handoff and request queue · append only
 - TASK-09 | Codex → Antigravity | A15 frozen at 9df5a09 + v2.1.0 contract changes. OpenAPI valid, five contract and route tests passed. Wave 3 removes the retired UI.
 
@@ -145,3 +148,5 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
 - B17 | Codex → Antigravity | TASK-07 Wave 1 integration | HELD @ 237d6ad | 189 Python tests, Ruff, both mypy gates, OpenAPI, frontend typecheck, lint and production build passed. Live API on 127.0.0.1:8000 passed 66 conversions and six gallery entries matched the normalized catalog with assets present. Avatar/icon/scene p95 7988.54/5785.64/2931.37 ms. YuNet and cutout active, student off. Server stopped. Graphify updated once (1035 nodes, 2497 edges), forge query confirmed, post-commit restored. Vitest 13/18 passed, Playwright 0/4 passed. web/src/lib/validation.ts expects DuoKhata-32 first, incompatible with Pixel16-32 and theme palettes. feat/ui-wave2 at 352bbe6 also retains the legacy validator. Antigravity to align UI and fixtures with v2 and rerun UI gates. User requested merge hold. No web edits, master publication or Phase C. Recheck all suites and remote tip before marking TASK-07 complete.
 
 - TASK-08 | Codex → Antigravity | D10 PASS @ 5d660bd | Shared framing telemetry and alpha bypass. Isolated avatar/icon/scene p95 2406.80/18.60/453.68 ms, peak RSS 1353036 KiB. 192 pytest, Ruff, both mypy suites and OpenAPI green. All smoke subjects and avatar/scene PNGs match 237d6ad. User approved source alpha over the six legacy icon PNGs. See .agent/logs/LOG.md. TASK-07 integration hold remains.
+
+- TASK-10 | Calibration and palette checks passed. 191 pytest passed, 33 focused after final margin adjustment, Ruff, core/ML mypy and OpenAPI passed. Live 2+20 warm timings avatar/icon/scene 9481.14/34.32/1318.49 ms. Avatar and scene over budget. Repeat after integration. No publication.

@@ -64,3 +64,87 @@ Framing now records the label from the same face ROI, cutout coverage or origina
 192 pytest -W error tests passed. Ruff, mypy core 13 / ML 18, OpenAPI passed. Compared SHA-256 of decoded native and scaled PNG files at none, medieval and darkfantasy. Subjects matched 9/9 (character, character, unknown by preset). Avatar and scene matched 12/12 PNGs. Icon matched 0/6. Reference IS-Net erased 34 opaque pixels from the 48×48 source. Preserving supplied alpha changes the resulting 16×16 projection. Raw measurements and hashes in ignored work/d10/{base,repeat}.{log,json}.
 
 PASS with user-approved exception for all six alpha icon PNGs. Source alpha and the 60 ms limit take priority. Scene and icon tests assert that neither adapter runs and that outputs are identical with and without loaded adapters.
+
+## TASK-09 · STOP at framing calibration · ef0f506
+
+Contract v2.1.0 committed. OpenAPI and 5 focused tests passed. Uncommitted trial used floor(face height / 0.85), 60% of vertical slack above face, edge clamping. Avatar floor unchanged at 0.8276064572765718. Edge before pass 0.9742593001022739, quarter shift 0.187784782748486, one pixel 0.7950293816146707, missing 0.8172444322886728. After, missing ties accepted and one-pixel drift exceeds floor. No separating threshold. Stop before grading, integration or publication. Hook restored.
+
+After scores in fixture order (accepted, shift failures, matte where applicable, missing detail). For 48/64 the separate missing score is diagnostic. Raw calibration rows give accepted and quarter shift.
+
+    center 32x32 0.9841243858078517 [0.19731854537287116, 0.7699226263474502, 0.8244357915170575]
+    edge 32x32 0.9547003718657666 [0.2369727316978046, 0.8294222353809759, 0.9547003718657666]
+    masked 32x32 0.986276067579264 [0.5023221893347447, 0.7949695458106559, 0.7555555295859119, 0.8276064572765717]
+    avatar48 48x48 0.9800307156211022 [0.2204779398053343, 0.8010986107201261] 0.8672089377705093
+    avatar64 64x64 0.9840238519874709 [0.36461290443777217, 0.736093386629229] 0.9224302331522947
+    icon 16x16 0.9871693250393052 [0.5867303043112069, 0.8944220200894523, 0.6129709165648083, 0.807201634795543]
+    scene 160x90 0.8397263868577729 [0.5845399859775279, 0.8044620169399482, 0.7209425967424975]
+    opaque 160x90 0.833256525253328 [0.5780701243730826, 0.7979921553355035, 0.714472735138053]
+    avatar 32x32 0.9841243858078517 0.19731854537287116
+    avatar 48x48 0.9800307156211022 0.2204779398053343
+    avatar 64x64 0.9840238519874709 0.36461290443777217
+    icon 16x16 0.9871693250393052 0.5867303043112069
+    scene 160x90 0.833256525253328 0.5780701243730826
+
+Open Images V7 CC-BY-2.0 per-image evidence in work/prod/sources.jsonl. Strips in work/framing_fill/portrait-{1..4}.png. Before SSIM in order 0.8490280597457737, 0.8966498654526786, 0.9574354555830549, 0.8911061387789271. After measurements follow.
+
+    1 e780a9712fc54fd2 [231.35041122  84.44622345 257.47988892 396.06877441]
+    face height 0.8517608051915322
+    bbox (6, 0, 47, 48) ssim 0.8663559558262605
+    2 d3c089a8999ef98d [224.76950912 161.94677181 347.24066162 447.85894775]
+    face height 0.8514428664522933
+    bbox (0, 0, 45, 48) ssim 0.9621770373196692
+    3 2c6f4e582a3450f3 [346.61739349  66.75838623 394.96699219 555.94954834]
+    face height 0.8500757619875288
+    bbox (0, 0, 48, 48) ssim 0.9331884933283852
+    4 10c405ea867ec356 [218.52567444 104.47689972 315.8423584  374.38275146]
+    face height 0.8508698896928266
+    bbox (7, 0, 45, 48) ssim 0.8217282932508838
+
+## TASK-10 · ef0f506 · post-framing calibration
+
+Pass, then failures in order one pixel, quarter roll, eye/mouth erase, boundary removal where a cutout exists. Minimum pass 0.9775796435205653 minus maximum failure 0.8901706384198981 = 0.08740900510066718. New avatar floor 0.8901706384198982. Other floors unchanged.
+
+    32 center 0.9841243858078517 [0.7699226263474502, 0.19731854537287116, 0.7213686052249457]
+    32 edge 0.9810786030197799 [0.8368741545319963, 0.22711879682074268, 0.7219326354071823]
+    32 masked 0.9775796435205653 [0.8076374679419658, 0.4065392275963927, 0.6816633771084841, 0.7942097787155296]
+    48 center 0.9800307156211022 [0.8010986107201261, 0.2204779398053343, 0.7985154292790565]
+    48 edge 0.980240290295607 [0.8114792416065572, 0.2216729700552816, 0.7987250039535598]
+    48 masked 0.9838885774505528 [0.843958613712096, 0.41424023645807684, 0.758651569724284, 0.7927136160962568]
+    64 center 0.9840238519874709 [0.8490366572340092, 0.36461290443777217, 0.8745924826619773]
+    64 edge 0.9842350515977062 [0.8791889940930546, 0.3650627159267332, 0.8636336251412967]
+    64 masked 0.9882779478195287 [0.8901706384198981, 0.5180000923416438, 0.8451390115524366, 0.8164263039524183]
+
+Portrait strips under work/framing_fill and work/theme_review2. Source IDs reference per-image Open Images attribution in work/prod/sources.jsonl. Fourth subject is a painted sculpture with a green coat, so a fifth portrait was included. Visible height 43–48 of 48. Unstyled PNGs byte identical on identical framing, deliberate crop changes separate. Mean Oklab distance over visible pixels from previous grade follows.
+
+    1 e780a9712fc54fd2 [231.35041122  84.44622345 257.47988892 396.06877441]
+    face height 0.5885122948203009
+    bbox (10, 0, 38, 48) ssim 0.8296835214090693
+    none changed 0 mean delta 0.0
+    medieval changed 1012 mean delta 0.06840802879574955
+    darkfantasy changed 1012 mean delta 0.08349989146277362
+    2 d3c089a8999ef98d [224.76950912 161.94677181 347.24066162 447.85894775]
+    face height 0.588513728980166
+    bbox (3, 1, 45, 48) ssim 0.8912706834746718
+    none changed 0 mean delta 0.0
+    medieval changed 1314 mean delta 0.07130389240959938
+    darkfantasy changed 1314 mean delta 0.060467263713784976
+    3 2c6f4e582a3450f3 [346.61739349  66.75838623 394.96699219 555.94954834]
+    face height 0.723892641067505
+    bbox (10, 0, 38, 48) ssim 0.9877105724147859
+    none changed 0 mean delta 0.0
+    medieval changed 1171 mean delta 0.09836637534386132
+    darkfantasy changed 1171 mean delta 0.07607792534292061
+    4 10c405ea867ec356 [218.52567444 104.47689972 315.8423584  374.38275146]
+    face height 0.588652124944723
+    bbox (6, 0, 43, 48) ssim 0.8936899379956209
+    none changed 0 mean delta 0.0
+    medieval changed 1349 mean delta 0.04651473909704073
+    darkfantasy changed 1349 mean delta 0.08260175683105286
+    5 fe9dfa78b6fcc146 [201.24166546 283.71217575 300.93158569 361.03146973]
+    face height 0.5879991363624797
+    bbox (5, 2, 43, 45) ssim 0.968179964390247
+    none changed 0 mean delta 0.0
+    medieval changed 1131 mean delta 0.10309490173189446
+    darkfantasy changed 1131 mean delta 0.02640857817644442
+
+- TASK-10 | Calibration and palette checks passed. 191 pytest passed, 33 focused after final margin adjustment, Ruff, core/ML mypy and OpenAPI passed. Live 2+20 warm timings avatar/icon/scene 9481.14/34.32/1318.49 ms. Avatar and scene over budget. Repeat after integration. No publication.

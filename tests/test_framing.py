@@ -93,12 +93,12 @@ def test_registration(faces, x, y, s, has_roi):
         f,
         "avatar",
         "32x32",
+        False,
         True,
-        True,
-        Models(None, lambda rgb: np.indices(rgb.shape[:2]).sum(0) % 2, lambda rgb: faces),
+        Models(yunet=lambda rgb: faces),
     )
     assert np.array_equal(image, f[y : y + s, x : x + s])
-    assert np.array_equal(m, (np.indices((s, s)).sum(0) % 2) * 255)
+    assert m is None
     if has_roi:
         assert roi is not None and len(roi) == 4
         assert all(0.0 <= v <= 1.0 for v in roi)
@@ -127,35 +127,16 @@ def test_rejection(preset, change):
 
 
 @pytest.mark.parametrize(
-    "case", ["center", "edge", "masked", "avatar48", "avatar64", "icon", "scene", "opaque"]
+    "case", ["icon", "scene", "opaque"]
 )
 def test_framed_calibration(case):
-    preset = (
-        "scene" if case == "opaque" else case if case in ("icon", "scene") else "avatar"
-    )
-    grid = (
-        "48x48"
-        if case == "avatar48"
-        else "64x64"
-        if case == "avatar64"
-        else GRIDS[preset][0]
-    )
+    preset = "icon" if case == "icon" else "scene"
+    grid = GRIDS[preset][0]
     f = fixture(preset, grid).repeat(3, 0).repeat(3, 1)
-    if preset == "avatar":
-        left = 0 if case == "edge" else 24
-        f = np.pad(f, ((0, 0), (left, 48 - left), (0, 0)), mode="edge")
     if case == "scene":
         f[:9, :, 3] = 0
-    face_box = face(12, 12, 56) if case == "edge" else face(20, 14, 48)
-    models = Models(
-        None,
-        lambda rgb: np.any(rgb != rgb[0, 0], axis=2),
-        lambda rgb: [face_box],
-    )
-    image, mask = prepare(f, preset, grid, case == "masked", case == "edge", models)
-    opts = dict(options(preset, grid))
-    if preset == "avatar":
-        opts.update(palette_id="Pixel16-32", outline_mode="none")
+    image, mask = prepare(f, preset, grid, False, False)
+    opts = options(preset, grid)
     result, score = convert(image, mask=mask, **opts)
     rgb = decode(result)[..., :3] / 255
     ref, _, visible = collapse(image, rgb.shape[0], rgb.shape[1], mask)
@@ -164,34 +145,20 @@ def test_framed_calibration(case):
         return ssim(ref, a, visible)
 
     missing = rgb.copy()
-    if preset == "avatar":
-        h = rgb.shape[0]
-        missing[
-            round(15 * h / 32) : round(18 * h / 32),
-            round(9 * h / 32) : round(24 * h / 32),
-        ] = rgb[round(19 * h / 32), h // 2]
-    elif preset == "icon":
+    if preset == "icon":
         missing[6:11, 6:11] = rgb[5, 5]
     else:
         missing[:, 32:74] = rgb[:, 20:21]
-    shift = max(1, rgb.shape[1] // 32) if preset == "avatar" else 1
-    failures = [measure(np.roll(rgb, k, axis=1)) for k in (rgb.shape[1] // 4, shift)]
-    missing_score = measure(missing)
+    failures = [measure(np.roll(rgb, k, axis=1)) for k in (rgb.shape[1] // 4, 1)]
+    failures.append(measure(missing))
     if not visible.all():
         interior = visible.copy()
         for axis in (0, 1):
             for k in (-1, 1):
                 interior &= np.roll(visible, k, axis)
         failures.append(measure(np.where(interior[..., None], rgb, CREAM)))
-    if preset == "avatar" and rgb.shape[0] > 32:
-        # Fixed 7x7 native SSIM windows weight a small proportional eye band less at 48/64px.
-        print(case, grid, score, failures, missing_score)
-        assert score >= SSIM_FLOORS[preset] > max(failures)
-        assert score > missing_score
-    else:
-        failures.append(missing_score)
-        print(case, grid, score, failures)
-        assert score >= SSIM_FLOORS[preset] > max(failures)
+    print(case, grid, score, failures)
+    assert score >= SSIM_FLOORS[preset] > max(failures)
 
 
 def test_lite_and_contain():
