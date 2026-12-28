@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "name": "ui-wave2-live-proof",
+  "name": "ui-wave3-live-proof",
   "projectId": "pixel16-studio-web-59812ce7",
-  "createdAt": 1798496500000,
+  "createdAt": 1798499000000,
   "steps": [
     {
       "tool": "reticle_act",
@@ -21,8 +21,20 @@
         "line": 58
       },
       "expect": {
-        "kind": "text",
-        "contains": "MOCK MODE"
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "text",
+            "contains": "MOCK MODE"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "tablist"
+            },
+            "absent": true
+          }
+        ]
       },
       "page": "/"
     },
@@ -39,8 +51,8 @@
       "args": {},
       "action": "click",
       "source": {
-        "file": "src/components/StudioHeader.tsx",
-        "line": 72
+        "file": "src/App.tsx",
+        "line": 225
       },
       "expect": {
         "kind": "allOf",
@@ -91,8 +103,7 @@
         "role": "button",
         "name": "Choose PNG or JPEG",
         "within": [
-          "region",
-          "tabpanel"
+          "region"
         ]
       },
       "args": {
@@ -109,18 +120,6 @@
           {
             "kind": "text",
             "contains": "Image ready."
-          },
-          {
-            "kind": "element",
-            "query": {
-              "testid": "health-cap-yunet"
-            }
-          },
-          {
-            "kind": "element",
-            "query": {
-              "testid": "health-cap-cutout"
-            }
           },
           {
             "kind": "element",
@@ -223,15 +222,14 @@
         "role": "button",
         "name": "Convert to 16-Bit",
         "within": [
-          "region",
-          "tabpanel"
+          "region"
         ]
       },
       "args": {},
       "action": "click",
       "source": {
         "file": "src/components/StageOutputDetails.tsx",
-        "line": 156
+        "line": 142
       },
       "expect": {
         "kind": "allOf",
@@ -257,7 +255,7 @@
           {
             "kind": "element",
             "query": {
-              "testid": "telemetry-engine-mode"
+              "testid": "avatar-circle-preview"
             }
           },
           {
@@ -280,41 +278,6 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "testid",
-        "value": "custom-grid-width"
-      },
-      "args": {
-        "value": "513"
-      },
-      "action": "fill",
-      "source": {
-        "file": "src/components/GridTilePicker.tsx",
-        "line": 191
-      },
-      "expect": {
-        "kind": "allOf",
-        "predicates": [
-          {
-            "kind": "element",
-            "query": {
-              "testid": "custom-grid-error"
-            }
-          },
-          {
-            "kind": "element",
-            "query": {
-              "role": "button",
-              "name": "Convert to 16-Bit"
-            },
-            "state": "disabled"
-          }
-        ]
-      },
-      "page": "/"
-    },
-    {
-      "tool": "reticle_act",
-      "anchor": {
         "kind": "role",
         "role": "button",
         "name": "Scene Banner",
@@ -327,7 +290,7 @@
       "action": "click",
       "source": {
         "file": "src/components/PixelStage.tsx",
-        "line": 258
+        "line": 244
       },
       "expect": {
         "kind": "allOf",
@@ -351,118 +314,6 @@
             "state": "pressed"
           },
           {
-            "kind": "element",
-            "query": {
-              "testid": "custom-grid-error"
-            },
-            "absent": true
-          }
-        ]
-      },
-      "page": "/"
-    },
-    {
-      "tool": "reticle_act",
-      "anchor": {
-        "kind": "role",
-        "role": "tab",
-        "name": "Choose an avatar"
-      },
-      "args": {},
-      "action": "click",
-      "source": {
-        "file": "src/App.tsx",
-        "line": 321
-      },
-      "expect": {
-        "kind": "allOf",
-        "predicates": [
-          {
-            "kind": "text",
-            "contains": "Built-in pixel avatars"
-          },
-          {
-            "kind": "text",
-            "contains": "Ledger Book"
-          },
-          {
-            "kind": "text",
-            "contains": "Copper Teapot"
-          },
-          {
-            "kind": "console",
-            "level": "error",
-            "absent": true
-          }
-        ]
-      },
-      "page": "/"
-    },
-    {
-      "tool": "reticle_act",
-      "anchor": {
-        "kind": "role",
-        "role": "radio",
-        "name": "Ledger Book"
-      },
-      "args": {},
-      "action": "click",
-      "source": {
-        "file": "src/components/AvatarGallery.tsx",
-        "line": 153
-      },
-      "expect": {
-        "kind": "allOf",
-        "predicates": [
-          {
-            "kind": "element",
-            "query": {
-              "alt": "Ledger Book circle preview"
-            }
-          },
-          {
-            "kind": "net",
-            "urlContains": "/api/v1/convert",
-            "count": 0
-          }
-        ]
-      },
-      "page": "/"
-    },
-    {
-      "tool": "reticle_act",
-      "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "Use as Avatar",
-        "within": [
-          "region",
-          "tabpanel"
-        ]
-      },
-      "args": {},
-      "action": "click",
-      "source": {
-        "file": "src/components/RegistrationReceipt.tsx",
-        "line": 55
-      },
-      "expect": {
-        "kind": "allOf",
-        "predicates": [
-          {
-            "kind": "text",
-            "contains": "Avatar selected"
-          },
-          {
-            "kind": "text",
-            "contains": "ID: ledger-book"
-          },
-          {
-            "kind": "net",
-            "urlContains": "/api/v1/convert",
-            "count": 0
-          },
-          {
             "kind": "console",
             "level": "error",
             "absent": true
@@ -474,7 +325,7 @@
   ],
   "startPath": "/",
   "startLang": "en",
-  "intent": "Wave 2b UI live proof: v2 health and 4 palettes, Image ready hint, Medieval Era theme + custom 96x64 + scale 3x convert HTTP 200 with Zero-Mixel/Binary Alpha PASS and subject telemetry, 513 inline rejection, Scene Banner Fit + Pixel16-32 reset, and de-branded gallery Ledger Book selection with zero /api/v1/convert calls.",
+  "intent": "Wave 3 converter-only live proof: single view with no tab bar, v2.1.0 health and 4 palettes, Medieval Era theme + custom 96x64 + scale 3x HTTP 200 with Zero-Mixel/Binary Alpha PASS, circle preview, 3x export, subject chip, and Scene Banner Fit reset.",
   "requires": [
     {
       "kind": "route",
@@ -490,5 +341,5 @@
   "author": {
     "agent": "antigravity"
   },
-  "intentId": "flow:ui-wave2-live-proof"
+  "intentId": "flow:ui-wave3-live-proof"
 }

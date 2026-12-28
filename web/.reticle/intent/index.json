@@ -13,6 +13,30 @@
       "subject": "api"
     },
     {
+      "id": "inline:avatar-48x48-dark-fantasy-convert-returns-http-2-5ea34691",
+      "statement": "Avatar 48x48 Dark Fantasy convert returns HTTP 200 with Zero-Mixel PASS…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:avatar-48x48-medieval-era-convert-returns-http-2-33509ee3",
+      "statement": "Avatar 48x48 Medieval Era convert returns HTTP 200 with Zero-Mixel PASS…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:avatar-64x64-dark-fantasy-convert-returns-http-2-1c167f1c",
+      "statement": "Avatar 64x64 Dark Fantasy convert returns HTTP 200 with Zero-Mixel PASS…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:avatar-64x64-medieval-era-convert-returns-http-2-aecbbf54",
+      "statement": "Avatar 64x64 Medieval Era convert returns HTTP 200 with Zero-Mixel PASS…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
       "id": "inline:confirming-built-in-avatar-displays-avatar-selec-bb9b276e",
       "statement": "Confirming built-in avatar displays Avatar selected with ID lantern and…",
       "status": "proved",
@@ -91,8 +115,20 @@
       "subject": "api"
     },
     {
+      "id": "inline:custom-96x64-scale-3x-convert-returns-http-200-w-7e771fb4",
+      "statement": "Custom 96x64 scale 3x convert returns HTTP 200 with all 4 exports, Zero…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
       "id": "inline:custom-grid-width-513-is-rejected-inline-with-co-5ccfc94b",
       "statement": "Custom grid width 513 is rejected inline with Convert disabled and zero…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:scene-banner-fit-preserves-whole-1-1-photo-insid-5418bec3",
+      "statement": "Scene Banner Fit preserves whole 1:1 photo inside 256x144 with HTTP 200…",
       "status": "proved",
       "subject": "api"
     },
@@ -109,12 +145,6 @@
       "subject": "api"
     },
     {
-      "id": "flow:drive-opening-choose-an-avatar-tab-displays-built-in-p",
-      "statement": "Opening Choose an avatar tab displays Built-in pixel avatars and exact…",
-      "status": "proved",
-      "subject": "drive-opening-choose-an-avatar-tab-displ"
-    },
-    {
       "id": "flow:drive-uploading-a-png-file-populates-the-source-previe",
       "statement": "Uploading a PNG file populates the source preview and enables Convert t…",
       "status": "proposed",
@@ -122,9 +152,15 @@
     },
     {
       "id": "flow:drive-uploading-a-real-portrait-enables-convert-and-sh",
-      "statement": "Uploading a real portrait enables Convert and shows the first-upload Im…",
+      "statement": "Uploading a real portrait enables Convert and shows the Image ready hint",
       "status": "proposed",
       "subject": "drive-uploading-a-real-portrait-enables"
+    },
+    {
+      "id": "inline:custom-width-96-updates-area-readout-to-96x64-6-6acd4863",
+      "statement": "Custom width 96 updates area readout to 96x64 = 6,144 px",
+      "status": "proved",
+      "subject": "unsorted"
     },
     {
       "id": "inline:entering-custom-height-64-updates-the-grid-area-304eeb7b",
@@ -169,6 +205,12 @@
       "subject": "unsorted"
     },
     {
+      "id": "inline:selecting-64x64-detailed-marks-button-pressed-an-bed9d0fc",
+      "statement": "Selecting 64x64 Detailed marks button pressed and updates area readout",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
       "id": "inline:selecting-64x64-detailed-tile-clears-previous-ou-8bb1edb4",
       "statement": "Selecting 64x64 Detailed tile clears previous output and displays Setti…",
       "status": "proved",
@@ -183,6 +225,12 @@
     {
       "id": "inline:selecting-avatar-preset-shows-the-48x48-default-2639bc03",
       "statement": "Selecting Avatar preset shows the 48x48 default grid button and enables…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-dark-fantasy-theme-marks-button-presse-10fef1c3",
+      "statement": "Selecting Dark Fantasy theme marks button pressed",
       "status": "proved",
       "subject": "unsorted"
     },
@@ -205,14 +253,32 @@
       "subject": "unsorted"
     },
     {
+      "id": "inline:selecting-export-scale-3x-marks-button-pressed-0a18c4eb",
+      "statement": "Selecting export scale 3x marks button pressed",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
       "id": "inline:selecting-export-scale-3x-marks-the-button-press-daa63588",
       "statement": "Selecting export scale 3x marks the button pressed",
       "status": "proved",
       "subject": "unsorted"
     },
     {
+      "id": "inline:selecting-medieval-era-theme-marks-button-presse-4c923daf",
+      "statement": "Selecting Medieval Era theme marks button pressed",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
       "id": "inline:selecting-medieval-era-theme-marks-the-button-pr-49612b49",
       "statement": "Selecting Medieval Era theme marks the button pressed",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-medieval-era-theme-on-64x64-avatar-mar-afeaa3eb",
+      "statement": "Selecting Medieval Era theme on 64x64 avatar marks button pressed",
       "status": "proved",
       "subject": "unsorted"
     },
@@ -241,6 +307,12 @@
       "subject": "unsorted"
     },
     {
+      "id": "inline:single-converter-view-renders-without-tablist-wi-cca52e00",
+      "statement": "Single converter view renders without tablist, with live health chips a…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
       "id": "inline:switching-to-convert-a-photo-tab-displays-conver-60a80085",
       "statement": "Switching to Convert a photo tab displays conversion controls and previ…",
       "status": "proposed",
@@ -250,6 +322,12 @@
       "id": "inline:switching-to-convert-a-photo-tab-makes-convert-t-084e44b3",
       "statement": "Switching to Convert a photo tab makes Convert to 16-Bit visible",
       "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:switching-to-scene-banner-resets-to-fit-framing-36c7192d",
+      "statement": "Switching to Scene Banner resets to Fit framing, Pixel16-32 palette, an…",
+      "status": "proved",
       "subject": "unsorted"
     },
     {
@@ -285,6 +363,12 @@
     {
       "id": "inline:uploading-a-real-portrait-enables-convert-and-sh-046f1836",
       "statement": "Uploading a real portrait enables Convert and shows the first-upload Im…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:uploading-a-real-portrait-enables-convert-and-sh-738d4075",
+      "statement": "Uploading a real portrait enables Convert and shows the Image ready hint",
       "status": "proved",
       "subject": "unsorted"
     },
