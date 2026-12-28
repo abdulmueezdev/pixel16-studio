@@ -9,6 +9,7 @@ if (import.meta.env.DEV) {
       'health-cap-v2',
       'telemetry-engine-mode',
       'telemetry-subject',
+      'avatar-circle-preview',
       'palette-option-pixel16',
       'palette-option-medieval',
       'palette-option-darkfantasy',

@@ -1,4 +1,3 @@
-import catalogJson from '../../../assets/predefined-avatars/catalog.json';
 import mockResponses from '../../../contracts/mock_responses.json';
 import { buildConvertFormData } from './presets';
 import type {
@@ -8,13 +7,11 @@ import type {
   ConvertParams,
   ConvertResult,
   ErrorCode,
-  GalleryResponse,
   HealthResponse,
   PalettesResponse,
 } from './types';
 import {
   validateConversionResponse,
-  validateGalleryResponse,
   validateHealthResponse,
   validatePalettesResponse,
 } from './validation';
@@ -157,16 +154,6 @@ export async function fetchPalettes(
     return validatePalettesResponse(mockResponses.listPalettes);
   }
   return fetchJson('/api/v1/palettes', validatePalettesResponse, signal);
-}
-
-export async function fetchPredefinedAvatars(
-  mode: ApiMode,
-  signal?: AbortSignal,
-): Promise<GalleryResponse> {
-  if (mode === 'mock') {
-    return validateGalleryResponse(catalogJson);
-  }
-  return fetchJson('/api/v1/avatars/predefined', validateGalleryResponse, signal);
 }
 
 function getMockFixture(preset: ConvertParams['preset']): ConversionResponse {

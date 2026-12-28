@@ -16,10 +16,8 @@ import {
 interface StageOutputDetailsProps {
   copy: CopyBundle;
   result: ConvertResult;
-  nativeSize: { width: number; height: number };
   badge: BadgeTreatment;
   onBadgeChange: (badge: BadgeTreatment) => void;
-  onConfirmCustom: () => void;
 }
 
 function formatEngineLabel(mode: EngineMode, copy: CopyBundle): string {
@@ -36,12 +34,6 @@ function engineBadgeClass(mode: EngineMode): string {
     return 'border-[var(--ink-midnight)] bg-[var(--accent-gold-soft)] text-[var(--ink-midnight)]';
   }
   return 'border-[var(--ink-midnight)] bg-[var(--surface-cream)] text-[var(--ink-midnight)]';
-}
-
-function circleSizeClass(nativeWidth: number): string {
-  if (nativeWidth >= 64) return 'size-36';
-  if (nativeWidth >= 48) return 'size-28';
-  return 'size-24';
 }
 
 function downloadArtifact(conversion: ConversionResponse, kind: '1x' | 'nx' | 'hex' | 'json') {
@@ -77,16 +69,13 @@ function downloadArtifact(conversion: ConversionResponse, kind: '1x' | 'nx' | 'h
 export function StageOutputDetails({
   copy,
   result,
-  nativeSize,
   badge,
   onBadgeChange,
-  onConfirmCustom,
 }: StageOutputDetailsProps) {
   const { conversion } = result;
-  const circlePx = nativeSize.width * 2;
 
   return (
-    <div className="mt-4 space-y-4 border-t-2 border-[var(--ink-midnight)] pt-4">
+    <div className="mt-3 space-y-3 border-t-2 border-[var(--ink-midnight)] pt-3">
       {result.source === 'mock' && result.mockSampleDiffers && (
         <p
           role="status"
@@ -100,19 +89,16 @@ export function StageOutputDetails({
         <div className="flex flex-col gap-3 border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] p-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div
+              data-testid="avatar-circle-preview"
               className={cn(
-                'flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--ink-midnight)]',
-                circleSizeClass(nativeSize.width),
+                'flex size-32 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--ink-midnight)]',
                 badge === 'parchment' ? 'bg-[var(--surface-cream)]' : 'checker-cream',
               )}
             >
               <img
                 src={base64PngToDataUrl(conversion.native_1x_png)}
                 alt="Circular avatar preview"
-                width={circlePx}
-                height={circlePx}
-                style={{ width: `${circlePx}px`, height: `${circlePx}px` }}
-                className="pixel-art max-w-none"
+                className="pixel-art size-[92%] object-contain"
               />
             </div>
             <div className="min-w-0">
@@ -251,18 +237,6 @@ export function StageOutputDetails({
             {copy.exportManifest}
           </button>
         </div>
-
-        {conversion.manifest.preset === 'avatar' && (
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={onConfirmCustom}
-              className="pixel-press pixel-shadow-sm min-h-12 w-full border-2 border-[var(--ink-midnight)] bg-[var(--accent-gold)] px-4 text-sm font-bold text-[var(--ink-midnight)] sm:w-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]"
-            >
-              {copy.useAvatar}
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );

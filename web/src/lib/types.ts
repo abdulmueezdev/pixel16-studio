@@ -2,8 +2,6 @@ export type PresetId = 'avatar' | 'icon' | 'scene';
 
 export type GridSize = string;
 
-export type AvatarGridSize = '32x32' | '48x48' | '64x64';
-
 export type LockedPaletteId =
   | 'Pixel16-32'
   | 'Pixel16-Medieval-32'
@@ -34,7 +32,6 @@ export type ErrorCode =
   | 'unsupported_media'
   | 'cutout_unavailable'
   | 'invariant_failed'
-  | 'catalog_unavailable'
   | 'network_error';
 
 export type ApiMode = 'mock' | 'live';
@@ -50,18 +47,6 @@ export interface PaletteEntry {
 
 export interface PalettesResponse {
   palettes: PaletteEntry[];
-}
-
-export interface PredefinedAvatar {
-  id: string;
-  name: string;
-  grid_size: AvatarGridSize;
-  palette: LockedPaletteId;
-  asset_url: string;
-}
-
-export interface GalleryResponse {
-  avatars: PredefinedAvatar[];
 }
 
 export interface HealthResponse {
@@ -124,24 +109,3 @@ export interface ConvertParams {
   outline_mode: OutlineMode;
   scale_factor: ScaleFactor;
 }
-
-export type RegistrationPayload =
-  | {
-      kind: 'predefined';
-      avatar_id: string;
-      name: string;
-      grid_size: AvatarGridSize;
-      palette: LockedPaletteId;
-      asset_url: string;
-      badge: BadgeTreatment;
-    }
-  | {
-      kind: 'custom';
-      preset: PresetId;
-      grid_size: GridSize;
-      palette_id: PaletteId;
-      native_1x_png: string;
-      manifest: ConversionManifest;
-      telemetry: ConversionTelemetry;
-      badge: BadgeTreatment;
-    };

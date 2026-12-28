@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import mockResponses from '../../../../contracts/mock_responses.json';
 import { ConvertControls } from '../ConvertControls';
 import { PixelStage } from '../PixelStage';
-import { RegistrationReceipt } from '../RegistrationReceipt';
 import { StudioHeader } from '../StudioHeader';
 import { getBundledPalettes } from '../../lib/api';
 import { COPY } from '../../lib/i18n';
@@ -22,7 +21,7 @@ function makeConvertResult(mode: EngineMode, subject: SubjectKind = 'unknown') {
   };
 }
 
-describe('Wave 2b controls and telemetry', () => {
+describe('Wave 3 controls, preview, and telemetry', () => {
   it.each<[EngineMode, string]>([
     ['v1_deterministic', 'Renderer: Deterministic'],
     ['v2_neural', 'Renderer: Neural'],
@@ -45,9 +44,7 @@ describe('Wave 2b controls and telemetry', () => {
         onMatteChange={vi.fn()}
         onBadgeChange={vi.fn()}
         onRetry={vi.fn()}
-        onOpenGallery={vi.fn()}
         onSwitchToMock={vi.fn()}
-        onConfirmCustom={vi.fn()}
       />,
     );
 
@@ -83,9 +80,7 @@ describe('Wave 2b controls and telemetry', () => {
         onMatteChange={vi.fn()}
         onBadgeChange={vi.fn()}
         onRetry={vi.fn()}
-        onOpenGallery={vi.fn()}
         onSwitchToMock={vi.fn()}
-        onConfirmCustom={vi.fn()}
       />,
     );
 
@@ -221,9 +216,7 @@ describe('Wave 2b controls and telemetry', () => {
         onMatteChange={vi.fn()}
         onBadgeChange={vi.fn()}
         onRetry={vi.fn()}
-        onOpenGallery={vi.fn()}
         onSwitchToMock={vi.fn()}
-        onConfirmCustom={vi.fn()}
       />,
     );
 
@@ -248,36 +241,48 @@ describe('Wave 2b controls and telemetry', () => {
         onMatteChange={vi.fn()}
         onBadgeChange={vi.fn()}
         onRetry={vi.fn()}
-        onOpenGallery={vi.fn()}
         onSwitchToMock={vi.fn()}
-        onConfirmCustom={vi.fn()}
       />,
     );
     expect(screen.getByText(/Center-cropped to 256×144 from 768×768/i)).toBeInTheDocument();
   });
 
-  it.each<['32x32' | '48x48' | '64x64', string]>([
-    ['32x32', '64px'],
-    ['48x48', '48px'],
-    ['64x64', '64px'],
-  ])('fits %s receipt avatar inside its 96px circle without clipping', (grid, expectedPx) => {
-    render(
-      <RegistrationReceipt
-        copy={COPY}
-        payload={{
-          kind: 'predefined',
-          avatar_id: 'lantern',
-          name: 'Lantern',
-          grid_size: grid,
-          palette: 'Pixel16-32',
-          asset_url: '/assets/predefined-avatars/lantern.png',
-          badge: 'parchment',
-        }}
-        onReset={vi.fn()}
-      />,
-    );
+  it.each(['32x32', '48x48', '64x64', '96x64'])(
+    'scales %s circle preview sprite to 92%% object-contain inside circle',
+    (grid) => {
+      const base = mockResponses.convert as unknown as ConversionResponse;
+      render(
+        <PixelStage
+          copy={COPY}
+          apiMode="live"
+          originalUrl="blob:source"
+          framing="contain"
+          result={{
+            conversion: {
+              ...base,
+              manifest: { ...base.manifest, grid_size: grid },
+            },
+            source: 'live',
+            mockSampleDiffers: false,
+          }}
+          invalidated={false}
+          isConverting={false}
+          error={null}
+          zoom="fit"
+          matte="cream"
+          badge="parchment"
+          onZoomChange={vi.fn()}
+          onMatteChange={vi.fn()}
+          onBadgeChange={vi.fn()}
+          onRetry={vi.fn()}
+          onSwitchToMock={vi.fn()}
+        />,
+      );
 
-    const img = screen.getByAltText('Lantern');
-    expect(img).toHaveStyle({ width: expectedPx, height: expectedPx });
-  });
+      const circle = screen.getByTestId('avatar-circle-preview');
+      expect(circle).toHaveClass('size-32');
+      const img = screen.getByAltText('Circular avatar preview');
+      expect(img).toHaveClass('size-[92%]', 'object-contain', 'pixel-art');
+    },
+  );
 });

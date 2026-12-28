@@ -1,9 +1,7 @@
 import { isValidGridSize, SCALE_FACTORS } from './presets';
 import type {
   ConversionResponse,
-  GalleryResponse,
   HealthResponse,
-  LockedPaletteId,
   PaletteId,
   PalettesResponse,
   ScaleFactor,
@@ -11,8 +9,6 @@ import type {
 
 const PNG_BASE64_RE = /^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/;
 const HEX_COLOR_RE = /^#[0-9A-F]{6}$/;
-const AVATAR_ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const AVATAR_URL_RE = /^\/assets\/predefined-avatars\/[a-z0-9-]+\.png$/;
 
 const PALETTE_ORDER: readonly PaletteId[] = [
   'Pixel16-32',
@@ -27,12 +23,6 @@ const EXPECTED_PALETTE_COUNTS: Record<PaletteId, number> = {
   'Pixel16-DarkFantasy-32': 32,
   'Adaptive Oklab K-Means': 0,
 };
-
-const LOCKED_PALETTE_SET: ReadonlySet<string> = new Set<LockedPaletteId>([
-  'Pixel16-32',
-  'Pixel16-Medieval-32',
-  'Pixel16-DarkFantasy-32',
-]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -153,35 +143,6 @@ export function validatePalettesResponse(raw: unknown): PalettesResponse {
     assertHexList(entry.colors, expectedId, expectedCount, expectedCount);
   });
   return raw as unknown as PalettesResponse;
-}
-
-export function validateGalleryResponse(raw: unknown): GalleryResponse {
-  if (!isRecord(raw) || !Array.isArray(raw.avatars)) {
-    throw new Error('Gallery response must contain an avatars array.');
-  }
-  const seenIds = new Set<string>();
-  for (const item of raw.avatars) {
-    if (!isRecord(item)) {
-      throw new Error('Invalid avatar entry in gallery.');
-    }
-    if (typeof item.id !== 'string' || !AVATAR_ID_RE.test(item.id) || seenIds.has(item.id)) {
-      throw new Error('Gallery avatar IDs must be valid and unique.');
-    }
-    seenIds.add(item.id);
-    if (typeof item.name !== 'string' || item.name.length < 1) {
-      throw new Error('Gallery avatar name is required.');
-    }
-    if (item.grid_size !== '32x32' && item.grid_size !== '48x48' && item.grid_size !== '64x64') {
-      throw new Error('Gallery avatar grid_size must be 32x32, 48x48, or 64x64.');
-    }
-    if (typeof item.palette !== 'string' || !LOCKED_PALETTE_SET.has(item.palette)) {
-      throw new Error('Gallery avatar palette must be a locked Pixel16 palette ID.');
-    }
-    if (typeof item.asset_url !== 'string' || !AVATAR_URL_RE.test(item.asset_url)) {
-      throw new Error('Gallery avatar asset_url must point to /assets/predefined-avatars/*.png.');
-    }
-  }
-  return raw as unknown as GalleryResponse;
 }
 
 export function validateHealthResponse(raw: unknown): HealthResponse {

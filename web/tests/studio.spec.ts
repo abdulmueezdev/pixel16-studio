@@ -4,14 +4,10 @@ import { expect, test } from '@playwright/test';
 
 const TEST_PNG_PATH = path.resolve(
   import.meta.dirname,
-  '../../assets/predefined-avatars/chai.png',
-);
-const CATALOG_PATH = path.resolve(
-  import.meta.dirname,
-  '../../assets/predefined-avatars/catalog.json',
+  'fixtures/live-portrait.png',
 );
 
-test('mock mode converts all presets, exercises v2 controls, and downloads exports', async ({
+test('mock mode converts all presets, exercises v2 controls, verifies circle preview & original fit, and downloads exports', async ({
   page,
 }) => {
   const consoleErrors: string[] = [];
@@ -23,8 +19,16 @@ test('mock mode converts all presets, exercises v2 controls, and downloads expor
 
   await page.goto('/?mode=mock');
   await expect(page.getByText('MOCK MODE', { exact: true })).toBeVisible();
+  await expect(page.locator('[role="tab"]')).toHaveCount(0);
+  await expect(page.getByText(/Choose an avatar|Use as Avatar|Avatar selected/i)).toHaveCount(0);
 
   await page.locator('#photo-upload').setInputFiles(TEST_PNG_PATH);
+  const originalImg = page.getByAltText('Uploaded source preview');
+  await expect(originalImg).toBeVisible();
+  await expect(originalImg).toHaveCSS('object-fit', 'contain');
+  const origBox = await originalImg.boundingBox();
+  expect(origBox?.height ?? 999).toBeLessThanOrEqual(165);
+
   await page.getByTestId('theme-option-medieval').click();
   await expect(page.getByTestId('theme-option-medieval')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('scale-option-3').click();
@@ -42,6 +46,28 @@ test('mock mode converts all presets, exercises v2 controls, and downloads expor
   await expect(page.getByText('Binary Alpha PASS')).toBeVisible();
   await expect(page.getByText('Colors 15/16')).toBeVisible();
   await expect(page.getByTestId('telemetry-subject')).toHaveText('Subject: Unknown');
+
+  const circleCheck = await page.getByTestId('avatar-circle-preview').evaluate((el) => {
+    const img = el.querySelector('img')!;
+    const cs = getComputedStyle(el);
+    const innerW = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const innerH = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const imgRect = img.getBoundingClientRect();
+    return {
+      ratioW: imgRect.width / innerW,
+      ratioH: imgRect.height / innerH,
+      imgW: imgRect.width,
+      imgH: imgRect.height,
+      innerW,
+      innerH,
+    };
+  });
+  expect(circleCheck.ratioW).toBeGreaterThanOrEqual(0.85);
+  expect(circleCheck.ratioW).toBeLessThanOrEqual(0.96);
+  expect(circleCheck.ratioH).toBeGreaterThanOrEqual(0.85);
+  expect(circleCheck.ratioH).toBeLessThanOrEqual(0.96);
+  expect(circleCheck.imgW).toBeLessThanOrEqual(circleCheck.innerW);
+  expect(circleCheck.imgH).toBeLessThanOrEqual(circleCheck.innerH);
 
   const sprite = page.getByAltText('Converted avatar sprite 48x48');
   await expect(sprite).toHaveCSS('image-rendering', /pixelated|crisp-edges/);
@@ -126,57 +152,11 @@ test('mock mode converts all presets, exercises v2 controls, and downloads expor
   expect(pageErrors).toEqual([]);
 });
 
-test('gallery selects de-branded avatar by keyboard without calling convert', async ({ page }) => {
-  const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8')) as {
-    avatars: { id: string; name: string }[];
-  };
-  let convertCalls = 0;
-  await page.route('**/api/v1/convert', (route) => {
-    convertCalls += 1;
-    route.abort();
-  });
-
-  await page.goto('/?mode=mock');
-  await page.getByRole('tab', { name: 'Choose an avatar' }).click();
-
-  for (const avatar of catalog.avatars) {
-    const img = page.locator(`label[for="avatar-radio-${avatar.id}"] img`);
-    await expect(img).toBeVisible();
-    await expect(img).toHaveAttribute('alt', '');
-    const complete = await img.evaluate(
-      (el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth > 0,
-    );
-    expect(complete).toBe(true);
-  }
-
-  await expect(page.getByRole('radio')).toHaveCount(6);
-  const teapotRadio = page.getByRole('radio', { name: 'Copper Teapot', exact: true });
-  await expect(teapotRadio).toBeVisible();
-  await expect(
-    page.locator('label[for="avatar-radio-copper-teapot"]'),
-  ).toContainText('Pixel16-32');
-  await expect(
-    page.locator('label[for="avatar-radio-ledger-book"]'),
-  ).toContainText('Ledger Book');
-
-  const firstRadio = page.getByRole('radio', { name: 'Chai Cup', exact: true });
-  await firstRadio.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('radio', { name: 'Lantern', exact: true })).toBeChecked();
-
-  await page.getByRole('button', { name: /Use as Avatar/i }).click();
-  await expect(page.getByText(/ID: lantern/)).toBeVisible();
-  expect(convertCalls).toBe(0);
-});
-
 test('live failure stays visible and supports explicit switch to mock mode', async ({ page }) => {
   await page.route('**/api/v1/health', (route) =>
     route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
   );
   await page.route('**/api/v1/palettes', (route) =>
-    route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
-  );
-  await page.route('**/api/v1/avatars/predefined', (route) =>
     route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
   );
   await page.route('**/api/v1/convert', (route) =>
@@ -218,9 +198,10 @@ test('EN layout across 320px, 640px, 768px, and 1280px has no overflow and >=44p
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByRole('group', { name: 'Language' })).toHaveCount(0);
+  await expect(page.locator('[role="tab"]')).toHaveCount(0);
 
   const smallButtons = await page.evaluate(() => {
-    const els = Array.from(document.querySelectorAll('button, [role="tab"], label[for="photo-upload"]'));
+    const els = Array.from(document.querySelectorAll('button, label[for="photo-upload"]'));
     return els
       .map((el) => {
         const r = el.getBoundingClientRect();
@@ -230,14 +211,16 @@ test('EN layout across 320px, 640px, 768px, and 1280px has no overflow and >=44p
   });
   expect(smallButtons).toEqual([]);
 
-  const dropzoneButtons = await page.locator('[aria-label="Source image upload"] button, [aria-label="Source image upload"] input[type="file"]').count();
+  const dropzoneButtons = await page
+    .locator('[aria-label="Source image upload"] button, [aria-label="Source image upload"] input[type="file"]')
+    .count();
   expect(dropzoneButtons).toBe(1);
 
   const touchingGroups = await page.evaluate(() => {
-    const groups = Array.from(document.querySelectorAll('[role="group"], [role="tablist"]'));
+    const groups = Array.from(document.querySelectorAll('[role="group"]'));
     const bad: string[] = [];
     for (const g of groups) {
-      const items = Array.from(g.querySelectorAll('button, [role="tab"]')).filter(
+      const items = Array.from(g.querySelectorAll('button')).filter(
         (el) => el.getBoundingClientRect().width > 0,
       );
       for (let i = 1; i < items.length; i += 1) {
