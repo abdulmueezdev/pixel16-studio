@@ -1,14 +1,122 @@
 {
   "entries": [
     {
+      "id": "inline:confirming-predefined-gallery-avatar-shows-recei-271a01e1",
+      "statement": "Confirming predefined gallery avatar shows receipt with Avatar ID lante…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:converting-avatar-001-jpg-at-64x64-returns-http-9496cbc6",
+      "statement": "Converting avatar-001.jpg at 64x64 returns HTTP 200 and displays Zero-M…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:converting-avatar-001-jpg-at-default-48x48-retur-b2abafae",
+      "statement": "Converting avatar-001.jpg at default 48x48 returns HTTP 200 and display…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:converting-icon-01-bear-png-at-16x16-returns-htt-a691282c",
+      "statement": "Converting icon-01-bear.png at 16x16 returns HTTP 200 and displays Zero…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:converting-real-16-9-photo-scene-11-jpg-at-256x1-7841262f",
+      "statement": "Converting real 16:9 photo scene-11.jpg at 256x144 returns HTTP 200 and…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:converting-real-768x768-1-1-photo-at-scene-256x1-9e35e281",
+      "statement": "Converting real 768x768 1:1 photo at scene 256x144 returns HTTP 200 and…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
       "id": "flow:drive-uploading-a-png-file-populates-the-source-previe",
       "statement": "Uploading a PNG file populates the source preview and enables Convert t…",
       "status": "proposed",
       "subject": "drive-uploading-a-png-file-populates-the"
     },
     {
+      "id": "inline:opening-choose-an-avatar-tab-displays-the-predef-dc8a5be1",
+      "statement": "Opening Choose an avatar tab displays the predefined gallery radios wit…",
+      "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-64x64-grid-clears-previous-avatar-outp-23a46468",
+      "statement": "Selecting 64x64 grid clears previous avatar output and marks 64x64 pres…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-avatar-preset-shows-the-48x48-default-2639bc03",
+      "statement": "Selecting Avatar preset shows the 48x48 default grid button and enables…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-dhaba-lantern-radio-marks-it-checked-a-8f86f1d4",
+      "statement": "Selecting Dhaba Lantern radio marks it checked and updates the sidebar…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-scene-banner-preset-switches-to-256x14-12f4e3e0",
+      "statement": "Selecting Scene Banner preset switches to 256x144 grid and sets integer…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-ui-icon-preset-shows-16x16-default-gri-caf8ad85",
+      "statement": "Selecting UI Icon preset shows 16x16 default grid button and locks pale…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:switching-to-convert-a-photo-tab-displays-conver-60a80085",
+      "statement": "Switching to Convert a photo tab displays conversion controls and previ…",
+      "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
       "id": "inline:uploading-a-png-file-populates-the-source-previe-d8707a83",
       "statement": "Uploading a PNG file populates the source preview and enables Convert t…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:uploading-a-real-768x768-portrait-jpeg-displays-d423879f",
+      "statement": "Uploading a real 768x768 portrait JPEG displays filename metadata and e…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:uploading-a-real-768x768-portrait-png-displays-f-69061cd9",
+      "statement": "Uploading a real 768x768 portrait PNG displays filename metadata and en…",
+      "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:uploading-a-real-768x768-transparent-icon-png-di-35020a69",
+      "statement": "Uploading a real 768x768 transparent icon PNG displays icon-01-bear.png…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:uploading-real-16-9-photo-scene-11-jpg-displays-5dca4473",
+      "statement": "Uploading real 16:9 photo scene-11.jpg displays 1024x576 metadata",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:uploading-real-768x768-1-1-photo-on-scene-banner-7d5dc037",
+      "statement": "Uploading real 768x768 1:1 photo on Scene Banner displays 768x768 metad…",
       "status": "proved",
       "subject": "unsorted"
     },

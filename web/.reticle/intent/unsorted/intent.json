@@ -1,5 +1,260 @@
 {
   "intents": {
+    "inline:opening-choose-an-avatar-tab-displays-the-predef-dc8a5be1": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "contains": "Predefined pixel avatars",
+            "kind": "text"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Lantern",
+              "role": "radio"
+            }
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798484459666,
+      "id": "inline:opening-choose-an-avatar-tab-displays-the-predef-dc8a5be1",
+      "state": "bound",
+      "statement": "Opening Choose an avatar tab displays the predefined gallery radios with no console errors",
+      "status": "proposed",
+      "subject": "unsorted",
+      "updatedAt": 1798484459676
+    },
+    "inline:selecting-64x64-grid-clears-previous-avatar-outp-23a46468": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "name": "64×64 (Detailed Portrait)",
+              "role": "button"
+            },
+            "state": "pressed"
+          },
+          {
+            "contains": "Previous output cleared after settings or input changed.",
+            "kind": "text"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798484548787,
+      "id": "inline:selecting-64x64-grid-clears-previous-avatar-outp-23a46468",
+      "provenBy": {
+        "at": 1798484550838,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798484550838"
+      },
+      "state": "proved",
+      "statement": "Selecting 64x64 grid clears previous avatar output and marks 64x64 pressed",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798484550844
+    },
+    "inline:selecting-avatar-preset-shows-the-48x48-default-2639bc03": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "name": "48×48 (Avatar — Default)",
+              "role": "button"
+            }
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798484494917,
+      "id": "inline:selecting-avatar-preset-shows-the-48x48-default-2639bc03",
+      "provenBy": {
+        "at": 1798484496696,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798484496696"
+      },
+      "state": "proved",
+      "statement": "Selecting Avatar preset shows the 48x48 default grid button and enables face crop and cutout switches",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798484496703
+    },
+    "inline:selecting-dhaba-lantern-radio-marks-it-checked-a-8f86f1d4": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "alt": "Dhaba Lantern registration circle preview"
+            }
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798484473035,
+      "id": "inline:selecting-dhaba-lantern-radio-marks-it-checked-a-8f86f1d4",
+      "provenBy": {
+        "at": 1798484474868,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798484474868"
+      },
+      "state": "proved",
+      "statement": "Selecting Dhaba Lantern radio marks it checked and updates the sidebar preview",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/AvatarGallery.tsx"
+        ]
+      },
+      "updatedAt": 1798484474875
+    },
+    "inline:selecting-scene-banner-preset-switches-to-256x14-12f4e3e0": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "name": "256x144",
+              "role": "button"
+            },
+            "state": "pressed"
+          },
+          {
+            "contains": "24 (24-32)",
+            "kind": "text"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798484582977,
+      "id": "inline:selecting-scene-banner-preset-switches-to-256x14-12f4e3e0",
+      "provenBy": {
+        "at": 1798484585026,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798484585026"
+      },
+      "state": "proved",
+      "statement": "Selecting Scene Banner preset switches to 256x144 grid and sets integer zoom to 2x",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798484585032
+    },
+    "inline:selecting-ui-icon-preset-shows-16x16-default-gri-caf8ad85": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "name": "16x16",
+              "role": "button"
+            },
+            "state": "pressed"
+          },
+          {
+            "contains": "UI Icon uses DuoKhata-32 only.",
+            "kind": "text"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798484564257,
+      "id": "inline:selecting-ui-icon-preset-shows-16x16-default-gri-caf8ad85",
+      "provenBy": {
+        "at": 1798484566268,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798484566268"
+      },
+      "state": "proved",
+      "statement": "Selecting UI Icon preset shows 16x16 default grid button and locks palette to DuoKhata-32",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798484566274
+    },
+    "inline:switching-to-convert-a-photo-tab-displays-conver-60a80085": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "name": "Source image",
+              "role": "button"
+            }
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798484486273,
+      "id": "inline:switching-to-convert-a-photo-tab-displays-conver-60a80085",
+      "state": "bound",
+      "statement": "Switching to Convert a photo tab displays conversion controls and preview stage",
+      "status": "proposed",
+      "subject": "unsorted",
+      "updatedAt": 1798484486279
+    },
     "inline:uploading-a-png-file-populates-the-source-previe-d8707a83": {
       "binding": {
         "kind": "allOf",
@@ -34,6 +289,181 @@
         ]
       },
       "updatedAt": 1798167080440
+    },
+    "inline:uploading-a-real-768x768-portrait-jpeg-displays-d423879f": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "contains": "avatar-001.jpg",
+            "kind": "text"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Convert to 16-Bit",
+              "role": "button"
+            },
+            "state": "enabled"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798484528944,
+      "id": "inline:uploading-a-real-768x768-portrait-jpeg-displays-d423879f",
+      "provenBy": {
+        "at": 1798484530918,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798484530918"
+      },
+      "state": "proved",
+      "statement": "Uploading a real 768x768 portrait JPEG displays filename metadata and enables Convert to 16-Bit",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/PhotoDropzone.tsx"
+        ]
+      },
+      "updatedAt": 1798484530925
+    },
+    "inline:uploading-a-real-768x768-portrait-png-displays-f-69061cd9": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "contains": "avatar-001-fe600639ac5f36c1.png",
+            "kind": "text"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Convert to 16-Bit",
+              "role": "button"
+            },
+            "state": "enabled"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798484501093,
+      "id": "inline:uploading-a-real-768x768-portrait-png-displays-f-69061cd9",
+      "state": "bound",
+      "statement": "Uploading a real 768x768 portrait PNG displays filename metadata and enables Convert to 16-Bit",
+      "status": "proposed",
+      "subject": "unsorted",
+      "updatedAt": 1798484501098
+    },
+    "inline:uploading-a-real-768x768-transparent-icon-png-di-35020a69": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "contains": "icon-01-bear.png",
+            "kind": "text"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798484569697,
+      "id": "inline:uploading-a-real-768x768-transparent-icon-png-di-35020a69",
+      "provenBy": {
+        "at": 1798484571544,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798484571544"
+      },
+      "state": "proved",
+      "statement": "Uploading a real 768x768 transparent icon PNG displays icon-01-bear.png metadata",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/PhotoDropzone.tsx"
+        ]
+      },
+      "updatedAt": 1798484571551
+    },
+    "inline:uploading-real-16-9-photo-scene-11-jpg-displays-5dca4473": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "contains": "scene-11.jpg",
+            "kind": "text"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798484588496,
+      "id": "inline:uploading-real-16-9-photo-scene-11-jpg-displays-5dca4473",
+      "provenBy": {
+        "at": 1798484590342,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798484590342"
+      },
+      "state": "proved",
+      "statement": "Uploading real 16:9 photo scene-11.jpg displays 1024x576 metadata",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/PhotoDropzone.tsx"
+        ]
+      },
+      "updatedAt": 1798484590348
+    },
+    "inline:uploading-real-768x768-1-1-photo-on-scene-banner-7d5dc037": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "contains": "avatar-001.jpg",
+            "kind": "text"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798484604707,
+      "id": "inline:uploading-real-768x768-1-1-photo-on-scene-banner-7d5dc037",
+      "provenBy": {
+        "at": 1798484606653,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798484606653"
+      },
+      "state": "proved",
+      "statement": "Uploading real 768x768 1:1 photo on Scene Banner displays 768x768 metadata",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/PhotoDropzone.tsx"
+        ]
+      },
+      "updatedAt": 1798484606660
     },
     "live-avatar-convert": {
       "declaredAt": 1798167064554,

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "origin": "failed-assert",
+  "expected": "text \"Predefined pixel avatars\" AND element \"Lantern\" AND console",
+  "observed": "no 'radio' named 'Lantern' (query {\"role\":\"radio\",\"name\":\"Lantern\"}); saw: Chai Kulhad Chai Kulhad Selected 32x32 | DuoKhata-32, Dhaba Lantern Dhaba Lantern 32x32 | DuoKhata-32, Rooftop Moon Rooftop Moon 32x32 | DuoKhata-32, Khata Ledger Khata Ledger 32x32 | DuoKhata-32, Copper Teapot Copper Teapot 32x32 | DuoKhata-32, Marigold Coin Marigold Coin 48x48 | DuoKhata-32",
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "e21",
+        "source": {
+          "file": "src/App.tsx",
+          "line": 335,
+          "column": 8
+        }
+      },
+      "action": "click"
+    }
+  ],
+  "id": "1798484464546-click-3c071ef7",
+  "createdAt": 1798484464546,
+  "seen": 1,
+  "lastSeenAt": 1798484464546
+}
