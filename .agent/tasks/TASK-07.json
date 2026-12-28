@@ -37,7 +37,7 @@
       "step": 2,
       "description": "Run graphify update ",
       "details": "Run graphify update . and inspect outputs. Write B17 with evidence and Wave 2 dependencies.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 3,
