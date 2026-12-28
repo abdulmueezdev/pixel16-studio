@@ -220,15 +220,28 @@ export function PixelStage({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-4',
+          !isOpaqueScene && 'md:grid-cols-[200px_minmax(0,1fr)]',
+        )}
+      >
         <div className="min-w-0 space-y-2">
           <h2 className="text-sm font-bold text-[var(--ink-midnight)]">{copy.stageOriginal}</h2>
-          <div className="flex min-h-56 overflow-auto border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] p-3">
+          <div
+            className={cn(
+              'flex overflow-auto border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] p-3',
+              isOpaqueScene ? 'min-h-36' : 'min-h-48',
+            )}
+          >
             {originalUrl ? (
               <img
                 src={originalUrl}
                 alt="Uploaded source preview"
-                className="m-auto max-h-64 max-w-full object-contain"
+                className={cn(
+                  'm-auto max-w-full object-contain',
+                  isOpaqueScene ? 'max-h-40' : 'max-h-48',
+                )}
               />
             ) : (
               <p className="m-auto text-pretty text-center text-sm text-[var(--ink-muted)]">

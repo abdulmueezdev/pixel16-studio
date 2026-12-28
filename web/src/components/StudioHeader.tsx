@@ -23,13 +23,13 @@ export function StudioHeader({
 }: StudioHeaderProps) {
   return (
     <header className="border-b-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)]">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <div
-            className="flex size-11 shrink-0 items-center justify-center border-2 border-[var(--ink-midnight)] bg-[var(--ink-midnight)]"
+            className="flex size-9 shrink-0 items-center justify-center border-2 border-[var(--ink-midnight)] bg-[var(--ink-midnight)]"
             aria-hidden="true"
           >
-            <svg viewBox="0 0 16 16" className="pixel-art size-7" aria-hidden="true">
+            <svg viewBox="0 0 16 16" className="pixel-art size-6" aria-hidden="true">
               <rect x="7" y="1" width="2" height="2" fill="#F7F3EA" />
               <rect x="5" y="3" width="6" height="2" fill="#D58935" />
               <rect x="4" y="5" width="8" height="6" fill="#F7BF45" />
@@ -39,16 +39,16 @@ export function StudioHeader({
             </svg>
           </div>
           <div className="min-w-0">
-            <h1 className="text-balance text-xl font-bold leading-tight text-[var(--ink-midnight)] sm:text-2xl">
+            <h1 className="truncate text-balance text-lg font-bold leading-tight text-[var(--ink-midnight)] sm:text-xl">
               {copy.appTitle}
             </h1>
-            <p className="text-pretty text-sm text-[var(--ink-muted)]">
+            <p className="hidden text-pretty text-xs text-[var(--ink-muted)] sm:block">
               {copy.appSubtitle}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <div
             className="inline-flex border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)]"
             role="group"
@@ -143,9 +143,9 @@ export function StudioHeader({
       {apiMode === 'live' && !healthLoading && !healthError && health && (
         <div
           role="status"
-          className="border-t-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] px-4 py-1.5 sm:px-6"
+          className="border-t-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] px-3 py-1 sm:px-6"
         >
-          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 text-xs font-semibold">
+          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-1.5 text-[11px] font-semibold sm:text-xs">
             <span
               data-testid="health-status"
               className="font-pixel-badge border-2 border-[var(--status-pass)] bg-[var(--status-pass)] px-2 py-0.5 font-bold text-[var(--surface-cream)]"

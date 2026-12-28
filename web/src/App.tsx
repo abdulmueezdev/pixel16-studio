@@ -361,19 +361,48 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
             </Tabs.List>
 
             <Tabs.Panel value="convert" className="outline-none">
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+                <div className="min-w-0 space-y-4">
+                  <section
+                    aria-label="Source image upload"
+                    className="border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] p-3 sm:p-4"
+                  >
+                    <PhotoDropzone
+                      copy={copy}
+                      file={file}
+                      fileDimensions={fileDimensions}
+                      fileError={fileError}
+                      onSelectFile={handleSelectFile}
+                      onClearFile={handleClearFile}
+                    />
+                  </section>
+
+                  <PixelStage
+                    copy={copy}
+                    apiMode={apiMode}
+                    originalUrl={originalUrl}
+                    fileDimensions={fileDimensions}
+                    result={result}
+                    invalidated={invalidated}
+                    isConverting={isConverting}
+                    error={convertError}
+                    zoom={zoom}
+                    matte={matte}
+                    badge={badge}
+                    onZoomChange={setZoom}
+                    onMatteChange={setMatte}
+                    onBadgeChange={setBadge}
+                    onRetry={handleConvert}
+                    onOpenGallery={() => setActiveTab('gallery')}
+                    onSwitchToMock={() => handleModeChange('mock')}
+                    onConfirmCustom={handleConfirmCustom}
+                  />
+                </div>
+
                 <section
                   aria-label="Conversion controls"
-                  className="space-y-4 border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] p-4 sm:p-5"
+                  className="border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] p-4"
                 >
-                  <PhotoDropzone
-                    copy={copy}
-                    file={file}
-                    fileDimensions={fileDimensions}
-                    fileError={fileError}
-                    onSelectFile={handleSelectFile}
-                    onClearFile={handleClearFile}
-                  />
                   <ConvertControls
                     copy={copy}
                     params={params}
@@ -388,27 +417,6 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
                     onConvert={handleConvert}
                   />
                 </section>
-
-                <PixelStage
-                  copy={copy}
-                  apiMode={apiMode}
-                  originalUrl={originalUrl}
-                  fileDimensions={fileDimensions}
-                  result={result}
-                  invalidated={invalidated}
-                  isConverting={isConverting}
-                  error={convertError}
-                  zoom={zoom}
-                  matte={matte}
-                  badge={badge}
-                  onZoomChange={setZoom}
-                  onMatteChange={setMatte}
-                  onBadgeChange={setBadge}
-                  onRetry={handleConvert}
-                  onOpenGallery={() => setActiveTab('gallery')}
-                  onSwitchToMock={() => handleModeChange('mock')}
-                  onConfirmCustom={handleConfirmCustom}
-                />
               </div>
             </Tabs.Panel>
 

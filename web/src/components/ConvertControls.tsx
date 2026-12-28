@@ -2,6 +2,7 @@ import { Switch } from '@base-ui/react/switch';
 import { cn } from '../lib/cn';
 import { formatPaletteLabel, type CopyBundle } from '../lib/i18n';
 import { isRestrictedPalette, PRESET_SPECS, SCALE_FACTORS } from '../lib/presets';
+import { GridTilePicker } from './GridTilePicker';
 import type {
   ApiMode,
   ConvertParams,
@@ -62,11 +63,6 @@ export function ConvertControls({
     apiMode === 'live' && health?.yunet ? `${copy.capYunet}: ${copy.capActive}` : undefined;
   const removeBgHint =
     apiMode === 'live' && health?.cutout ? `${copy.capCutout}: ${copy.capActive}` : undefined;
-  const avatarGridLabels: Partial<Record<string, string>> = {
-    '32x32': copy.avatarGrid32,
-    '48x48': copy.avatarGrid48,
-    '64x64': copy.avatarGrid64,
-  };
   const presetLabels: Record<PresetId, string> = {
     avatar: copy.presetAvatar,
     icon: copy.presetIcon,
@@ -74,7 +70,8 @@ export function ConvertControls({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-1">
+      <div className="space-y-4">
       <fieldset className="space-y-2">
         <legend className="text-sm font-bold text-[var(--ink-midnight)]">
           {copy.presetLabel}
@@ -102,38 +99,13 @@ export function ConvertControls({
         </div>
       </fieldset>
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-bold text-[var(--ink-midnight)]">
-          {copy.gridLabel}
-        </legend>
-        <div
-          className={
-            params.preset === 'avatar' ? 'grid grid-cols-1 gap-2' : 'flex flex-wrap gap-2'
-          }
-        >
-          {spec.grids.map((grid) => {
-            const active = params.grid_size === grid;
-            const label = params.preset === 'avatar' ? (avatarGridLabels[grid] ?? grid) : grid;
-            return (
-              <button
-                key={grid}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onParamsChange({ grid_size: grid })}
-                className={cn(
-                  'min-h-11 border-2 border-[var(--ink-midnight)] px-3 text-sm font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
-                  params.preset === 'avatar' ? 'text-start' : 'min-w-20',
-                  active
-                    ? 'bg-[var(--ink-midnight)] text-[var(--surface-cream)]'
-                    : 'bg-[var(--surface-cream)] text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>
+      <GridTilePicker
+        copy={copy}
+        preset={params.preset}
+        grids={spec.grids}
+        value={params.grid_size}
+        onChange={(grid) => onParamsChange({ grid_size: grid })}
+      />
 
       <fieldset className="space-y-2">
         <legend className="text-sm font-bold text-[var(--ink-midnight)]">
@@ -188,7 +160,9 @@ export function ConvertControls({
           </div>
         )}
       </fieldset>
+      </div>
 
+      <div className="space-y-4">
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <label
@@ -320,6 +294,7 @@ export function ConvertControls({
             {copy.needPhotoHint}
           </p>
         )}
+      </div>
       </div>
     </div>
   );
