@@ -8,6 +8,15 @@
 
 ---
 
+## Photo attribution
+
+The screenshots and exported previews use these Open Images V7 photographs. The audit shows resized, cropped and palette-reduced versions. The portrait also supplies the square scene example. Manifest paths are relative to the local work directory.
+
+| Audit alias | Photographer | image_id | source_url | license_url | Manifest |
+| --- | --- | --- | --- | --- | --- |
+| avatar-001 | LabHacker CD | `fe600639ac5f36c1` | [Photo](https://farm2.staticflickr.com/5612/15340259497_dd0f22ebf2_o.jpg) | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | `medium/sources.jsonl` |
+| scene-11 | Hiroshi Ishii | `f337b78b051260cb` | [Photo](https://c4.staticflickr.com/3/2916/14442079722_f5526550f1_o.jpg) | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | `smoke/sources.jsonl` |
+
 ## 1. Automated Gate Results
 
 All 9 automated gates **PASS** (exit code `0`):

@@ -33,8 +33,9 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 also uses `CODE
 | M3 · API | VERIFIED | Codex | feat/codex-backend / 061f363 | 76 tests, JPEG, loopback and p95 in B04 |
 | M4 · registration | BUILT_MOCK_VERIFIED | Antigravity | feat/antigravity-ui / 7498445 | tsc + eslint + vite build + 13 vitest + 4 playwright PASS |
 | M5 · live | VERIFIED_LIVE | Antigravity | feat/m5-live-reticle / 4c9a3fd | Reticle 21/21 verified:yes + gate PASS + 13 vitest + 4 playwright + 7 pytest |
-| M6 · distillation | CODE_AND_SMOKE_VERIFIED_READY_FOR_COLAB | Codex | feat/m6-ml-student / 4c9a3fd6 | 81 tests passed with warnings as errors; CPU train/export/ONNX Runtime parity passed; Colab remains gated on reviewed bundles and CTO sign-off |
-| M7 · integration | IN_PROGRESS | shared | feat/m7-audit-hardening / 6b4fef3 | All CRITICAL/HIGH/security audit items (`01`–`12`, `14`–`16`, `S1`–`S3`) RESOLVED (`APPROVE` for v1.5 + Colab smoke preflight); 104 pytest (`-W error`), `ruff`, `mypy`, 18 vitest PASS; only MEDIUM `#13` + trained M6 student (`TASK-06`/`TASK-07`) pending |
+| M6 · distillation | HELD_AT_V1_5 | Codex | feat/m6-colab-smoke / 826b35e | B13 passed structure and parity. Avatar palette and coral border failed. STUDENT_PIN remains None. |
+| M7 · integration | IN_PROGRESS | shared | master / 694d802 | B14–B16 verified deterministic live paths and 125 tests. Student held. Follow up audit D1–D9 in Wave 2. |
+| v2 · Wave 1 | IN_PROGRESS | Codex | feat/codex-backend / ba56614 | TASK-01 verified |
 
 ## 4. Decisions and invariants · append only
 
@@ -48,6 +49,10 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 also uses `CODE
 - A07 · M6 uses Google AI Pro included compute → use host `google-colab-cli` and included L4/T4 Colab units (200 CUs/month); guarantee `colab stop` on every exit and verify no job session remains.
 - A08 · Scope is the standalone Pixel16 converter and avatar registration subpart of DuoKhata → it does not include the ledger application.
 - A09 · Keep Antigravity isolated → it owns M4/M5 on `feat/antigravity-ui` in `../pixel16-studio-ui`; Codex must not modify `web/` or TASK-04/TASK-05.
+
+- A11 · Personal English-only Pixel16 Studio supersedes A08 and A10. Remove DuoKhata from the product, including gallery IDs in Wave 2. Codex alone merges and syncs mocks.
+- A12 · Original Medieval Era art uses warm painterly ramps. Dark Fantasy permits religious iconography and gothic blood accents. No game art or character recreation.
+- A13 · CTO authorizes host google-colab-cli only for Phase C. Hard cap 40 included CUs total, C1 ≤14, C2 ≤14, C3 ≤10. Require preflight and no external VM, log usage and verify stop every session. No paid APIs.
 
 ## 5. Handoff and request queue · append only
 
@@ -112,6 +117,8 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
 - B16 | Antigravity → CTO | UI Audit (read-only) | PUBLISHED | Published read-only audit report, 11 screenshots (desktop 1280px, mobile 320px, raw 1x scene outputs), `.agent/logs/LOG.md`, and Reticle proved-verdict records (`web/.reticle/intent/`, `web/.reticle/capsules/`). Zero source edits. All 9 automated gates pass (`pytest -W error`: 125, `ruff`, `mypy` core 18 / ml 13, OpenAPI, `tsc`, `eslint`, `vite build`, 18 vitest, 4 playwright). Reticle live verified gallery (0 `POST /convert`), avatar 48/64, icon 16, scene 256×144 (16:9 + 1:1) with 0 console errors. Key defects `D1–D9` in `docs/ui_audit/AUDIT.md`: `presets.ts:124-155` carryover (`24` vs spec `32` + palette/scale), `PixelStage.tsx:261` unreachable left-edge clipping (`90px`/`130px`, `minScrollLeft:0`) + silent `framing.py:209-211` 16:9 crop, `RegistrationReceipt.tsx:35-46` 80×80 clipping, dead preset controls, duplicate avatar palette control, vertical layout waste (`892px`), a11y (`PhotoDropzone` double Tab stop, duplicate radio names), and dev-facing/unlocalized Urdu copy. | `docs/ui_audit/AUDIT.md`, `.agent/logs/LOG.md`, `web/.reticle/` @ base `3d8d34d4`
 
 - V00 | Codex → both | v2 planning + TASK-00 | VERIFIED | 11 linked specs, six verbatim rules each. Host fallback after Ralph rebase block verified live health true/true/false and 125 pytest -W error at 694d802. See .agent/logs/LOG.md.
+
+- V01 | Codex → both | TASK-01 | VERIFIED | Ralph -n 8 exited 2 on generated graph changes and unavailable sandbox Ponytail. Host fallback after sync. Credited both images from medium and smoke manifest records. Gitleaks git and docs scans clean. pytest -W error passed 125. @ ba56614
 
 ## 6. Sync protocol
 

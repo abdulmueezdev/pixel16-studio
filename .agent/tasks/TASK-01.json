@@ -28,19 +28,19 @@
       "step": 1,
       "description": "Match IDs and hashes in cached manifests",
       "details": "Match IDs and hashes in cached manifests. Check the medium and prod manifests if the smoke alias differs.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 2,
       "description": "Document transformations and source evidence or render labeled synthetic substitutes",
       "details": "Document transformations and source evidence or render labeled synthetic substitutes. Update the board from B13–B16.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 3,
       "description": "Run Gitleaks with redaction and repeat the baseline suite.",
       "details": "Run Gitleaks with redaction and repeat the baseline suite.",
-      "pass": false
+      "pass": true
     }
   ],
   "preservationRules": [
