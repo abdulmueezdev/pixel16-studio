@@ -1,15 +1,15 @@
 {
   "version": 2,
-  "name": "m7-live-studio-proof",
+  "name": "ui-wave2-live-proof",
   "projectId": "pixel16-studio-web-59812ce7",
-  "createdAt": 1798188176403,
+  "createdAt": 1798490200000,
   "steps": [
     {
       "tool": "reticle_act",
       "anchor": {
         "kind": "role",
         "role": "button",
-        "name": "اردو",
+        "name": "Mock",
         "within": [
           "group"
         ]
@@ -18,11 +18,80 @@
       "action": "click",
       "source": {
         "file": "src/components/StudioHeader.tsx",
-        "line": 70
+        "line": 58
+      },
+      "expect": {
+        "kind": "text",
+        "contains": "MOCK MODE"
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Live",
+        "within": [
+          "group"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/StudioHeader.tsx",
+        "line": 72
       },
       "expect": {
         "kind": "allOf",
         "predicates": [
+          {
+            "kind": "text",
+            "contains": "Service ready"
+          },
+          {
+            "kind": "text",
+            "contains": "Face crop: On"
+          },
+          {
+            "kind": "text",
+            "contains": "Cutout: On"
+          },
+          {
+            "kind": "console",
+            "level": "error",
+            "absent": true
+          }
+        ]
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Choose PNG or JPEG",
+        "within": [
+          "region",
+          "tabpanel"
+        ]
+      },
+      "args": {
+        "path": "/home/alucard/projects/pixel16-studio-ui/web/tests/fixtures/live-portrait.png"
+      },
+      "action": "upload",
+      "source": {
+        "file": "src/components/PhotoDropzone.tsx",
+        "line": 56
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "text",
+            "contains": "Image ready."
+          },
           {
             "kind": "element",
             "query": {
@@ -34,103 +103,6 @@
             "query": {
               "testid": "health-cap-cutout"
             }
-          },
-          {
-            "kind": "text",
-            "contains": "YuNet face-crop: Active"
-          },
-          {
-            "kind": "text",
-            "contains": "Cutout: Active"
-          },
-          {
-            "kind": "text",
-            "contains": "لائیو API تیار ہے"
-          }
-        ]
-      },
-      "page": "/"
-    },
-    {
-      "tool": "reticle_act",
-      "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "EN",
-        "within": [
-          "group"
-        ]
-      },
-      "args": {},
-      "action": "click",
-      "source": {
-        "file": "src/components/StudioHeader.tsx",
-        "line": 70
-      },
-      "expect": {
-        "kind": "allOf",
-        "predicates": [
-          {
-            "kind": "text",
-            "contains": "Live API ready"
-          },
-          {
-            "kind": "text",
-            "contains": "YuNet face-crop: Active"
-          },
-          {
-            "kind": "text",
-            "contains": "Cutout: Active"
-          }
-        ]
-      },
-      "page": "/"
-    },
-    {
-      "tool": "reticle_act",
-      "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "Source image",
-        "within": [
-          "region",
-          "tabpanel"
-        ]
-      },
-      "args": {
-        "path": "/home/alucard/projects/pixel16-studio/web/tests/fixtures/live-portrait.png"
-      },
-      "action": "upload",
-      "source": {
-        "file": "src/components/PhotoDropzone.tsx",
-        "line": 63
-      },
-      "expect": {
-        "kind": "allOf",
-        "predicates": [
-          {
-            "kind": "element",
-            "query": {
-              "role": "option",
-              "name": "Endesga 32 (rights pending)"
-            },
-            "state": "disabled"
-          },
-          {
-            "kind": "element",
-            "query": {
-              "role": "option",
-              "name": "DawnBringer 32 (rights pending)"
-            },
-            "state": "disabled"
-          },
-          {
-            "kind": "element",
-            "query": {
-              "role": "option",
-              "name": "Sweetie 16 (rights pending)"
-            },
-            "state": "disabled"
           },
           {
             "kind": "element",
@@ -159,7 +131,7 @@
       "action": "click",
       "source": {
         "file": "src/components/ConvertControls.tsx",
-        "line": 304
+        "line": 287
       },
       "expect": {
         "kind": "allOf",
@@ -180,7 +152,7 @@
           },
           {
             "kind": "text",
-            "contains": "Engine: v1 deterministic"
+            "contains": "Renderer: Deterministic"
           },
           {
             "kind": "element",
@@ -204,9 +176,7 @@
       "anchor": {
         "kind": "role",
         "role": "button",
-        "name": "2x",
-        "nth": 1,
-        "of": 2,
+        "name": "64×64 Detailed",
         "within": [
           "group",
           "region"
@@ -215,40 +185,25 @@
       "args": {},
       "action": "click",
       "source": {
-        "file": "src/components/PixelStage.tsx",
-        "line": 136
+        "file": "src/components/GridTilePicker.tsx",
+        "line": 45
       },
       "expect": {
-        "kind": "text",
-        "contains": "48x48 @ 2x = 96x96px"
-      },
-      "page": "/"
-    },
-    {
-      "tool": "reticle_act",
-      "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "64×64 (Detailed Portrait)",
-        "within": [
-          "group",
-          "region",
-          "tabpanel"
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "64×64 Detailed"
+            },
+            "state": "pressed"
+          },
+          {
+            "kind": "text",
+            "contains": "Settings changed."
+          }
         ]
-      },
-      "args": {},
-      "action": "click",
-      "source": {
-        "file": "src/components/ConvertControls.tsx",
-        "line": 124
-      },
-      "expect": {
-        "kind": "element",
-        "query": {
-          "role": "button",
-          "name": "64×64 (Detailed Portrait)"
-        },
-        "state": "pressed"
       },
       "page": "/"
     },
@@ -266,8 +221,8 @@
       "args": {},
       "action": "click",
       "source": {
-        "file": "src/components/ConvertControls.tsx",
-        "line": 304
+        "file": "src/components/StageOutputDetails.tsx",
+        "line": 156
       },
       "expect": {
         "kind": "allOf",
@@ -287,10 +242,6 @@
             "contains": "Binary Alpha PASS"
           },
           {
-            "kind": "text",
-            "contains": "64x64 @ 2x = 128x128px"
-          },
-          {
             "kind": "console",
             "level": "error",
             "absent": true
@@ -305,6 +256,41 @@
       "tool": "reticle_act",
       "anchor": {
         "kind": "role",
+        "role": "button",
+        "name": "Scene Banner",
+        "within": [
+          "group",
+          "region"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/PixelStage.tsx",
+        "line": 263
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "text",
+            "contains": "32 (24-32)"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "palette-option-duokhata"
+            },
+            "state": "pressed"
+          }
+        ]
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
         "role": "tab",
         "name": "Choose an avatar"
       },
@@ -312,25 +298,18 @@
       "action": "click",
       "source": {
         "file": "src/App.tsx",
-        "line": 335
+        "line": 320
       },
       "expect": {
         "kind": "allOf",
         "predicates": [
           {
             "kind": "text",
-            "contains": "Copper Teapot"
-          },
-          {
-            "kind": "element",
-            "query": {
-              "alt": "Copper Teapot"
-            }
+            "contains": "Built-in pixel avatars"
           },
           {
             "kind": "text",
-            "contains": "Sweetie 16",
-            "absent": true
+            "contains": "Copper Teapot"
           },
           {
             "kind": "console",
@@ -346,17 +325,13 @@
       "anchor": {
         "kind": "role",
         "role": "radio",
-        "name": "Copper Teapot Copper Teapot 32x32 | DuoKhata-32",
-        "within": [
-          "region",
-          "tabpanel"
-        ]
+        "name": "Dhaba Lantern"
       },
       "args": {},
       "action": "click",
       "source": {
         "file": "src/components/AvatarGallery.tsx",
-        "line": 111
+        "line": 153
       },
       "expect": {
         "kind": "allOf",
@@ -364,7 +339,7 @@
           {
             "kind": "element",
             "query": {
-              "alt": "Copper Teapot registration circle preview"
+              "alt": "Dhaba Lantern circle preview"
             }
           },
           {
@@ -381,7 +356,7 @@
       "anchor": {
         "kind": "role",
         "role": "button",
-        "name": "Use as Registration Avatar",
+        "name": "Use as Avatar",
         "within": [
           "region",
           "tabpanel"
@@ -390,19 +365,19 @@
       "args": {},
       "action": "click",
       "source": {
-        "file": "src/components/AvatarGallery.tsx",
-        "line": 227
+        "file": "src/components/RegistrationReceipt.tsx",
+        "line": 55
       },
       "expect": {
         "kind": "allOf",
         "predicates": [
           {
             "kind": "text",
-            "contains": "Registration avatar confirmed"
+            "contains": "Avatar selected"
           },
           {
             "kind": "text",
-            "contains": "Avatar ID: dhaba-teapot | 32x32 | DuoKhata-32"
+            "contains": "ID: lantern"
           },
           {
             "kind": "net",
@@ -421,7 +396,7 @@
   ],
   "startPath": "/",
   "startLang": "en",
-  "intent": "Live studio proves Urdu RTL + YuNet and Cutout active chips, disables restricted palettes, converts portrait HTTP 200 at default 48x48 and 64x64 with Zero-Mixel and Binary Alpha PASS, and registers updated DuoKhata-32 Copper Teapot with zero /api/v1/convert calls",
+  "intent": "Wave 2 UI live proof: EN-only, clean copy, Image ready hint, avatar 48x48 and 64x64 HTTP 200 with Zero-Mixel and Binary Alpha PASS, scene default reset to K=32 and Studio 32, and gallery Dhaba Lantern selection with zero /api/v1/convert calls.",
   "requires": [
     {
       "kind": "route",
@@ -435,7 +410,7 @@
     }
   ],
   "author": {
-    "agent": "codex-mcp-client"
+    "agent": "antigravity"
   },
-  "intentId": "flow:m7-live-studio-proof"
+  "intentId": "flow:ui-wave2-live-proof"
 }
