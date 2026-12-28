@@ -1,11 +1,9 @@
 import { cn } from '../lib/cn';
 import type { CopyBundle } from '../lib/i18n';
-import type { ApiMode, HealthResponse, LocaleId } from '../lib/types';
+import type { ApiMode, HealthResponse } from '../lib/types';
 
 interface StudioHeaderProps {
   copy: CopyBundle;
-  locale: LocaleId;
-  onLocaleChange: (locale: LocaleId) => void;
   apiMode: ApiMode;
   onApiModeChange: (mode: ApiMode) => void;
   health: HealthResponse | null;
@@ -14,16 +12,8 @@ interface StudioHeaderProps {
   onRetryHealth: () => void;
 }
 
-const LOCALE_OPTIONS: { id: LocaleId; label: string; lang: string }[] = [
-  { id: 'en', label: 'EN', lang: 'en' },
-  { id: 'ur-Latn', label: 'Roman', lang: 'ur-Latn' },
-  { id: 'ur', label: 'اردو', lang: 'ur' },
-];
-
 export function StudioHeader({
   copy,
-  locale,
-  onLocaleChange,
   apiMode,
   onApiModeChange,
   health,
@@ -59,33 +49,6 @@ export function StudioHeader({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="inline-flex border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)]"
-            role="group"
-            aria-label="Language"
-          >
-            {LOCALE_OPTIONS.map((opt) => {
-              const active = locale === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  lang={opt.lang}
-                  aria-pressed={active}
-                  onClick={() => onLocaleChange(opt.id)}
-                  className={cn(
-                    'min-h-11 min-w-11 px-2.5 text-sm font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
-                    active
-                      ? 'bg-[var(--ink-midnight)] text-[var(--surface-cream)]'
-                      : 'text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
-                  )}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
           <div
             className="inline-flex border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)]"
             role="group"

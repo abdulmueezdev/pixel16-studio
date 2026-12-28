@@ -29,7 +29,7 @@ describe('M7 telemetry and palette gating', () => {
   ])('renders engine_mode %s cleanly in PixelStage', (mode, expectedLabel) => {
     render(
       <PixelStage
-        copy={COPY.en}
+        copy={COPY}
         apiMode="live"
         originalUrl={null}
         result={makeConvertResult(mode)}
@@ -54,11 +54,11 @@ describe('M7 telemetry and palette gating', () => {
     expect(badge).toHaveAttribute('data-engine-mode', mode);
     if (mode === 'v1_fallback') {
       expect(
-        screen.getByText(COPY.en.engineFallbackNote),
+        screen.getByText(COPY.engineFallbackNote),
       ).toBeInTheDocument();
     } else {
       expect(
-        screen.queryByText(COPY.en.engineFallbackNote),
+        screen.queryByText(COPY.engineFallbackNote),
       ).not.toBeInTheDocument();
     }
   });
@@ -66,9 +66,7 @@ describe('M7 telemetry and palette gating', () => {
   it('shows live health capability chips in StudioHeader', () => {
     render(
       <StudioHeader
-        copy={COPY.en}
-        locale="en"
-        onLocaleChange={vi.fn()}
+        copy={COPY}
         apiMode="live"
         onApiModeChange={vi.fn()}
         health={{ yunet: true, cutout: false, nafnet_student_v2: true }}
@@ -88,7 +86,7 @@ describe('M7 telemetry and palette gating', () => {
     const onPaletteChange = vi.fn();
     render(
       <ConvertControls
-        copy={COPY.en}
+        copy={COPY}
         params={createDefaultParams('avatar')}
         palettes={getBundledPalettes().palettes}
         health={{ yunet: true, cutout: true, nafnet_student_v2: false }}

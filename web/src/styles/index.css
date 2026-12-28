@@ -13,21 +13,12 @@
   --pixel-shadow-x: 4px;
 }
 
-[dir="rtl"] {
-  --pixel-shadow-x: -4px;
-}
-
 html,
 body {
   background-color: var(--surface-cream);
   color: var(--ink-midnight);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   overflow-x: clip;
-}
-
-:lang(ur) {
-  font-family: "Noto Naskh Arabic", "Noto Nastaliq Urdu", "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif;
-  line-height: 1.9;
 }
 
 .font-pixel-badge {

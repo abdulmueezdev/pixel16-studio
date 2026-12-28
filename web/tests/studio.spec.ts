@@ -183,7 +183,7 @@ test('live failure stays visible and supports explicit switch to mock mode', asy
   await expect(page.getByText('MOCK MODE', { exact: true })).toBeVisible();
 });
 
-test('mobile 320px, RTL Urdu, tap targets, and reduced motion have no overflow', async ({
+test('EN layout across 320px, 640px, 768px, and 1280px has no overflow and >=44px targets', async ({
   browser,
 }) => {
   const ctx = await browser.newContext({
@@ -193,10 +193,9 @@ test('mobile 320px, RTL Urdu, tap targets, and reduced motion have no overflow',
   const page = await ctx.newPage();
   await page.goto('/?mode=mock');
 
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-  );
-  expect(overflow).toBe(false);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('group', { name: 'Language' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'اردو' })).toHaveCount(0);
 
   const smallButtons = await page.evaluate(() => {
     const els = Array.from(document.querySelectorAll('button, [role="tab"]'));
@@ -209,25 +208,18 @@ test('mobile 320px, RTL Urdu, tap targets, and reduced motion have no overflow',
   });
   expect(smallButtons).toEqual([]);
 
-  await page.getByRole('button', { name: 'اردو' }).click();
-  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  const shadowX = await page.evaluate(() =>
-    getComputedStyle(document.querySelector('[dir="rtl"]')!).getPropertyValue('--pixel-shadow-x').trim(),
-  );
-  expect(shadowX).toBe('-4px');
-
-  const rtlOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-  );
-  expect(rtlOverflow).toBe(false);
-
-  // Check 200% zoom equivalent width and desktop width
-  await page.getByRole('button', { name: 'EN' }).click();
-  await page.setViewportSize({ width: 640, height: 400 });
-  const zoomOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-  );
-  expect(zoomOverflow).toBe(false);
+  for (const vp of [
+    { width: 320, height: 640 },
+    { width: 640, height: 400 },
+    { width: 768, height: 900 },
+    { width: 1280, height: 900 },
+  ]) {
+    await page.setViewportSize(vp);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(overflow, `overflow at ${vp.width}x${vp.height}`).toBe(false);
+  }
 
   await ctx.close();
 });

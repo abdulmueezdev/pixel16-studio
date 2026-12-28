@@ -60,12 +60,13 @@ describe('Pixel16 Studio App', () => {
     spy.mockRestore();
   });
 
-  it('toggles Urdu RTL direction cleanly', async () => {
-    const user = userEvent.setup();
+  it('renders English-only UI with no language switcher or RTL direction', async () => {
     render(<App initialMode="mock" />);
 
-    await user.click(screen.getByRole('button', { name: 'اردو' }));
-    expect(document.documentElement.dir).toBe('rtl');
-    expect(document.documentElement.lang).toBe('ur');
+    expect(await screen.findByText('MOCK MODE')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Language' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'اردو' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Roman' })).not.toBeInTheDocument();
+    expect(document.documentElement.dir).not.toBe('rtl');
   });
 });

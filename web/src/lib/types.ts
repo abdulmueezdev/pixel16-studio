@@ -38,8 +38,6 @@ export type ErrorCode =
 
 export type ApiMode = 'mock' | 'live';
 
-export type LocaleId = 'en' | 'ur-Latn' | 'ur';
-
 export type MatteBackdrop = 'cream' | 'midnight';
 
 export type BadgeTreatment = 'none' | 'parchment';

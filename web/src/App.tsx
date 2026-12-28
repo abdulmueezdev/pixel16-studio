@@ -1,4 +1,3 @@
-import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Tabs } from '@base-ui/react/tabs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AvatarGallery } from './components/AvatarGallery';
@@ -31,7 +30,6 @@ import type {
   ConvertParams,
   ConvertResult,
   HealthResponse,
-  LocaleId,
   MatteBackdrop,
   PaletteEntry,
   PaletteId,
@@ -47,7 +45,6 @@ export interface AppProps {
 }
 
 export function App({ initialMode, onConfirmAvatar }: AppProps) {
-  const [locale, setLocale] = useState<LocaleId>('en');
   const [apiMode, setApiMode] = useState<ApiMode>(() => initialMode ?? resolveInitialApiMode());
   const [activeTab, setActiveTab] = useState<'convert' | 'gallery'>('convert');
 
@@ -85,12 +82,7 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
   const requestIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
 
-  const copy = COPY[locale];
-
-  useEffect(() => {
-    document.documentElement.lang = copy.lang;
-    document.documentElement.dir = copy.dir;
-  }, [copy.dir, copy.lang]);
+  const copy = COPY;
 
   useEffect(() => {
     return () => {
@@ -314,23 +306,16 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
   };
 
   return (
-    <DirectionProvider direction={copy.dir}>
-      <div
-        dir={copy.dir}
-        lang={copy.lang}
-        className="flex min-h-dvh flex-col bg-[var(--surface-cream)] text-[var(--ink-midnight)]"
-      >
-        <StudioHeader
-          copy={copy}
-          locale={locale}
-          onLocaleChange={setLocale}
-          apiMode={apiMode}
-          onApiModeChange={handleModeChange}
-          health={health}
-          healthError={healthError}
-          healthLoading={healthLoading}
-          onRetryHealth={() => setHealthTick((n) => n + 1)}
-        />
+    <div className="flex min-h-dvh flex-col bg-[var(--surface-cream)] text-[var(--ink-midnight)]">
+      <StudioHeader
+        copy={copy}
+        apiMode={apiMode}
+        onApiModeChange={handleModeChange}
+        health={health}
+        healthError={healthError}
+        healthLoading={healthLoading}
+        onRetryHealth={() => setHealthTick((n) => n + 1)}
+      />
 
         <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6">
           {confirmed && (
@@ -445,7 +430,6 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
             </Tabs.Panel>
           </Tabs.Root>
         </main>
-      </div>
-    </DirectionProvider>
+    </div>
   );
 }

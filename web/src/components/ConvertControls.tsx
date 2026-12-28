@@ -56,7 +56,7 @@ export function ConvertControls({
   ];
   const isDitherLocked = spec.ditherSteps.length === 1;
   const isOutlineLocked = spec.allowedOutlines.length === 1;
-  const pointer = copy.dir === 'rtl' ? '◀' : '▶';
+  const pointer = '▶';
   const faceCropHint = !spec.allowFaceCrop
     ? copy.faceCropLocked
     : apiMode === 'live' && health?.yunet
@@ -424,7 +424,7 @@ function SwitchRow({
         <Switch.Thumb
           className={cn(
             'block size-7 border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] pixel-surface-transition',
-            checked && 'translate-x-5 rtl:-translate-x-5',
+            checked && 'translate-x-5',
           )}
         />
       </Switch.Root>
