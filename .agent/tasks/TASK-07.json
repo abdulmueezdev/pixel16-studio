@@ -1,46 +1,60 @@
 {
   "id": "TASK-07",
-  "title": "Integrate gated v2 and prove deterministic recovery",
+  "title": "Assemble and verify Wave 1 on master",
   "category": "assembly",
   "milestone": "M7",
-  "owner": "shared",
+  "owner": "codex",
   "execution": "host_only",
-  "flows": ["FLOW-1", "FLOW-2", "FLOW-3"],
-  "dependencies": ["TASK-05", "TASK-06"],
-  "prerequisites": ["P-7"],
-  "writeScope": ["Codex: engine/, api/, tests/", "Antigravity: web/, assets/predefined-avatars/"],
-  "description": "Codex integrates the checked local student. Antigravity verifies the combined release on host. Preserve every v1 interface.",
+  "flows": [
+    "FLOW-1",
+    "FLOW-2",
+    "FLOW-3"
+  ],
+  "dependencies": [
+    "TASK-06"
+  ],
+  "prerequisites": [
+    "P-6"
+  ],
+  "writeScope": [
+    "graphify-out",
+    "AI_MEMORY.md",
+    ".agent/tasks/TASK-07.json",
+    ".agent/tasks.json"
+  ],
+  "description": "Assemble and verify Wave 1 on master",
   "acceptanceCriteria": [
-    "pytest proves ordinary v1, accepted v2, exact-floor equality, below-floor, NaN, model error, malformed blocks, illegal colors, bad alpha and deterministic failure. No retry loops.",
-    "Every rejected student returns the full v1 result with v1_fallback telemetry or a structured failure. No partial assets. Native and scaled PNGs match the deterministic baseline on fallback.",
-    "Full API and Playwright suites, live Reticle verified: \"yes\" for both paths, accessibility review and final gate pass. Both agents append evidence before Codex closes M7."
+    "graphify update . + AI_MEMORY B17 handoff + merge master + push. Gate: all suites green, clean push."
   ],
   "steps": [
     {
       "step": 1,
-      "description": "Reconcile prerequisites",
-      "details": "Codex host checks M5 evidence, M6 artifact digest, licensing and calibrated thresholds. Confirm memory and index agree.",
+      "description": "Exercise all flows through live API and verify gallery parity",
+      "details": "Exercise all flows through live API and verify gallery parity. Run all suites including existing frontend gates without editing UI.",
       "pass": false
     },
     {
       "step": 2,
-      "description": "Wire one stage",
-      "details": "Codex replaces only stage 3 with conditional NAFNet-Small FP16 ONNX, retaining mask, framing, stages 4–6 and v1 default when absent.",
+      "description": "Run graphify update ",
+      "details": "Run graphify update . and inspect outputs. Write B17 with evidence and Wave 2 dependencies.",
       "pass": false
     },
     {
       "step": 3,
-      "description": "Fault inject",
-      "details": "Codex runs pytest and API integration with all failure classes. Check final engine_mode, output hashes, palette, SSIM, JSON and no stale telemetry.",
-      "pass": false
-    },
-    {
-      "step": 4,
-      "description": "Walk through release",
-      "details": "Antigravity hydrates relevant skills before verification. Drive all three live flows with real accepted and rejected v2 cases, run the M5 suite and Reticle gate. Codex records the joint verdict and coordinates one commit.",
+      "description": "Commit scoped proof, merge to master, push and compare remote SHA",
+      "details": "Commit scoped proof, merge to master, push and compare remote SHA. Keep incomplete publication blocked.",
       "pass": false
     }
   ],
-  "technicalNotes": ["Shared host work only. Each agent respects directory locks. A failing student stays disabled."],
-  "estimatedComplexity": "high"
+  "preservationRules": [
+    "1. Five export invariants + SSIM_FLOORS byte-exact: avatar 0.8276064572765718, icon 0.8944220200894524, scene 0.8044620169399483. No change without logged empirical fixtures.",
+    "2. License firewall: MIT/Apache-2.0/BSD/CC0/verified OpenRAIL++-M; Open Images CC-BY-2.0 per-image evidence. BANNED: Eastward/Blasphemous assets or screenshots-as-training-data, Danbooru-lineage detectors, InsightFace/InstantID, plus existing banned list (RMBG, AnimeGAN, WuZongWei6, FFHQ, CelebA, ImageNet, nerijs/pixel-art-xl).",
+    "3. STUDENT_PIN stays None until Phase C promotion gate passes. models/ and work/ never committed. No paid APIs.",
+    "4. ALL orientations accepted: EXIF 1–8 auto-orient, landscape/portrait/square/panorama never rejected for shape; no silent cropping — scene default framing=contain on parchment.",
+    "5. git pull --rebase before work. One conventional commit per task. Codex = Sole Merge Manager; owns engine/api/ml/contracts/tests/assets/palettes/docs/.agent; NEVER edits web/ or assets/predefined-avatars/ (Antigravity lane, Wave 2).",
+    "6. Dark Fantasy theme: religious iconography + gothic blood accents permitted (CTO grant A12); Medieval Era: warm painterly. Original art only, style-inspired, no game characters recreated."
+  ],
+  "technicalNotes": [
+    "Read .agent/PROMPT.md and follow $ponytail and $graphify before source. Preserve tests, validation, error handling, security, accessibility, smoke, visual review and end-to-end gates."
+  ]
 }

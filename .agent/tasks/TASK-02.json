@@ -1,12 +1,13 @@
 {
   "id": "TASK-02",
-  "title": "Frame portraits and prepare avatar, icon and scene assets",
-  "category": "feature",
+  "title": "Freeze the four-palette conversion interface",
+  "category": "integration",
   "milestone": "M2",
   "owner": "codex",
   "execution": "sandbox",
   "flows": [
     "FLOW-1",
+    "FLOW-2",
     "FLOW-3"
   ],
   "dependencies": [
@@ -16,50 +17,52 @@
     "P-4"
   ],
   "writeScope": [
-    "engine/",
-    "tests/"
+    "contracts",
+    "tests",
+    "AI_MEMORY.md",
+    ".agent/tasks/TASK-02.json",
+    ".agent/tasks.json",
+    "graphify-out"
   ],
-  "description": "Route presets through optional cutout, smart crop and deterministic conversion. Gallery artwork stays under Antigravity ownership.",
+  "description": "Freeze the four-palette conversion interface",
   "acceptanceCriteria": [
-    "YuNet landmarks center a fixture. Missing, edge and competing faces use deterministic crops. RGB and mask stay registered.",
-    "Missing, NaN or constant BiRefNet masks exercise IS-Net then transparent-input recovery or a typed error. No unintended opaque icons.",
-    "pytest and engine smoke cover every legal grid, binary alpha, icon margin, opaque scenes and rejection of illegal options.",
-    "Refine SSIM on framed/masked avatar, transparent icon and opaque scene fixtures. Compare known accepted framing with shifted/missing-feature failures, set final per-preset floor(s), and append the full fixture score table and chosen value(s) to AI_MEMORY.md."
+    "(contract v2.0.0 FREEZE — api_contract.json + mock_responses.json + OpenAPI test in ONE commit):",
+    "- palette_id: Pixel16-32 | Pixel16-Medieval-32 | Pixel16-DarkFantasy-32 | Adaptive Oklab K-Means. Lospec IDs REMOVED from wire. /palettes returns 4 tables in that order.",
+    "- grid_size: pattern ^([8-9]|[1-9][0-9]|[1-4][0-9]{2}|50[0-9]|51[0-2])x([8-9]|[1-9][0-9]|[1-4][0-9]{2}|50[0-9]|51[0-2])$ i.e. W,H each 8–512, W*H<=262144. Preset quick-picks stay as UI defaults, not wire enums.",
+    "- max_colors: per-preset minimums kept (avatar 12, icon 6, scene 24); maximum 64 for ALL presets (locked tables cap at table size).",
+    "- theme_id: none|medieval|darkfantasy (default none). scene framing: cover|contain (default contain). scale_factor: 2|3|4|8. outline literal stays \"sel-out\".",
+    "- Telemetry: additive subject: human|character|unknown. Gallery IDs unchanged in this commit (Wave 2 renames assets; Codex syncs mock at merge).",
+    "Gate: openapi-spec-validator + pytest -W error + ruff + mypy all green."
   ],
   "steps": [
     {
       "step": 1,
-      "description": "Check model provenance",
-      "details": "Use approved local weights only. Exercise missing optional models with stubs. Track loaded capability independently for health.",
-      "pass": true
+      "description": "Update request and response schemas, examples, mocks and parity tests atomically",
+      "details": "Update request and response schemas, examples, mocks and parity tests atomically. Keep gallery IDs.",
+      "pass": false
     },
     {
       "step": 2,
-      "description": "Frame and mask",
-      "details": "Try 512² FP16 BiRefNet lite then CPU IS-Net. Apply YuNet face_detection_yunet_2023mar.onnx framing or centered crop. Preserve mask geometry after orientation.",
-      "pass": true
+      "description": "Check both axis bounds, budgets, optional defaults, invalid fields, rejected IDs, reference resolution and response parity.",
+      "details": "Check both axis bounds, budgets, optional defaults, invalid fields, rejected IDs, reference resolution and response parity.",
+      "pass": false
     },
     {
       "step": 3,
-      "description": "Route preset choices",
-      "details": "Enforce contracts/api_contract.json ConvertRequest combinations and docs/SYSTEM_SPEC.md. Respect edge-padded internal tiles, exact scene outputs, badge presentation and transparent margin.",
-      "pass": true
-    },
-    {
-      "step": 4,
-      "description": "Prove fallback",
-      "details": "Run pytest across boundary masks, missing weights, centered synthetic portraits and all presets. Decode resulting PNGs and compare dimensions and alpha.",
-      "pass": true
-    },
-    {
-      "step": 5,
-      "description": "Finish per-preset SSIM calibration",
-      "details": "Run the SYSTEM_SPEC.md SSIM protocol on the TASK-01 synthetic cases plus centered, edge-cropped, alpha-cutout and scene fixtures. Include controlled 1-pixel shift, removed feature and mask-boundary perturbations with expected failure labels. Select the lowest threshold that passes every intended v1 fixture and rejects the agreed structural failure set. Record fixture versions, all scores, method and final preset floor(s) in AI_MEMORY.md and use the same gate in M6.",
-      "pass": true
+      "description": "Run openapi-spec-validator contracts/api_contract.json and Python gates.",
+      "details": "Run openapi-spec-validator contracts/api_contract.json and Python gates.",
+      "pass": false
     }
   ],
-  "technicalNotes": [
-    "Use docs/ARCHITECTURE.md stages 1–2. Do not edit gallery or require weights to run deterministic tests."
+  "preservationRules": [
+    "1. Five export invariants + SSIM_FLOORS byte-exact: avatar 0.8276064572765718, icon 0.8944220200894524, scene 0.8044620169399483. No change without logged empirical fixtures.",
+    "2. License firewall: MIT/Apache-2.0/BSD/CC0/verified OpenRAIL++-M; Open Images CC-BY-2.0 per-image evidence. BANNED: Eastward/Blasphemous assets or screenshots-as-training-data, Danbooru-lineage detectors, InsightFace/InstantID, plus existing banned list (RMBG, AnimeGAN, WuZongWei6, FFHQ, CelebA, ImageNet, nerijs/pixel-art-xl).",
+    "3. STUDENT_PIN stays None until Phase C promotion gate passes. models/ and work/ never committed. No paid APIs.",
+    "4. ALL orientations accepted: EXIF 1–8 auto-orient, landscape/portrait/square/panorama never rejected for shape; no silent cropping — scene default framing=contain on parchment.",
+    "5. git pull --rebase before work. One conventional commit per task. Codex = Sole Merge Manager; owns engine/api/ml/contracts/tests/assets/palettes/docs/.agent; NEVER edits web/ or assets/predefined-avatars/ (Antigravity lane, Wave 2).",
+    "6. Dark Fantasy theme: religious iconography + gothic blood accents permitted (CTO grant A12); Medieval Era: warm painterly. Original art only, style-inspired, no game characters recreated."
   ],
-  "estimatedComplexity": "high"
+  "technicalNotes": [
+    "Read .agent/PROMPT.md and follow $ponytail and $graphify before source. Preserve tests, validation, error handling, security, accessibility, smoke, visual review and end-to-end gates."
+  ]
 }

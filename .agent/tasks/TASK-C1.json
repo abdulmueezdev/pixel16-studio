@@ -1,0 +1,61 @@
+{
+  "id": "TASK-C1",
+  "title": "Generate reviewed banks, train theme LoRAs and produce pairs",
+  "category": "integration",
+  "milestone": "C1",
+  "owner": "codex",
+  "execution": "host_only",
+  "flows": [
+    "FLOW-1",
+    "FLOW-3"
+  ],
+  "dependencies": [
+    "TASK-07"
+  ],
+  "prerequisites": [
+    "P-7"
+  ],
+  "writeScope": [
+    "AI_MEMORY.md",
+    ".agent/tasks/TASK-C1.json",
+    ".agent/tasks.json",
+    "graphify-out"
+  ],
+  "description": "Generate reviewed banks, train theme LoRAs and produce pairs",
+  "acceptanceCriteria": [
+    "C1 (<=14 CUs): generate exemplar banks (60–80 sprites/theme), train 2 theme LoRAs, generate themed pairs from B13 prod sources (reuse cached sources; per-preset DINOv2 floors from B13). Download pairs.tar + LoRA weights to work/ (gitignored).",
+    "Before EVERY session: colab usage (log balance), colab sessions (must be 0 active; if external VM exists STOP and ask), python -m ml.preflight PASS, bash trap 'colab stop || true; colab sessions' EXIT INT TERM. L4 preferred, T4 fallback on 503. Upload in 25MB chunks; stage tars to /content SSD; checkpoint to Drive every 5 epochs.",
+    "After EVERY session: colab stop, verify sessions=0, log CU delta. ABORT remaining sessions if cumulative spend hits 40. Final: AI_MEMORY B18 handoff with all metrics + hashes, merge, push. Report: commit list, gate verdicts, CU ledger, promotion decision."
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "description": "Audit source rights, controls, identity split and budgets",
+      "details": "Audit source rights, controls, identity split and budgets. Use B13 floors 0.72/0.70/0.60.",
+      "pass": false
+    },
+    {
+      "step": 2,
+      "description": "Run C1 and inspect curated originals",
+      "details": "Run C1 and inspect curated originals. Reject gaps in per-sprite attribution.",
+      "pass": false
+    },
+    {
+      "step": 3,
+      "description": "Download, hash and verify pairs and LoRAs",
+      "details": "Download, hash and verify pairs and LoRAs. Record cleanup and CU delta.",
+      "pass": false
+    }
+  ],
+  "preservationRules": [
+    "1. Five export invariants + SSIM_FLOORS byte-exact: avatar 0.8276064572765718, icon 0.8944220200894524, scene 0.8044620169399483. No change without logged empirical fixtures.",
+    "2. License firewall: MIT/Apache-2.0/BSD/CC0/verified OpenRAIL++-M; Open Images CC-BY-2.0 per-image evidence. BANNED: Eastward/Blasphemous assets or screenshots-as-training-data, Danbooru-lineage detectors, InsightFace/InstantID, plus existing banned list (RMBG, AnimeGAN, WuZongWei6, FFHQ, CelebA, ImageNet, nerijs/pixel-art-xl).",
+    "3. STUDENT_PIN stays None until Phase C promotion gate passes. models/ and work/ never committed. No paid APIs.",
+    "4. ALL orientations accepted: EXIF 1–8 auto-orient, landscape/portrait/square/panorama never rejected for shape; no silent cropping — scene default framing=contain on parchment.",
+    "5. git pull --rebase before work. One conventional commit per task. Codex = Sole Merge Manager; owns engine/api/ml/contracts/tests/assets/palettes/docs/.agent; NEVER edits web/ or assets/predefined-avatars/ (Antigravity lane, Wave 2).",
+    "6. Dark Fantasy theme: religious iconography + gothic blood accents permitted (CTO grant A12); Medieval Era: warm painterly. Original art only, style-inspired, no game characters recreated."
+  ],
+  "technicalNotes": [
+    "Read .agent/PROMPT.md and follow $ponytail and $graphify before source. Preserve tests, validation, error handling, security, accessibility, smoke, visual review and end-to-end gates."
+  ]
+}

@@ -36,3 +36,7 @@ All commands exited 0 except the expected upstream probe. PATH began with `/tmp/
   5. Layout waste (`verticalWastePx`: `892` desktop empty, `315-428` converted, `860` tablet 768px gap), `headerH: 273px` on 320px mobile.
   6. A11y: double Tab stop `PhotoDropzone.tsx:62-84`, duplicate radio names + 12 radio nodes `AvatarGallery.tsx:111-158`, hover-only swatch `title` `ConvertControls.tsx:215-227`, 0px-gap segmented controls, hardcoded English `aria-label`s. Contrast passes WCAG AAA (≥ `7.37:1`).
   7. Dev-facing/unlocalized copy inventory logged (`StudioHeader.tsx:140`, `i18n.ts:207/320/433`, `PixelStage.tsx:194-198, 277`, `api.ts:116/219`, untranslated Urdu technical strings).
+
+## v2 · TASK-00 · 694d802
+
+Host synced master and fast-forwarded feat/codex-backend, tracking origin/master. Graphify query returned 907 nodes, report dated 88c08b21. Ralph --once exited 1 on sandbox D-Bus denial, then 2 on the already pending Phase A files during repeat rebase. Host fallback after successful pre-plan pull verified HEAD, no source changes and identical pre/post diff SHA-256 559c31210f9c72c2898db089cf746ca86491163eabad7676a7376d5f668b0d76. Live GET http://127.0.0.1:18716/api/v1/health returned {"yunet":true,"cutout":true,"nafnet_student_v2":false}. Temporary server stopped. Host python -m pytest -W error -q passed 125 in 23.74s. Proof and flags recorded after read-only gate.

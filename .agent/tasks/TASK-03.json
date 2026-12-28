@@ -1,48 +1,65 @@
 {
   "id": "TASK-03",
-  "title": "Serve the frozen FastAPI operations and publish host handoff",
-  "category": "integration",
+  "title": "Convert themed art without silent scene cropping",
+  "category": "feature",
   "milestone": "M3",
   "owner": "codex",
   "execution": "sandbox",
-  "flows": ["FLOW-1", "FLOW-2", "FLOW-3"],
-  "dependencies": ["TASK-02"],
-  "prerequisites": ["P-1", "P-2"],
-  "writeScope": ["api/", "tests/", "Python dependency metadata"],
-  "description": "Serve the local HTTP boundary without changing the frozen client contract.",
+  "flows": [
+    "FLOW-1",
+    "FLOW-3"
+  ],
+  "dependencies": [
+    "TASK-02"
+  ],
+  "prerequisites": [
+    "P-4"
+  ],
+  "writeScope": [
+    "assets/palettes",
+    "engine",
+    "api",
+    "tests",
+    "docs",
+    "AI_MEMORY.md",
+    ".agent/tasks/TASK-03.json",
+    ".agent/tasks.json",
+    "graphify-out"
+  ],
+  "description": "Convert themed art without silent scene cropping",
   "acceptanceCriteria": [
-    "Integration pytest validates four operations against OpenAPI and fixtures including representative 400/413/415/422/500/503 failures.",
-    "Multipart responses decode to verified native and scaled images, K and SSIM telemetry, .hex data and matching manifest. Every optional capability can be false.",
-    "Smoke all routes using a local server. Log per-preset CPU p95 with fixture sizes, sample count, warmup and environment. Publish a reproducible start command, base URL and tested SHA in memory."
+    "(engine themes): assets/palettes/ rename duokhata-32.json -> pixel16-32.json (bytes identical, id field renamed); author medieval-32.json (warm earth 3–4-tone ramps) + darkfantasy-32.json (desaturated bone/ash/umber base, blood-red + old-gold accents, near-black anchor); min pairwise ΔE_ok >= 0.03, data-driven loading, no hardcoded hex. engine/theme.py Oklab grading pre-pass (medieval: warm-lift; darkfantasy: crush shadows + preserve gold rim-light). Wire theme_id + framing contain through api/engine; contain letterboxes on parchment, never crops. Rename map applied engine/api-wide. Gate: pytest -W error incl. theme/contain/rename tests; theme_id=none outputs BYTE-IDENTICAL to pre-change fixtures; calibration fixtures unchanged."
   ],
   "steps": [
     {
       "step": 1,
-      "description": "Bind routes",
-      "details": "Implement POST /api/v1/convert and GET /api/v1/palettes, /api/v1/avatars/predefined and /api/v1/health with operation IDs and wire types from contracts/api_contract.json.",
-      "pass": true
+      "description": "Capture old export bytes",
+      "details": "Capture old export bytes. Reuse engine.color, framing, neural and export. Migrate active callers and verify palette distances.",
+      "pass": false
     },
     {
       "step": 2,
-      "description": "Protect inputs",
-      "details": "Check streaming and decoded limits, MIME and signature, animation, orientation, duplicate fields, invalid cross-field combinations and typed errors. Keep photo data transient.",
-      "pass": true
+      "description": "Compare native and scaled bytes with equivalent old framing including explicit cover",
+      "details": "Compare native and scaled bytes with equivalent old framing including explicit cover. Prove containment and both grades.",
+      "pass": false
     },
     {
       "step": 3,
-      "description": "Connect engine",
-      "details": "Return immutable tables, validated catalog metadata or empty list if absent, real loaded status and synchronized conversion. Test catalog with fixtures outside locked paths.",
-      "pass": true
-    },
-    {
-      "step": 4,
-      "description": "Verify wire parity",
-      "details": "Run integration pytest, validate mock parity and curl all routes on loopback. Record p95 and hand off to M5. Stop task processes after proof.",
-      "pass": true
+      "description": "Run calibration, full Python gates and tests/api_smoke.py",
+      "details": "Run calibration, full Python gates and tests/api_smoke.py. Inspect native art.",
+      "pass": false
     }
   ],
-  "technicalNotes": [
-    "No live UI dependency. M5 starts the verified API on the host. Request any contract change through AI_MEMORY.md."
+  "preservationRules": [
+    "1. Five export invariants + SSIM_FLOORS byte-exact: avatar 0.8276064572765718, icon 0.8944220200894524, scene 0.8044620169399483. No change without logged empirical fixtures.",
+    "2. License firewall: MIT/Apache-2.0/BSD/CC0/verified OpenRAIL++-M; Open Images CC-BY-2.0 per-image evidence. BANNED: Eastward/Blasphemous assets or screenshots-as-training-data, Danbooru-lineage detectors, InsightFace/InstantID, plus existing banned list (RMBG, AnimeGAN, WuZongWei6, FFHQ, CelebA, ImageNet, nerijs/pixel-art-xl).",
+    "3. STUDENT_PIN stays None until Phase C promotion gate passes. models/ and work/ never committed. No paid APIs.",
+    "4. ALL orientations accepted: EXIF 1–8 auto-orient, landscape/portrait/square/panorama never rejected for shape; no silent cropping — scene default framing=contain on parchment.",
+    "5. git pull --rebase before work. One conventional commit per task. Codex = Sole Merge Manager; owns engine/api/ml/contracts/tests/assets/palettes/docs/.agent; NEVER edits web/ or assets/predefined-avatars/ (Antigravity lane, Wave 2).",
+    "6. Dark Fantasy theme: religious iconography + gothic blood accents permitted (CTO grant A12); Medieval Era: warm painterly. Original art only, style-inspired, no game characters recreated."
   ],
-  "estimatedComplexity": "high"
+  "technicalNotes": [
+    "Read .agent/PROMPT.md and follow $ponytail and $graphify before source. Preserve tests, validation, error handling, security, accessibility, smoke, visual review and end-to-end gates.",
+    "Host coordinates ml/ callers if required."
+  ]
 }

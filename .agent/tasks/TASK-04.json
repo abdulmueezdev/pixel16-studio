@@ -1,49 +1,64 @@
 {
   "id": "TASK-04",
-  "title": "Build accessible registration, gallery and Studio against mocks",
-  "category": "feature",
+  "title": "Harden image and multipart boundaries",
+  "category": "security",
   "milestone": "M4",
-  "owner": "antigravity",
-  "execution": "host_only",
-  "flows": ["FLOW-1", "FLOW-2", "FLOW-3"],
-  "dependencies": [],
-  "prerequisites": ["P-1", "P-5"],
-  "writeScope": ["web/", "assets/predefined-avatars/"],
-  "description": "Start independently of Python. Build the React/Vite/Tailwind editor and approved local gallery with an explicit Mock / Live switch.",
+  "owner": "codex",
+  "execution": "sandbox",
+  "flows": [
+    "FLOW-1",
+    "FLOW-3"
+  ],
+  "dependencies": [
+    "TASK-03"
+  ],
+  "prerequisites": [
+    "P-2",
+    "P-4"
+  ],
+  "writeScope": [
+    "api",
+    "tests",
+    "engine",
+    "docs/INPUT_MATRIX.md",
+    "AI_MEMORY.md",
+    ".agent/tasks/TASK-04.json",
+    ".agent/tasks.json",
+    "graphify-out"
+  ],
+  "description": "Harden image and multipart boundaries",
   "acceptanceCriteria": [
-    "Both registration paths can be confirmed by keyboard. Gallery sends no convert request. Cards resolve approved native PNGs and match catalog IDs.",
-    "Mock fixture previews decode for all presets. UI exposes legal options, empty/error/retry states, comparison, integer zoom and the four exports. Live failures are never masked.",
-    "Build has zero errors or warnings. Lint, type checks, unit and Playwright tests pass. Capture desktop, 320 px, 200% zoom, RTL, contrast, focus and reduced-motion evidence."
+    "(edge-case matrix — bulletproof inputs): tests/test_edge_cases.py covering: EXIF orientations 1–8 (auto-orient before framing, face-crop after); aspect ratios 1:8, 1:4, 1:1, 4:1, 8:1 at contain AND cover (contain keeps 100% of image, cover crops only by explicit request); 1x1 and sub-grid inputs upscale nearest; exactly 16777216 px passes / +1 px rejects 413; exactly 10485760 B passes / +1 B rejects 413; grayscale/palette/16-bit PNG, CMYK JPEG, progressive JPEG, interlaced PNG all decode to sRGB RGBA; APNG/GIF/WebP reject 415; truncated + magic-spoofed files reject 400; fully transparent + blank reject 422; icon without usable alpha + remove_bg=false rejects 422; duplicate/extra multipart fields reject 422; every WxH boundary 8, 512, 512x512, 513 rejects. Document accept/reject matrix in docs/INPUT_MATRIX.md. Gate: pytest -W error, ruff, mypy green; matrix has zero silent-crop paths."
   ],
   "steps": [
     {
       "step": 1,
-      "description": "Hydrate and map",
-      "details": "Use view_file on the relevant host SKILL.md files per AGENTS.md before any UI edit or verification. Read docs/SYSTEM_SPEC.md, Content §6, contracts/api_contract.json and mock_responses.json.",
+      "description": "Exercise actual decoder and multipart requests",
+      "details": "Exercise actual decoder and multipart requests. Fix validation at the shared boundary.",
       "pass": false
     },
     {
       "step": 2,
-      "description": "Build two registration paths",
-      "details": "Use labeled picker and keyboard drop alternative. Provide radio gallery, visible focus, circular preview and stable ID confirmation. Store only licensed assets with catalog.json and rights evidence under assets/predefined-avatars/.",
+      "description": "Use edge markers, valid padded files and exact pixel counts",
+      "details": "Use edge markers, valid padded files and exact pixel counts. Test 8 and 512 accepted, 7 and 513 rejected independently.",
       "pass": false
     },
     {
       "step": 3,
-      "description": "Wire Studio",
-      "details": "Map operation IDs, fixed sample settings, galleryMockPng and errors to a visibly labeled mock mode. In live mode use same-origin multipart and real asset URLs. Keep unsupported sample settings explicit.",
-      "pass": false
-    },
-    {
-      "step": 4,
-      "description": "Verify and hand off",
-      "details": "Check exact zoom, downloads, disabled options, stale requests, retry and all locale/accessibility states. Run npm run build, lint, types, unit and Playwright checks from web/. Append commands and results to AI_MEMORY.md.",
+      "description": "Publish status matrix, run decoder tests, full Python gates and live smoke.",
+      "details": "Publish status matrix, run decoder tests, full Python gates and live smoke.",
       "pass": false
     }
   ],
-  "technicalNotes": [
-    "TASK-04 is ready at Phase A handoff. No dependency on M0 or M3.",
-    "Never change contracts or .agent/. Use UI tests under web/. Codex host reconciles status."
+  "preservationRules": [
+    "1. Five export invariants + SSIM_FLOORS byte-exact: avatar 0.8276064572765718, icon 0.8944220200894524, scene 0.8044620169399483. No change without logged empirical fixtures.",
+    "2. License firewall: MIT/Apache-2.0/BSD/CC0/verified OpenRAIL++-M; Open Images CC-BY-2.0 per-image evidence. BANNED: Eastward/Blasphemous assets or screenshots-as-training-data, Danbooru-lineage detectors, InsightFace/InstantID, plus existing banned list (RMBG, AnimeGAN, WuZongWei6, FFHQ, CelebA, ImageNet, nerijs/pixel-art-xl).",
+    "3. STUDENT_PIN stays None until Phase C promotion gate passes. models/ and work/ never committed. No paid APIs.",
+    "4. ALL orientations accepted: EXIF 1–8 auto-orient, landscape/portrait/square/panorama never rejected for shape; no silent cropping — scene default framing=contain on parchment.",
+    "5. git pull --rebase before work. One conventional commit per task. Codex = Sole Merge Manager; owns engine/api/ml/contracts/tests/assets/palettes/docs/.agent; NEVER edits web/ or assets/predefined-avatars/ (Antigravity lane, Wave 2).",
+    "6. Dark Fantasy theme: religious iconography + gothic blood accents permitted (CTO grant A12); Medieval Era: warm painterly. Original art only, style-inspired, no game characters recreated."
   ],
-  "estimatedComplexity": "high"
+  "technicalNotes": [
+    "Read .agent/PROMPT.md and follow $ponytail and $graphify before source. Preserve tests, validation, error handling, security, accessibility, smoke, visual review and end-to-end gates."
+  ]
 }

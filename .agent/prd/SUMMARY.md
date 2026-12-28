@@ -1,11 +1,8 @@
-# Pixel16 Studio · execution map
+# Pixel16 Studio v2
 
-Standalone 16-bit converter and avatar registration only. The ledger app is out of scope.
+Personal English-only pixel art converter. See [PRD](PRD.md), [ledger](PREREQUISITES.md) and [tasks](../tasks.json). The v2 directive supersedes the old queue at 694d802.
 
-Read [memory](../../AI_MEMORY.md) and both Graphify outputs before source. [PRD](PRD.md) covers custom portrait, predefined ID without upload, and studio icons/banners. [Prerequisites](PREREQUISITES.md) and [task index](../tasks.json) govern execution.
-
-- **Sandbox** · M0 → M1 → M2 → M3. One eligible Codex task per invocation. Python engine and FastAPI share the [frozen contract](../../contracts/api_contract.json).
-- **UI host** · M4 starts immediately with [mocks](../../contracts/mock_responses.json). M3 + M4 → M5. Antigravity owns React/Vite/Tailwind, gallery and Reticle live proof.
-- **ML host** · M3 → M6 independently of M5. Authorized offline Colab only. M5 + M6 → shared host M7. Codex reconciles host evidence. Ralph never executes M4–M7.
-
-Preserve the [five art invariants](../../docs/SYSTEM_SPEC.md), accessibility, privacy, commercial allowlist and two-path registration. Keep v1 available if the student fails. No verification without actual gate evidence.
+- FLOW-1 converts oriented portraits. FLOW-2 confirms a gallery ID without upload. FLOW-3 exports transparent icons and whole scenes with explicit cover opt-in.
+- Ralph runs TASK-00 through TASK-05 sequentially, one per call. Audit, attribution, v2 freeze, original themes, boundary matrix and additive subject telemetry. Follow [PROMPT](../PROMPT.md) every time.
+- Codex host handles CPU TASK-06 and integration TASK-07. Only then run C1–C3 with host CLI, preflight, zero external sessions and mandatory cleanup. Caps are 14, 14 and 10 CUs within 40 total. Hold the student unless every promotion check passes.
+- Keep all five export gates, exact SSIM floors, rights evidence, privacy, a11y and full tests. Antigravity owns Wave 2 UI, gallery IDs and Reticle proof.

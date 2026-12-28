@@ -1,49 +1,63 @@
 {
   "id": "TASK-05",
-  "title": "Prove all three flows live through Reticle MCP",
-  "category": "e2e",
+  "title": "Report subject without changing conversion",
+  "category": "feature",
   "milestone": "M5",
-  "owner": "antigravity",
-  "execution": "host_only",
-  "flows": ["FLOW-1", "FLOW-2", "FLOW-3"],
-  "dependencies": ["TASK-03", "TASK-04"],
-  "prerequisites": ["P-5"],
-  "writeScope": ["web/", "assets/predefined-avatars/"],
-  "description": "Assemble real FastAPI and web processes on host, with mocks disabled. Exercise the registration and design flows end to end.",
+  "owner": "codex",
+  "execution": "sandbox",
+  "flows": [
+    "FLOW-1",
+    "FLOW-3"
+  ],
+  "dependencies": [
+    "TASK-04"
+  ],
+  "prerequisites": [
+    "P-2",
+    "P-4"
+  ],
+  "writeScope": [
+    "engine",
+    "api",
+    "tests",
+    "AI_MEMORY.md",
+    ".agent/tasks/TASK-05.json",
+    ".agent/tasks.json",
+    "graphify-out"
+  ],
+  "description": "Report subject without changing conversion",
   "acceptanceCriteria": [
-    "Reticle returns verified: \"yes\" for each critical interaction backed by real DOM, network and console evidence. Reject unknown, no, no-fault and mock traffic.",
-    "HTTP 200 for real conversions and GETs, no POST for predefined selection, no unhandled console errors. Verify invalid upload, retry and downloads.",
-    "Full Playwright suite and npx @reticlehq/server gate --since HEAD~1 pass. Append exact base SHA, proof references and outcomes to memory."
+    "(detect): engine/detect.py — YuNet face -> subject=human; else IS-Net dominant-subject heuristic -> character; else unknown. Additive telemetry only, no new weights. Gate: injected-adapter unit tests, pytest -W error."
   ],
   "steps": [
     {
       "step": 1,
-      "description": "Hydrate host tools",
-      "details": "Use view_file including reticle, fixing-accessibility and fixing-motion-performance. Confirm M3 and M4 proofs in memory. Start the documented API and Vite host with Live selected.",
+      "description": "Reuse existing adapters after orientation",
+      "details": "Reuse existing adapters after orientation. Handle unavailable detections and preserve render behavior.",
       "pass": false
     },
     {
       "step": 2,
-      "description": "Exercise real paths",
-      "details": "Declare reticle_intent before actions, use reticle_act_and_wait and reticle_assert. Cover custom upload, gallery confirm, icon and scene switches, bad input and recovery. Inspect DOM, actual requests and console.",
+      "description": "Test precedence, independent subject cases and unavailable models via injection",
+      "details": "Test precedence, independent subject cases and unavailable models via injection. Compare output bytes.",
       "pass": false
     },
     {
       "step": 3,
-      "description": "Check outputs",
-      "details": "Decode native and scaled downloads, .hex and JSON. Check masks, dimensions and parity. Retest keyboard, viewport, RTL and reduced motion.",
-      "pass": false
-    },
-    {
-      "step": 4,
-      "description": "Gate",
-      "details": "Run the full web suite and Reticle gate. Record only actual verified yes verdicts. Request backend fixes via the queue. Stop owned processes.",
+      "description": "Check live telemetry and Python gates.",
+      "details": "Check live telemetry and Python gates.",
       "pass": false
     }
   ],
-  "technicalNotes": [
-    "A screenshot alone never proves live behavior. No push or deployment.",
-    "verified: \"yes\" is required evidence, never an initial task state."
+  "preservationRules": [
+    "1. Five export invariants + SSIM_FLOORS byte-exact: avatar 0.8276064572765718, icon 0.8944220200894524, scene 0.8044620169399483. No change without logged empirical fixtures.",
+    "2. License firewall: MIT/Apache-2.0/BSD/CC0/verified OpenRAIL++-M; Open Images CC-BY-2.0 per-image evidence. BANNED: Eastward/Blasphemous assets or screenshots-as-training-data, Danbooru-lineage detectors, InsightFace/InstantID, plus existing banned list (RMBG, AnimeGAN, WuZongWei6, FFHQ, CelebA, ImageNet, nerijs/pixel-art-xl).",
+    "3. STUDENT_PIN stays None until Phase C promotion gate passes. models/ and work/ never committed. No paid APIs.",
+    "4. ALL orientations accepted: EXIF 1–8 auto-orient, landscape/portrait/square/panorama never rejected for shape; no silent cropping — scene default framing=contain on parchment.",
+    "5. git pull --rebase before work. One conventional commit per task. Codex = Sole Merge Manager; owns engine/api/ml/contracts/tests/assets/palettes/docs/.agent; NEVER edits web/ or assets/predefined-avatars/ (Antigravity lane, Wave 2).",
+    "6. Dark Fantasy theme: religious iconography + gothic blood accents permitted (CTO grant A12); Medieval Era: warm painterly. Original art only, style-inspired, no game characters recreated."
   ],
-  "estimatedComplexity": "high"
+  "technicalNotes": [
+    "Read .agent/PROMPT.md and follow $ponytail and $graphify before source. Preserve tests, validation, error handling, security, accessibility, smoke, visual review and end-to-end gates."
+  ]
 }

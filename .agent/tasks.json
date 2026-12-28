@@ -1,7 +1,7 @@
 [
   {
     "id": "TASK-00",
-    "title": "Audit baseline and confirm repository skeleton",
+    "title": "Verify the unmodified release baseline",
     "category": "setup",
     "milestone": "M0",
     "owner": "codex",
@@ -13,86 +13,173 @@
   },
   {
     "id": "TASK-01",
-    "title": "Convert a fixture to a verified native grid and synchronized exports",
-    "category": "feature",
+    "title": "Credit the audit photos and record the CTO decisions",
+    "category": "docs",
     "milestone": "M1",
     "owner": "codex",
     "execution": "sandbox",
-    "flows": ["FLOW-1", "FLOW-3"],
-    "dependencies": ["TASK-00"],
+    "flows": [],
+    "dependencies": [
+      "TASK-00"
+    ],
     "specFilePath": ".agent/tasks/TASK-01.json",
-    "passes": true
+    "passes": false
   },
   {
     "id": "TASK-02",
-    "title": "Frame portraits and prepare avatar, icon and scene assets",
-    "category": "feature",
+    "title": "Freeze the four-palette conversion interface",
+    "category": "integration",
     "milestone": "M2",
     "owner": "codex",
     "execution": "sandbox",
-    "flows": ["FLOW-1", "FLOW-3"],
-    "dependencies": ["TASK-01"],
+    "flows": [
+      "FLOW-1",
+      "FLOW-2",
+      "FLOW-3"
+    ],
+    "dependencies": [
+      "TASK-01"
+    ],
     "specFilePath": ".agent/tasks/TASK-02.json",
-    "passes": true
+    "passes": false
   },
   {
     "id": "TASK-03",
-    "title": "Serve the frozen FastAPI operations and publish host handoff",
-    "category": "integration",
+    "title": "Convert themed art without silent scene cropping",
+    "category": "feature",
     "milestone": "M3",
     "owner": "codex",
     "execution": "sandbox",
-    "flows": ["FLOW-1", "FLOW-2", "FLOW-3"],
-    "dependencies": ["TASK-02"],
+    "flows": [
+      "FLOW-1",
+      "FLOW-3"
+    ],
+    "dependencies": [
+      "TASK-02"
+    ],
     "specFilePath": ".agent/tasks/TASK-03.json",
-    "passes": true
+    "passes": false
   },
   {
     "id": "TASK-04",
-    "title": "Build accessible registration, gallery and Studio against mocks",
-    "category": "feature",
+    "title": "Harden image and multipart boundaries",
+    "category": "security",
     "milestone": "M4",
-    "owner": "antigravity",
-    "execution": "host_only",
-    "flows": ["FLOW-1", "FLOW-2", "FLOW-3"],
-    "dependencies": [],
+    "owner": "codex",
+    "execution": "sandbox",
+    "flows": [
+      "FLOW-1",
+      "FLOW-3"
+    ],
+    "dependencies": [
+      "TASK-03"
+    ],
     "specFilePath": ".agent/tasks/TASK-04.json",
-    "passes": true
+    "passes": false
   },
   {
     "id": "TASK-05",
-    "title": "Prove all three flows live through Reticle MCP",
-    "category": "e2e",
+    "title": "Report subject without changing conversion",
+    "category": "feature",
     "milestone": "M5",
-    "owner": "antigravity",
-    "execution": "host_only",
-    "flows": ["FLOW-1", "FLOW-2", "FLOW-3"],
-    "dependencies": ["TASK-03", "TASK-04"],
+    "owner": "codex",
+    "execution": "sandbox",
+    "flows": [
+      "FLOW-1",
+      "FLOW-3"
+    ],
+    "dependencies": [
+      "TASK-04"
+    ],
     "specFilePath": ".agent/tasks/TASK-05.json",
-    "passes": true
+    "passes": false
   },
   {
     "id": "TASK-06",
-    "title": "Distill and validate a compact ONNX student on approved host compute",
+    "title": "Prepare themed student and sprite pipeline on CPU",
     "category": "integration",
     "milestone": "M6",
     "owner": "codex",
     "execution": "host_only",
-    "flows": ["FLOW-1", "FLOW-3"],
-    "dependencies": ["TASK-03"],
+    "flows": [
+      "FLOW-1",
+      "FLOW-2",
+      "FLOW-3"
+    ],
+    "dependencies": [
+      "TASK-05"
+    ],
     "specFilePath": ".agent/tasks/TASK-06.json",
     "passes": false
   },
   {
     "id": "TASK-07",
-    "title": "Integrate gated v2 and prove deterministic recovery",
+    "title": "Assemble and verify Wave 1 on master",
     "category": "assembly",
     "milestone": "M7",
-    "owner": "shared",
+    "owner": "codex",
     "execution": "host_only",
-    "flows": ["FLOW-1", "FLOW-2", "FLOW-3"],
-    "dependencies": ["TASK-05", "TASK-06"],
+    "flows": [
+      "FLOW-1",
+      "FLOW-2",
+      "FLOW-3"
+    ],
+    "dependencies": [
+      "TASK-06"
+    ],
     "specFilePath": ".agent/tasks/TASK-07.json",
+    "passes": false
+  },
+  {
+    "id": "TASK-C1",
+    "title": "Generate reviewed banks, train theme LoRAs and produce pairs",
+    "category": "integration",
+    "milestone": "C1",
+    "owner": "codex",
+    "execution": "host_only",
+    "flows": [
+      "FLOW-1",
+      "FLOW-3"
+    ],
+    "dependencies": [
+      "TASK-07"
+    ],
+    "specFilePath": ".agent/tasks/TASK-C1.json",
+    "passes": false
+  },
+  {
+    "id": "TASK-C2",
+    "title": "Evaluate the themed student and decide promotion",
+    "category": "integration",
+    "milestone": "C2",
+    "owner": "codex",
+    "execution": "host_only",
+    "flows": [
+      "FLOW-1",
+      "FLOW-3"
+    ],
+    "dependencies": [
+      "TASK-C1"
+    ],
+    "specFilePath": ".agent/tasks/TASK-C2.json",
+    "passes": false
+  },
+  {
+    "id": "TASK-C3",
+    "title": "Forge and hand off reviewed original gallery candidates",
+    "category": "e2e",
+    "milestone": "C3",
+    "owner": "codex",
+    "execution": "host_only",
+    "flows": [
+      "FLOW-1",
+      "FLOW-2",
+      "FLOW-3"
+    ],
+    "dependencies": [
+      "TASK-C2"
+    ],
+    "specFilePath": ".agent/tasks/TASK-C3.json",
     "passes": false
   }
 ]

@@ -1,57 +1,63 @@
 {
   "id": "TASK-06",
-  "title": "Distill and validate a compact ONNX student on approved host compute",
+  "title": "Prepare themed student and sprite pipeline on CPU",
   "category": "integration",
   "milestone": "M6",
   "owner": "codex",
   "execution": "host_only",
   "flows": [
     "FLOW-1",
+    "FLOW-2",
     "FLOW-3"
   ],
   "dependencies": [
-    "TASK-03"
+    "TASK-05"
   ],
   "prerequisites": [
-    "P-6"
+    "P-5"
   ],
   "writeScope": [
-    "ml/"
+    "ml",
+    "tests",
+    "docs",
+    "AI_MEMORY.md",
+    ".agent/tasks/TASK-06.json",
+    ".agent/tasks.json",
+    "graphify-out"
   ],
-  "description": "Create modular Google Colab training scripts and an operator runbook. Use cleared offline pairs only.",
+  "description": "Prepare themed student and sprite pipeline on CPU",
   "acceptanceCriteria": [
-    "Runbook covers Google AI Pro included 200 Colab Compute Units/month, L4/T4 authorization, google-colab-cli multi-file upload, exec, download, colab stop and session verification. Dry-run tests pass without allocating a GPU.",
-    "Report 5,000 cleaned, deduplicated pairs with disjoint splits, teacher and data provenance. Hold out portraits for LPIPS comparison and calibrate SSIM per preset.",
-    "ONNX checker and parity tests pass. Record actual parameter count, file bytes, digest, validation improvement vs v1 and no remaining session created by this job after an explicit colab stop."
+    "(ml scaffolding, CPU dry-run only): ml/model.py theme embedding (extend PresetFiLM conditioning: preset x theme) + fix border artifact: replace ALL implicit zero-pad 3x3 convs (intro, dwconv, up-convs, rgb_head) with explicit F.pad(mode=\"replicate\") + padding=0 (canvas pad already replicate; keep multiple-of-8); add border-row regression test (no coral/pink last-row on synthetic portraits). ml/themes/: exemplar-bank builder (SDXL-Lightning + CC0 bases, provenance manifest per sprite, human-curation checklist), per-theme LoRA configs, original mannequin templates (medieval chibi ~1:3, darkfantasy tall ~1:6). ml/forge.py CLI: mannequin + Canny T2I-Adapter + theme LoRA -> engine/export.py gates -> gallery-importable sprites; preflight extensions (exemplar provenance required, game-asset ban). Recalibrate promotion palette gate to v1_baseline-0.02 on same held-out split; log exact number. Gate: preflight PASS on smoke config, border-row test PASS, pytest -W error. NO GPU in this task."
   ],
   "steps": [
     {
       "step": 1,
-      "description": "Check host dependencies",
-      "details": "Verify google-colab-cli version and Google AI Pro included compute availability. Confirm no additional quota is required before allocation. Gate sources, teachers, T2I-Adapter and LPIPS lineage against docs/ARCHITECTURE.md.",
+      "description": "Trace model, training, pair generation and ONNX callers",
+      "details": "Trace model, training, pair generation and ONNX callers. Test edge behavior with a nonzero residual.",
       "pass": false
     },
     {
       "step": 2,
-      "description": "Build modular scripts",
-      "details": "Prepare ml/gen_pairs.py, ml/train_student.py and ml/export_onnx.py with dry-run tests. Share the v1 engine. Generate structured pairs, project targets and remove leakage.",
+      "description": "Build locally testable provenance checks, original templates and forge path",
+      "details": "Build locally testable provenance checks, original templates and forge path. Verify refusal of unsafe inputs.",
       "pass": false
     },
     {
       "step": 3,
-      "description": "Train and measure",
-      "details": "Run host google-colab-cli with explicit multi-file upload. Distill width-24 NAFNet-Small with Oklab-L1, LPIPS, PatchGAN, Sobel and STE-Palette. Compare held-out portrait LPIPS to v1.",
-      "pass": false
-    },
-    {
-      "step": 4,
-      "description": "Export and clean up",
-      "details": "Check opset ≥14, FP16 convolutions with FP32 LayerNorm and RGB head, onnx.checker.check_model and runtime parity. Download outside Git. In finally cleanup run colab stop even on errors, then verify with colab sessions that the owned VM is gone.",
+      "description": "Measure v1 on the identical held-out split and record full precision",
+      "details": "Measure v1 on the identical held-out split and record full precision. Run smoke preflight, CPU export and Python gates.",
       "pass": false
     }
   ],
-  "technicalNotes": [
-    "Host only. Never launch from Ralph. Source research Data §§4–6. M6 can run alongside live verification."
+  "preservationRules": [
+    "1. Five export invariants + SSIM_FLOORS byte-exact: avatar 0.8276064572765718, icon 0.8944220200894524, scene 0.8044620169399483. No change without logged empirical fixtures.",
+    "2. License firewall: MIT/Apache-2.0/BSD/CC0/verified OpenRAIL++-M; Open Images CC-BY-2.0 per-image evidence. BANNED: Eastward/Blasphemous assets or screenshots-as-training-data, Danbooru-lineage detectors, InsightFace/InstantID, plus existing banned list (RMBG, AnimeGAN, WuZongWei6, FFHQ, CelebA, ImageNet, nerijs/pixel-art-xl).",
+    "3. STUDENT_PIN stays None until Phase C promotion gate passes. models/ and work/ never committed. No paid APIs.",
+    "4. ALL orientations accepted: EXIF 1–8 auto-orient, landscape/portrait/square/panorama never rejected for shape; no silent cropping — scene default framing=contain on parchment.",
+    "5. git pull --rebase before work. One conventional commit per task. Codex = Sole Merge Manager; owns engine/api/ml/contracts/tests/assets/palettes/docs/.agent; NEVER edits web/ or assets/predefined-avatars/ (Antigravity lane, Wave 2).",
+    "6. Dark Fantasy theme: religious iconography + gothic blood accents permitted (CTO grant A12); Medieval Era: warm painterly. Original art only, style-inspired, no game characters recreated."
   ],
-  "estimatedComplexity": "high"
+  "technicalNotes": [
+    "Read .agent/PROMPT.md and follow $ponytail and $graphify before source. Preserve tests, validation, error handling, security, accessibility, smoke, visual review and end-to-end gates."
+  ]
 }
