@@ -45,7 +45,7 @@ describe('presets and OpenAPI rules', () => {
       remove_bg: true,
       face_crop: false,
       outline_mode: 'sel-out',
-      scale_factor: 8,
+      scale_factor: 4,
     });
   });
 
@@ -60,7 +60,7 @@ describe('presets and OpenAPI rules', () => {
       ).toBe('Adaptive Oklab K-Means');
       expect(
         normalizeParamsForPreset('scene', {
-          ...createDefaultParams('avatar'),
+          ...createDefaultParams('scene'),
           palette_id: restricted,
           max_colors: 16,
         }).palette_id,
@@ -75,13 +75,43 @@ describe('presets and OpenAPI rules', () => {
       max_colors: 16,
     });
     expect(next.palette_id).toBe('DuoKhata-32');
-    expect(next.max_colors).toBe(24);
+    expect(next.max_colors).toBe(32);
     expect(next.grid_size).toBe('256x144');
     expect(next.remove_bg).toBe(false);
     expect(next.face_crop).toBe(false);
     expect(next.outline_mode).toBe('none');
+    expect(next.scale_factor).toBe(4);
     expect(clampMaxColorsForPalette('scene', 'Adaptive Oklab K-Means', 64)).toBe(64);
     expect(clampMaxColorsForPalette('scene', 'DuoKhata-32', 64)).toBe(32);
+  });
+
+  it('resets to spec defaults across avatar -> scene -> avatar round-trip with zero carryover', () => {
+    const customAvatar = {
+      ...createDefaultParams('avatar'),
+      grid_size: '64x64' as const,
+      palette_id: 'DuoKhata-32' as const,
+      max_colors: 22,
+      scale_factor: 8 as const,
+    };
+    const scene = normalizeParamsForPreset('scene', customAvatar);
+    expect(scene).toEqual(createDefaultParams('scene'));
+    expect(scene.max_colors).toBe(32);
+    expect(scene.palette_id).toBe('DuoKhata-32');
+    expect(scene.scale_factor).toBe(4);
+
+    const customScene = {
+      ...scene,
+      grid_size: '320x180' as const,
+      palette_id: 'Adaptive Oklab K-Means' as const,
+      max_colors: 48,
+      dither_strength: 0.25,
+      scale_factor: 8 as const,
+    };
+    const avatarAgain = normalizeParamsForPreset('avatar', customScene);
+    expect(avatarAgain).toEqual(createDefaultParams('avatar'));
+    expect(avatarAgain.max_colors).toBe(16);
+    expect(avatarAgain.palette_id).toBe('Adaptive Oklab K-Means');
+    expect(avatarAgain.scale_factor).toBe(4);
   });
 
   it('builds exact multipart FormData keys and scalar encoding', () => {

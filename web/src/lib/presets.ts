@@ -125,6 +125,9 @@ export function normalizeParamsForPreset(
   preset: PresetId,
   prev: ConvertParams,
 ): ConvertParams {
+  if (prev.preset !== preset) {
+    return createDefaultParams(preset);
+  }
   const spec = PRESET_SPECS[preset];
   const palette_id = spec.palettes.includes(prev.palette_id)
     ? prev.palette_id
@@ -147,8 +150,8 @@ export function normalizeParamsForPreset(
     palette_id,
     max_colors,
     dither_strength,
-    remove_bg: spec.allowRemoveBg ? spec.defaultRemoveBg : false,
-    face_crop: spec.allowFaceCrop ? spec.defaultFaceCrop : false,
+    remove_bg: spec.allowRemoveBg ? prev.remove_bg : false,
+    face_crop: spec.allowFaceCrop ? prev.face_crop : false,
     outline_mode,
     scale_factor: SCALE_FACTORS.includes(prev.scale_factor) ? prev.scale_factor : 4,
   };
