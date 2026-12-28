@@ -41,10 +41,10 @@
     "2. License firewall: MIT/Apache-2.0/BSD/CC0/verified OpenRAIL++-M; Open Images CC-BY-2.0 per-image evidence. BANNED: Eastward/Blasphemous assets or screenshots-as-training-data, Danbooru-lineage detectors, InsightFace/InstantID, plus existing banned list (RMBG, AnimeGAN, WuZongWei6, FFHQ, CelebA, ImageNet, nerijs/pixel-art-xl).",
     "3. STUDENT_PIN stays None until Phase C promotion gate passes. models/ and work/ never committed. No paid APIs.",
     "4. ALL orientations accepted: EXIF 1–8 auto-orient, landscape/portrait/square/panorama never rejected for shape; no silent cropping — scene default framing=contain on parchment.",
-    "5. git pull --rebase before work. One conventional commit per task. Codex = Sole Merge Manager; owns engine/api/ml/contracts/tests/assets/palettes/docs/.agent; NEVER edits web/ or assets/predefined-avatars/ (Antigravity lane, Wave 2).",
+    "5. HOST-ONLY GIT: pull --rebase and push happen on the host before launch/after merge.\nInside the sandbox: NEVER git pull/push/rebase; work from local HEAD; one conventional\ncommit per task, staged by exact paths. Codex = Sole Merge Manager; owns engine/api/ml/contracts/tests/assets/palettes/docs/.agent; NEVER edits web/ or assets/predefined-avatars/ (Antigravity lane, Wave 2).",
     "6. Dark Fantasy theme: religious iconography + gothic blood accents permitted (CTO grant A12); Medieval Era: warm painterly. Original art only, style-inspired, no game characters recreated."
   ],
   "technicalNotes": [
-    "Read .agent/PROMPT.md and follow $ponytail and $graphify before source. Preserve tests, validation, error handling, security, accessibility, smoke, visual review and end-to-end gates."
+    "Read .agent/PROMPT.md and use its inlined discipline and read the graph before source. Preserve tests, validation, error handling, security, accessibility, smoke, visual review and end-to-end gates."
   ]
 }

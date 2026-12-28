@@ -53,7 +53,7 @@ flowchart LR
 
 ## Interface and quality
 
-Freeze OpenAPI 2.0.0 and response fixtures together. Keep /api/v1 paths and existing errors. TASK-02 specifies all wire fields. Both grid axes are 8 through 512 inclusive, area at most 262144. Exclude 513–519 despite the draft regex. Locked palettes use at most 32 swatches. Treat theme and palette as independent choices. Compare ungraded native and scaled bytes under equivalent framing, using explicit cover for legacy cropped scenes. Compare manifest fields after the required ID migration.
+Freeze OpenAPI 2.0.0 and response fixtures together. Keep /api/v1 paths and existing errors. TASK-02 specifies all wire fields. Check shape only with `^\d{1,3}x\d{1,3}$`. Parse decimal W and H, then enforce 8 <= W,H <= 512 and W*H <= 262144 numerically. Test 512x512 passes and 513 or 519 on either axis fails. Locked palettes use at most 32 swatches. Treat theme and palette as independent choices. Compare ungraded native and scaled bytes under equivalent framing, using explicit cover for legacy cropped scenes. Compare manifest fields after the required ID migration.
 
 Follow [SYSTEM_SPEC](../../docs/SYSTEM_SPEC.md) for all five export gates and shared SSIM calibration. Neural gate failure retries v1 once. Preserve validation, privacy, keyboard access, focus, contrast, announcements, reduced motion, live smoke and end-to-end coverage. No persistent uploads, private fixtures or training on user images. Every external input needs recorded rights and lineage.
 

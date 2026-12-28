@@ -23,12 +23,11 @@
     "docs/INPUT_MATRIX.md",
     "AI_MEMORY.md",
     ".agent/tasks/TASK-04.json",
-    ".agent/tasks.json",
-    "graphify-out"
+    ".agent/tasks.json"
   ],
   "description": "Harden image and multipart boundaries",
   "acceptanceCriteria": [
-    "(edge-case matrix — bulletproof inputs): tests/test_edge_cases.py covering: EXIF orientations 1–8 (auto-orient before framing, face-crop after); aspect ratios 1:8, 1:4, 1:1, 4:1, 8:1 at contain AND cover (contain keeps 100% of image, cover crops only by explicit request); 1x1 and sub-grid inputs upscale nearest; exactly 16777216 px passes / +1 px rejects 413; exactly 10485760 B passes / +1 B rejects 413; grayscale/palette/16-bit PNG, CMYK JPEG, progressive JPEG, interlaced PNG all decode to sRGB RGBA; APNG/GIF/WebP reject 415; truncated + magic-spoofed files reject 400; fully transparent + blank reject 422; icon without usable alpha + remove_bg=false rejects 422; duplicate/extra multipart fields reject 422; every WxH boundary 8, 512, 512x512, 513 rejects. Document accept/reject matrix in docs/INPUT_MATRIX.md. Gate: pytest -W error, ruff, mypy green; matrix has zero silent-crop paths."
+    "(edge-case matrix — bulletproof inputs): tests/test_edge_cases.py covering: EXIF orientations 1–8 (auto-orient before framing, face-crop after); aspect ratios 1:8, 1:4, 1:1, 4:1, 8:1 at contain AND cover (contain keeps 100% of image, cover crops only by explicit request); 1x1 and sub-grid inputs upscale nearest; exactly 16777216 px passes / +1 px rejects 413; exactly 10485760 B passes / +1 B rejects 413; grayscale/palette/16-bit PNG, CMYK JPEG, progressive JPEG, interlaced PNG all decode to sRGB RGBA; APNG/GIF/WebP reject 415; truncated + magic-spoofed files reject 400; fully transparent + blank reject 422; icon without usable alpha + remove_bg=false rejects 422; duplicate/extra multipart fields reject 422; 8 and 512 pass on either axis, 512x512 passes, 7, 513 and 519 reject on either axis. Document accept/reject matrix in docs/INPUT_MATRIX.md. Gate: pytest -W error, ruff, mypy green; matrix has zero silent-crop paths."
   ],
   "steps": [
     {
@@ -40,7 +39,7 @@
     {
       "step": 2,
       "description": "Use edge markers, valid padded files and exact pixel counts",
-      "details": "Use edge markers, valid padded files and exact pixel counts. Test 8 and 512 accepted, 7 and 513 rejected independently.",
+      "details": "Use edge markers, valid padded files and exact pixel counts. Check shape only with ^\\d{1,3}x\\d{1,3}$. Parse decimal W and H, then enforce 8 <= W,H <= 512 and W*H <= 262144 numerically. Test 512x512 passes and 513 or 519 on either axis fails.",
       "pass": false
     },
     {
@@ -55,10 +54,10 @@
     "2. License firewall: MIT/Apache-2.0/BSD/CC0/verified OpenRAIL++-M; Open Images CC-BY-2.0 per-image evidence. BANNED: Eastward/Blasphemous assets or screenshots-as-training-data, Danbooru-lineage detectors, InsightFace/InstantID, plus existing banned list (RMBG, AnimeGAN, WuZongWei6, FFHQ, CelebA, ImageNet, nerijs/pixel-art-xl).",
     "3. STUDENT_PIN stays None until Phase C promotion gate passes. models/ and work/ never committed. No paid APIs.",
     "4. ALL orientations accepted: EXIF 1–8 auto-orient, landscape/portrait/square/panorama never rejected for shape; no silent cropping — scene default framing=contain on parchment.",
-    "5. git pull --rebase before work. One conventional commit per task. Codex = Sole Merge Manager; owns engine/api/ml/contracts/tests/assets/palettes/docs/.agent; NEVER edits web/ or assets/predefined-avatars/ (Antigravity lane, Wave 2).",
+    "5. HOST-ONLY GIT: pull --rebase and push happen on the host before launch/after merge.\nInside the sandbox: NEVER git pull/push/rebase; work from local HEAD; one conventional\ncommit per task, staged by exact paths. Codex = Sole Merge Manager; owns engine/api/ml/contracts/tests/assets/palettes/docs/.agent; NEVER edits web/ or assets/predefined-avatars/ (Antigravity lane, Wave 2).",
     "6. Dark Fantasy theme: religious iconography + gothic blood accents permitted (CTO grant A12); Medieval Era: warm painterly. Original art only, style-inspired, no game characters recreated."
   ],
   "technicalNotes": [
-    "Read .agent/PROMPT.md and follow $ponytail and $graphify before source. Preserve tests, validation, error handling, security, accessibility, smoke, visual review and end-to-end gates."
+    "Read .agent/PROMPT.md and use its inlined discipline and read the graph before source. Preserve tests, validation, error handling, security, accessibility, smoke, visual review and end-to-end gates."
   ]
 }

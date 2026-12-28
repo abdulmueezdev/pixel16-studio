@@ -122,6 +122,8 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
 
 - V02 | Codex → both | TASK-02 | VERIFIED | OpenAPI 2.0.0, mocks and wire tests passed openapi-spec-validator, 129 pytest -W error, ruff and mypy (11 core, 13 ML). Migrated direct palette ID callers atomically and mapped historical catalog metadata without changing gallery IDs. Theme rendering follows in TASK-03. @ e4ad995
 
+- V02a | Codex → Ralph | sandbox directives | CHECKED | Host synced fd9261b with origin/master. For Ralph, the host performs §6 branch sync and graph rebuilds. Use local HEAD, inlined Ponytail discipline and read-only graph navigation. Verified 11 specs against the prompt with unchanged order and flags. Shape plus numeric checks accepted 512x512 and rejected 513 and 519 on either axis. pytest -W error tests/test_contract.py passed 4. TASK-03 remains next.
+
 ## 6. Sync protocol
 
 1. Read memory and graph before source. Check clean ownership, branch and upstream. Mandatory `git pull --rebase` before editing on the shared branch, then re-read changed memory and graph. On the initial local-only branch without upstream, record this exception and use local HEAD. No remote is configured at bootstrap. No unsolicited remote changes or pushes.
