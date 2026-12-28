@@ -83,9 +83,9 @@ describe('M7 telemetry and palette gating', () => {
     expect(screen.getByTestId('health-cap-v2')).toHaveAttribute('data-active', 'true');
   });
 
-  it('disables restricted reference palettes and shows avatar grid presets in ConvertControls', () => {
+  it('hides inapplicable controls and renders a single palette picker per preset', () => {
     const onPaletteChange = vi.fn();
-    render(
+    const { container, rerender } = render(
       <ConvertControls
         copy={COPY}
         params={createDefaultParams('avatar')}
@@ -101,26 +101,64 @@ describe('M7 telemetry and palette gating', () => {
       />,
     );
 
-    const select = screen.getByLabelText('Palette') as HTMLSelectElement;
-    const option = (val: string) =>
-      select.querySelector(`option[value="${val}"]`) as HTMLOptionElement;
-
-    expect(option('DuoKhata-32').disabled).toBe(false);
-    expect(option('Adaptive Oklab K-Means').disabled).toBe(false);
-    expect(option('Endesga 32').disabled).toBe(true);
-    expect(option('DawnBringer 32').disabled).toBe(true);
-    expect(option('Sweetie 16').disabled).toBe(true);
+    expect(container.querySelector('#palette-select')).toBeNull();
+    expect(container.querySelector('#dither-range')).toBeNull();
+    expect(container.querySelector('#face-crop-switch')).not.toBeNull();
+    expect(container.querySelector('#remove-bg-switch')).not.toBeNull();
+    expect(container.querySelector('#sel-out-switch')).not.toBeNull();
+    expect(screen.queryByText(/Endesga|DawnBringer|Sweetie/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '32×32 Mini' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '48×48 Standard' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
     expect(screen.getByRole('button', { name: '64×64 Detailed' })).toBeInTheDocument();
-    expect(screen.getByTestId('palette-quick-adaptive')).toHaveAttribute('aria-pressed', 'true');
-    screen.getByTestId('palette-quick-duokhata').click();
+    expect(screen.getByTestId('palette-option-adaptive')).toHaveAttribute('aria-pressed', 'true');
+    screen.getByTestId('palette-option-duokhata').click();
     expect(onPaletteChange).toHaveBeenCalledWith('DuoKhata-32');
     expect(screen.getByText(/Face crop: On/i)).toBeInTheDocument();
     expect(screen.getByText(/Cutout: On/i)).toBeInTheDocument();
+
+    rerender(
+      <ConvertControls
+        copy={COPY}
+        params={createDefaultParams('icon')}
+        palettes={getBundledPalettes().palettes}
+        health={{ yunet: true, cutout: true, nafnet_student_v2: false }}
+        apiMode="live"
+        hasFile={true}
+        isConverting={false}
+        onPresetChange={vi.fn()}
+        onParamsChange={vi.fn()}
+        onPaletteChange={onPaletteChange}
+        onConvert={vi.fn()}
+      />,
+    );
+    expect(container.querySelector('#face-crop-switch')).toBeNull();
+    expect(container.querySelector('#sel-out-switch')).toBeNull();
+    expect(container.querySelector('#dither-range')).toBeNull();
+    expect(container.querySelector('#remove-bg-switch')).not.toBeNull();
+    expect(screen.getByText('Studio 32')).toBeInTheDocument();
+
+    rerender(
+      <ConvertControls
+        copy={COPY}
+        params={createDefaultParams('scene')}
+        palettes={getBundledPalettes().palettes}
+        health={{ yunet: true, cutout: true, nafnet_student_v2: false }}
+        apiMode="live"
+        hasFile={true}
+        isConverting={false}
+        onPresetChange={vi.fn()}
+        onParamsChange={vi.fn()}
+        onPaletteChange={onPaletteChange}
+        onConvert={vi.fn()}
+      />,
+    );
+    expect(container.querySelector('#face-crop-switch')).toBeNull();
+    expect(container.querySelector('#remove-bg-switch')).toBeNull();
+    expect(container.querySelector('#sel-out-switch')).toBeNull();
+    expect(container.querySelector('#dither-range')).not.toBeNull();
   });
 
   it('uses solid backdrop on opaque scenes and shows crop hint when aspect differs from 16:9', () => {

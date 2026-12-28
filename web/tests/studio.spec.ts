@@ -77,32 +77,27 @@ test('mock mode converts all presets, enforces integer zoom, and downloads expor
   expect(dlManifest.suggestedFilename()).toMatch(/manifest\.json$/);
 
   await page.getByRole('button', { name: 'UI Icon' }).click();
-  await expect(page.locator('#dither-range')).toBeDisabled();
-  const faceCropSwitch = page.getByRole('switch', { name: 'Smart face crop' });
-  await expect(faceCropSwitch).toHaveAttribute('aria-disabled', 'true');
-  await expect(faceCropSwitch).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('#dither-range')).toHaveCount(0);
+  await expect(page.locator('#face-crop-switch')).toHaveCount(0);
+  await expect(page.locator('#sel-out-switch')).toHaveCount(0);
+  await expect(page.locator('#palette-select')).toHaveCount(0);
   await page.getByRole('button', { name: /Convert to 16-Bit/i }).click();
   await expect(page.getByAltText('Converted icon sprite 16x16')).toBeVisible();
 
   await page.getByRole('button', { name: 'Avatar', exact: true }).click();
-  for (const restricted of ['Endesga 32', 'DawnBringer 32', 'Sweetie 16']) {
-    expect(
-      await page.locator(`#palette-select option[value="${restricted}"]`).isDisabled(),
-    ).toBe(true);
-  }
-  expect(
-    await page.locator('#palette-select option[value="DuoKhata-32"]').isDisabled(),
-  ).toBe(false);
-  expect(
-    await page.locator('#palette-select option[value="Adaptive Oklab K-Means"]').isDisabled(),
-  ).toBe(false);
+  await expect(page.locator('#palette-select')).toHaveCount(0);
+  await expect(page.getByTestId('palette-option-adaptive')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('palette-option-duokhata')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText(/Endesga|DawnBringer|Sweetie/i)).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Scene Banner' }).click();
-  for (const restricted of ['Endesga 32', 'DawnBringer 32', 'Sweetie 16']) {
-    expect(
-      await page.locator(`#palette-select option[value="${restricted}"]`).isDisabled(),
-    ).toBe(true);
-  }
+  await expect(page.locator('#dither-range')).toBeVisible();
+  await expect(page.locator('#face-crop-switch')).toHaveCount(0);
+  await expect(page.locator('#remove-bg-switch')).toHaveCount(0);
+  await expect(page.locator('#sel-out-switch')).toHaveCount(0);
+  await expect(page.locator('#palette-select')).toHaveCount(0);
+  await expect(page.getByTestId('palette-option-duokhata')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText(/Endesga|DawnBringer|Sweetie/i)).toHaveCount(0);
   await page.getByRole('button', { name: /Convert to 16-Bit/i }).click();
   await expect(page.getByAltText('Converted scene sprite 256x144')).toBeVisible();
 
