@@ -46,10 +46,11 @@ describe('Pixel16 Studio App', () => {
     await user.click(screen.getByRole('tab', { name: 'Choose an avatar' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('radio', { name: /Chai Kulhad/i })).toBeInTheDocument();
+      expect(screen.getAllByRole('radio')).toHaveLength(6);
     });
+    expect(screen.getByRole('radio', { name: 'Chai Kulhad' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('radio', { name: /Dhaba Lantern/i }));
+    await user.click(screen.getByRole('radio', { name: 'Dhaba Lantern' }));
     await user.click(screen.getByRole('button', { name: /Use as Avatar/i }));
 
     expect(onConfirm).toHaveBeenCalledWith(

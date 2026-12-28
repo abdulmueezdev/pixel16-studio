@@ -50,7 +50,7 @@ export function StudioHeader({
 
         <div className="flex shrink-0 items-center gap-2">
           <div
-            className="inline-flex border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)]"
+            className="inline-flex gap-1.5"
             role="group"
             aria-label="Service mode"
           >
@@ -59,10 +59,10 @@ export function StudioHeader({
               aria-pressed={apiMode === 'mock'}
               onClick={() => onApiModeChange('mock')}
               className={cn(
-                'min-h-11 px-3 text-sm font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
+                'min-h-11 min-w-11 border-2 border-[var(--ink-midnight)] px-3 text-sm font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
                 apiMode === 'mock'
                   ? 'bg-[var(--accent-gold)] text-[var(--ink-midnight)]'
-                  : 'text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
+                  : 'bg-[var(--surface-linen)] text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
               )}
             >
               {copy.modeMock}
@@ -72,10 +72,10 @@ export function StudioHeader({
               aria-pressed={apiMode === 'live'}
               onClick={() => onApiModeChange('live')}
               className={cn(
-                'min-h-11 px-3 text-sm font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
+                'min-h-11 min-w-11 border-2 border-[var(--ink-midnight)] px-3 text-sm font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
                 apiMode === 'live'
                   ? 'bg-[var(--ink-midnight)] text-[var(--surface-cream)]'
-                  : 'text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
+                  : 'bg-[var(--surface-linen)] text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
               )}
             >
               {copy.modeLive}

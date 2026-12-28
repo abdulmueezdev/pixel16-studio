@@ -126,7 +126,7 @@ export function StageOutputDetails({
           </div>
 
           <div
-            className="inline-flex shrink-0 border-2 border-[var(--ink-midnight)]"
+            className="inline-flex shrink-0 gap-1.5"
             role="group"
             aria-label={copy.badgeToggleLabel}
           >
@@ -137,7 +137,7 @@ export function StageOutputDetails({
                 aria-pressed={badge === option}
                 onClick={() => onBadgeChange(option)}
                 className={cn(
-                  'min-h-11 px-3 text-xs font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)]',
+                  'min-h-11 border-2 border-[var(--ink-midnight)] px-3 text-xs font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)]',
                   badge === option
                     ? 'bg-[var(--ink-midnight)] text-[var(--surface-cream)]'
                     : 'bg-[var(--surface-cream)] text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',

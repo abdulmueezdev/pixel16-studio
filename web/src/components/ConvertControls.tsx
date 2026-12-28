@@ -145,19 +145,26 @@ export function ConvertControls({
         </p>
 
         {activeSwatches.length > 0 && (
-          <div
-            className="grid grid-cols-8 gap-0.5 border-2 border-[var(--ink-midnight)] bg-[var(--ink-midnight)] p-0.5 sm:grid-cols-16"
+          <ul
+            className="grid max-h-36 grid-cols-2 gap-1 overflow-y-auto border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] p-1.5"
             aria-label={`${formatPaletteLabel(params.palette_id)} swatches`}
           >
             {activeSwatches.map((hex) => (
-              <span
+              <li
                 key={hex}
-                title={hex}
-                className="block aspect-square w-full"
-                style={{ backgroundColor: hex }}
-              />
+                className="flex items-center gap-1.5 border border-[var(--ink-midnight)] bg-[var(--surface-cream)] px-1.5 py-0.5"
+              >
+                <span
+                  aria-hidden="true"
+                  className="block size-3.5 shrink-0 border border-[var(--ink-midnight)]"
+                  style={{ backgroundColor: hex }}
+                />
+                <span className="font-pixel-badge tabular-nums text-[11px] font-semibold text-[var(--ink-midnight)]">
+                  {hex}
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </fieldset>
       </div>

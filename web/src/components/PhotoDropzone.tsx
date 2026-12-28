@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent } from 'react';
+import { useState, type DragEvent } from 'react';
 import { cn } from '../lib/cn';
 import type { CopyBundle } from '../lib/i18n';
 
@@ -25,7 +25,6 @@ export function PhotoDropzone({
   onSelectFile,
   onClearFile,
 }: PhotoDropzoneProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
@@ -41,13 +40,6 @@ export function PhotoDropzone({
 
   return (
     <div className="space-y-2">
-      <label
-        htmlFor="photo-upload"
-        className="block text-sm font-bold text-[var(--ink-midnight)]"
-      >
-        {copy.uploadLabel}
-      </label>
-
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -56,35 +48,32 @@ export function PhotoDropzone({
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
         className={cn(
-          'flex flex-col gap-3 border-2 border-dashed border-[var(--ink-midnight)] p-3',
+          'flex flex-col gap-2 border-2 border-dashed border-[var(--ink-midnight)] p-3 sm:flex-row sm:items-center sm:justify-between',
           dragging ? 'bg-[var(--accent-gold-soft)]' : 'bg-[var(--surface-linen)]',
         )}
       >
-        <input
-          ref={inputRef}
-          id="photo-upload"
-          type="file"
-          accept="image/png,image/jpeg"
-          aria-describedby={errorId ? `photo-upload-hint ${errorId}` : 'photo-upload-hint'}
-          aria-invalid={fileError ? true : undefined}
-          onChange={(e) => {
-            const chosen = e.target.files?.[0];
-            if (chosen) {
-              onSelectFile(chosen);
-            }
-            e.target.value = '';
-          }}
-          className="sr-only"
-        />
-
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="pixel-press min-h-11 border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] px-3 text-sm font-semibold text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-linen)]"
+          <input
+            id="photo-upload"
+            type="file"
+            accept="image/png,image/jpeg"
+            aria-describedby={errorId ? `photo-upload-hint ${errorId}` : 'photo-upload-hint'}
+            aria-invalid={fileError ? true : undefined}
+            onChange={(e) => {
+              const chosen = e.target.files?.[0];
+              if (chosen) {
+                onSelectFile(chosen);
+              }
+              e.target.value = '';
+            }}
+            className="peer sr-only"
+          />
+          <label
+            htmlFor="photo-upload"
+            className="pixel-press inline-flex min-h-11 cursor-pointer items-center border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] px-3 text-sm font-semibold text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)] peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--ink-midnight)] peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[var(--surface-linen)]"
           >
             {copy.uploadButton}
-          </button>
+          </label>
 
           {file && (
             <button
@@ -97,25 +86,30 @@ export function PhotoDropzone({
           )}
         </div>
 
-        <p id="photo-upload-hint" className="text-pretty text-xs text-[var(--ink-muted)]">
-          {dragging ? copy.uploadDropActive : copy.uploadHint}
-        </p>
-
-        {file && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t-2 border-[var(--ink-midnight)] pt-2 text-xs text-[var(--ink-midnight)]">
-            <span className="max-w-full truncate font-semibold" title={file.name}>
-              {file.name}
-            </span>
-            <span className="tabular-nums text-[var(--ink-muted)]">
-              {formatBytes(file.size)}
-            </span>
-            {fileDimensions && (
+        <div className="min-w-0 flex-1 sm:text-end">
+          {file ? (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--ink-midnight)] sm:justify-end">
+              <span className="max-w-full truncate font-semibold">{file.name}</span>
               <span className="tabular-nums text-[var(--ink-muted)]">
-                {fileDimensions.width}x{fileDimensions.height} px
+                {formatBytes(file.size)}
               </span>
-            )}
-          </div>
-        )}
+              {fileDimensions && (
+                <span className="tabular-nums text-[var(--ink-muted)]">
+                  {fileDimensions.width}×{fileDimensions.height} px
+                </span>
+              )}
+            </div>
+          ) : (
+            <p id="photo-upload-hint" className="text-pretty text-xs text-[var(--ink-muted)]">
+              {dragging ? copy.uploadDropActive : copy.uploadHint}
+            </p>
+          )}
+          {file && (
+            <p id="photo-upload-hint" className="sr-only">
+              {copy.uploadHint}
+            </p>
+          )}
+        </div>
       </div>
 
       {fileError && (

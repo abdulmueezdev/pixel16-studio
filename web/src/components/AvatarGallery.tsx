@@ -1,5 +1,3 @@
-import { Radio } from '@base-ui/react/radio';
-import { RadioGroup } from '@base-ui/react/radio-group';
 import type { ApiClientError } from '../lib/api';
 import { cn } from '../lib/cn';
 import { formatPaletteLabel, type CopyBundle } from '../lib/i18n';
@@ -109,59 +107,82 @@ export function AvatarGallery({
 
       {!loading && !error && avatars.length > 0 && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <RadioGroup
-            aria-label={copy.galleryHeading}
-            value={selectedId ?? ''}
-            onValueChange={(val) => onSelectId(String(val))}
-            className="grid grid-cols-2 gap-3 sm:grid-cols-3"
-          >
+          <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <legend className="sr-only">{copy.galleryHeading}</legend>
             {avatars.map((avatar) => {
               const size = parseGridSize(avatar.grid_size);
               const cardScale = size.width === 48 ? 2 : 3;
               const px = size.width * cardScale;
               const isSelected = avatar.id === selectedId;
+              const nameId = `avatar-name-${avatar.id}`;
+              const metaId = `avatar-meta-${avatar.id}`;
               return (
-                <Radio.Root
-                  key={avatar.id}
-                  value={avatar.id}
-                  className={cn(
-                    'flex min-h-11 cursor-pointer flex-col items-start gap-2 border-2 border-[var(--ink-midnight)] p-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
-                    isSelected
-                      ? 'pixel-shadow-sm bg-[var(--accent-gold-soft)]'
-                      : 'bg-[var(--surface-cream)] hover:bg-[var(--surface-linen)]',
-                  )}
-                >
-                  <div className="flex w-full items-center justify-center border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] p-2">
-                    <img
-                      src={avatar.asset_url}
-                      alt={avatar.name}
-                      width={px}
-                      height={px}
-                      style={{ width: `${px}px`, height: `${px}px` }}
-                      className="pixel-art max-w-none"
-                    />
-                  </div>
-                  <div className="w-full min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-bold text-[var(--ink-midnight)]">
-                        {avatar.name}
-                      </span>
-                      {isSelected && (
-                        <span className="font-pixel-badge shrink-0 border border-[var(--ink-midnight)] bg-[var(--ink-midnight)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--surface-cream)]">
-                          {copy.gallerySelected}
-                        </span>
-                      )}
+                <div key={avatar.id} className="relative">
+                  <input
+                    id={`avatar-radio-${avatar.id}`}
+                    type="radio"
+                    name="predefined-avatar"
+                    value={avatar.id}
+                    checked={isSelected}
+                    aria-labelledby={nameId}
+                    aria-describedby={metaId}
+                    onChange={() => onSelectId(avatar.id)}
+                    className="peer sr-only"
+                  />
+                  <label
+                    htmlFor={`avatar-radio-${avatar.id}`}
+                    className={cn(
+                      'flex h-full min-h-11 cursor-pointer flex-col items-start gap-2 border-2 border-[var(--ink-midnight)] p-3 text-start peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--ink-midnight)] peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[var(--surface-cream)]',
+                      isSelected
+                        ? 'pixel-shadow-sm bg-[var(--accent-gold-soft)]'
+                        : 'bg-[var(--surface-cream)] hover:bg-[var(--surface-linen)]',
+                    )}
+                  >
+                    <div className="flex w-full items-center justify-center border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] p-2">
+                      <img
+                        src={avatar.asset_url}
+                        alt=""
+                        width={px}
+                        height={px}
+                        style={{ width: `${px}px`, height: `${px}px` }}
+                        className="pixel-art max-w-none"
+                      />
                     </div>
-                    <p className="font-pixel-badge tabular-nums text-xs text-[var(--ink-muted)]">
-                      {avatar.grid_size} · {formatPaletteLabel(avatar.palette)}
-                    </p>
-                  </div>
-                </Radio.Root>
+                    <div className="w-full min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          id={nameId}
+                          className="truncate text-sm font-bold text-[var(--ink-midnight)]"
+                        >
+                          {avatar.name}
+                        </span>
+                        {isSelected && (
+                          <span
+                            aria-hidden="true"
+                            className="font-pixel-badge shrink-0 border border-[var(--ink-midnight)] bg-[var(--ink-midnight)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--surface-cream)]"
+                          >
+                            {copy.gallerySelected}
+                          </span>
+                        )}
+                      </div>
+                      <p
+                        id={metaId}
+                        className="font-pixel-badge tabular-nums flex flex-wrap gap-x-2 text-xs text-[var(--ink-muted)]"
+                      >
+                        <span>{avatar.grid_size}</span>
+                        <span>{formatPaletteLabel(avatar.palette)}</span>
+                      </p>
+                    </div>
+                  </label>
+                </div>
               );
             })}
-          </RadioGroup>
+          </fieldset>
 
-          <aside className="pixel-shadow flex flex-col justify-between gap-4 border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] p-4">
+          <aside
+            aria-label="Selected avatar preview"
+            className="pixel-shadow flex flex-col justify-between gap-4 border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] p-4"
+          >
             {selectedAvatar ? (
               <>
                 <div className="space-y-3">
@@ -199,7 +220,11 @@ export function AvatarGallery({
                     <span className="text-xs font-bold text-[var(--ink-muted)]">
                       {copy.badgeToggleLabel}
                     </span>
-                    <div className="inline-flex border-2 border-[var(--ink-midnight)]" role="group" aria-label={copy.badgeToggleLabel}>
+                    <div
+                      className="inline-flex gap-1.5"
+                      role="group"
+                      aria-label={copy.badgeToggleLabel}
+                    >
                       {(['none', 'parchment'] as const).map((option) => (
                         <button
                           key={option}
@@ -207,7 +232,7 @@ export function AvatarGallery({
                           aria-pressed={badge === option}
                           onClick={() => onBadgeChange(option)}
                           className={cn(
-                            'min-h-11 px-3 text-xs font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)]',
+                            'min-h-11 border-2 border-[var(--ink-midnight)] px-3 text-xs font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)]',
                             badge === option
                               ? 'bg-[var(--ink-midnight)] text-[var(--surface-cream)]'
                               : 'bg-[var(--surface-cream)] text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',

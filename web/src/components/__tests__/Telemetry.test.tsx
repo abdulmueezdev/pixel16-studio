@@ -139,6 +139,7 @@ describe('M7 telemetry and palette gating', () => {
     expect(container.querySelector('#dither-range')).toBeNull();
     expect(container.querySelector('#remove-bg-switch')).not.toBeNull();
     expect(screen.getByText('Studio 32')).toBeInTheDocument();
+    expect(screen.getByText('#0E1326')).toBeInTheDocument();
 
     rerender(
       <ConvertControls

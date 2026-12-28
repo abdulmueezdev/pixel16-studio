@@ -113,7 +113,7 @@ export function PixelStage({
       <div className="mb-4 flex flex-col gap-3 border-b-2 border-[var(--ink-midnight)] pb-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold text-[var(--ink-muted)]">{copy.zoomLabel}</span>
-          <div className="inline-flex border-2 border-[var(--ink-midnight)]" role="group" aria-label={copy.zoomLabel}>
+          <div className="inline-flex flex-wrap gap-1.5" role="group" aria-label={copy.zoomLabel}>
             {ZOOM_OPTIONS.map((z) => {
               const active = zoom === z;
               const label = z === 'fit' ? 'Fit' : `${z}x`;
@@ -124,7 +124,7 @@ export function PixelStage({
                   aria-pressed={active}
                   onClick={() => onZoomChange(z)}
                   className={cn(
-                    'min-h-11 min-w-11 px-2 text-sm font-semibold tabular-nums focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
+                    'min-h-11 min-w-11 border-2 border-[var(--ink-midnight)] px-2 text-sm font-semibold tabular-nums focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
                     active
                       ? 'bg-[var(--ink-midnight)] text-[var(--surface-cream)]'
                       : 'bg-[var(--surface-cream)] text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
@@ -139,7 +139,7 @@ export function PixelStage({
 
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold text-[var(--ink-muted)]">{copy.matteLabel}</span>
-          <div className="inline-flex border-2 border-[var(--ink-midnight)]" role="group" aria-label={copy.matteLabel}>
+          <div className="inline-flex gap-1.5" role="group" aria-label={copy.matteLabel}>
             {(['cream', 'midnight'] as const).map((option) => {
               const active = matte === option;
               return (
@@ -149,7 +149,7 @@ export function PixelStage({
                   aria-pressed={active}
                   onClick={() => onMatteChange(option)}
                   className={cn(
-                    'min-h-11 px-3 text-sm font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
+                    'min-h-11 border-2 border-[var(--ink-midnight)] px-3 text-sm font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
                     active
                       ? 'bg-[var(--ink-midnight)] text-[var(--surface-cream)]'
                       : 'bg-[var(--surface-cream)] text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',

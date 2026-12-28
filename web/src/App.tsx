@@ -335,14 +335,14 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
             }}
             className="flex flex-col gap-5"
           >
-            <Tabs.List className="grid grid-cols-2 border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] sm:inline-grid sm:w-fit">
+            <Tabs.List className="grid grid-cols-2 gap-1.5 sm:inline-grid sm:w-fit">
               <Tabs.Tab
                 value="convert"
                 className={cn(
-                  'min-h-12 px-4 text-sm font-bold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
+                  'min-h-12 border-2 border-[var(--ink-midnight)] px-4 text-sm font-bold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
                   activeTab === 'convert'
                     ? 'bg-[var(--ink-midnight)] text-[var(--surface-cream)]'
-                    : 'text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
+                    : 'bg-[var(--surface-linen)] text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
                 )}
               >
                 {copy.tabConvert}
@@ -350,10 +350,10 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
               <Tabs.Tab
                 value="gallery"
                 className={cn(
-                  'min-h-12 border-s-2 border-[var(--ink-midnight)] px-4 text-sm font-bold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
+                  'min-h-12 border-2 border-[var(--ink-midnight)] px-4 text-sm font-bold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
                   activeTab === 'gallery'
                     ? 'bg-[var(--ink-midnight)] text-[var(--surface-cream)]'
-                    : 'text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
+                    : 'bg-[var(--surface-linen)] text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
                 )}
               >
                 {copy.tabGallery}

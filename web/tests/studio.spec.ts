@@ -99,7 +99,17 @@ test('mock mode converts all presets, enforces integer zoom, and downloads expor
   await expect(page.getByTestId('palette-option-duokhata')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText(/Endesga|DawnBringer|Sweetie/i)).toHaveCount(0);
   await page.getByRole('button', { name: /Convert to 16-Bit/i }).click();
-  await expect(page.getByAltText('Converted scene sprite 256x144')).toBeVisible();
+  const sceneImg = page.getByAltText('Converted scene sprite 256x144');
+  await expect(sceneImg).toBeVisible();
+
+  await zoomGroup.getByRole('button', { name: '8x', exact: true }).click();
+  const clipCheck = await sceneImg.evaluate((el) => {
+    const box = el.parentElement!;
+    const boxRect = box.getBoundingClientRect();
+    const imgRect = el.getBoundingClientRect();
+    return Math.round(boxRect.left - imgRect.left);
+  });
+  expect(clipCheck).toBeLessThanOrEqual(2);
 
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
@@ -119,22 +129,26 @@ test('gallery selects predefined avatar by keyboard without calling convert', as
   await page.getByRole('tab', { name: 'Choose an avatar' }).click();
 
   for (const avatar of catalog.avatars) {
-    const img = page.getByAltText(avatar.name, { exact: true });
+    const img = page.locator(`label[for="avatar-radio-${avatar.id}"] img`);
     await expect(img).toBeVisible();
+    await expect(img).toHaveAttribute('alt', '');
     const complete = await img.evaluate(
       (el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth > 0,
     );
     expect(complete).toBe(true);
   }
 
+  await expect(page.getByRole('radio')).toHaveCount(6);
+  const teapotRadio = page.getByRole('radio', { name: 'Copper Teapot', exact: true });
+  await expect(teapotRadio).toBeVisible();
   await expect(
-    page.getByRole('radio', { name: /Copper Teapot/i }),
+    page.locator('label[for="avatar-radio-dhaba-teapot"]'),
   ).toContainText('Studio 32');
 
-  const firstRadio = page.getByRole('radio', { name: /Chai Kulhad/i });
+  const firstRadio = page.getByRole('radio', { name: 'Chai Kulhad', exact: true });
   await firstRadio.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('radio', { name: /Dhaba Lantern/i })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Dhaba Lantern', exact: true })).toBeChecked();
 
   await page.getByRole('button', { name: /Use as Avatar/i }).click();
   await expect(page.getByText(/ID: lantern/)).toBeVisible();
@@ -193,7 +207,7 @@ test('EN layout across 320px, 640px, 768px, and 1280px has no overflow and >=44p
   await expect(page.getByRole('button', { name: 'اردو' })).toHaveCount(0);
 
   const smallButtons = await page.evaluate(() => {
-    const els = Array.from(document.querySelectorAll('button, [role="tab"]'));
+    const els = Array.from(document.querySelectorAll('button, [role="tab"], label[for="photo-upload"]'));
     return els
       .map((el) => {
         const r = el.getBoundingClientRect();
@@ -202,6 +216,28 @@ test('EN layout across 320px, 640px, 768px, and 1280px has no overflow and >=44p
       .filter((b) => b.w > 0 && b.h > 0 && (b.w < 43 || b.h < 43));
   });
   expect(smallButtons).toEqual([]);
+
+  const dropzoneButtons = await page.locator('[aria-label="Source image upload"] button, [aria-label="Source image upload"] input[type="file"]').count();
+  expect(dropzoneButtons).toBe(1);
+
+  const touchingGroups = await page.evaluate(() => {
+    const groups = Array.from(document.querySelectorAll('[role="group"], [role="tablist"]'));
+    const bad: string[] = [];
+    for (const g of groups) {
+      const items = Array.from(g.querySelectorAll('button, [role="tab"]')).filter(
+        (el) => el.getBoundingClientRect().width > 0,
+      );
+      for (let i = 1; i < items.length; i += 1) {
+        const prev = items[i - 1].getBoundingClientRect();
+        const curr = items[i].getBoundingClientRect();
+        if (Math.abs(prev.top - curr.top) < 8 && curr.left - prev.right < 4) {
+          bad.push(g.getAttribute('aria-label') || 'group');
+        }
+      }
+    }
+    return bad;
+  });
+  expect(touchingGroups).toEqual([]);
 
   for (const vp of [
     { width: 320, height: 640 },
