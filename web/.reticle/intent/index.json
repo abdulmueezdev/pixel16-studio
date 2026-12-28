@@ -1,8 +1,26 @@
 {
   "entries": [
     {
+      "id": "inline:avatar-48x48-convert-with-dark-fantasy-theme-ret-ec450529",
+      "statement": "Avatar 48x48 convert with Dark Fantasy theme returns HTTP 200 with Zero…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:avatar-48x48-convert-with-medieval-era-theme-ret-8619a6f5",
+      "statement": "Avatar 48x48 convert with Medieval Era theme returns HTTP 200 with Zero…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
       "id": "inline:confirming-built-in-avatar-displays-avatar-selec-bb9b276e",
       "statement": "Confirming built-in avatar displays Avatar selected with ID lantern and…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:confirming-ledger-book-displays-avatar-selected-f6e2d9c8",
+      "statement": "Confirming Ledger Book displays Avatar selected receipt with ID ledger-…",
       "status": "proved",
       "subject": "api"
     },
@@ -67,6 +85,30 @@
       "subject": "api"
     },
     {
+      "id": "inline:custom-96x64-avatar-with-scale-3x-returns-http-2-83381db1",
+      "statement": "Custom 96x64 avatar with scale 3x returns HTTP 200 with 3x Scaled PNG,…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:custom-grid-width-513-is-rejected-inline-with-co-5ccfc94b",
+      "statement": "Custom grid width 513 is rejected inline with Convert disabled and zero…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:scene-banner-fit-preserves-whole-1-1-photo-insid-8b36a0d6",
+      "statement": "Scene Banner Fit preserves whole 1:1 photo inside 256x144 with HTTP 200…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:selecting-ledger-book-updates-preview-without-ca-791c52bb",
+      "statement": "Selecting Ledger Book updates preview without calling POST /api/v1/conv…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
       "id": "flow:drive-opening-choose-an-avatar-tab-displays-built-in-p",
       "statement": "Opening Choose an avatar tab displays Built-in pixel avatars and exact…",
       "status": "proved",
@@ -79,6 +121,30 @@
       "subject": "drive-uploading-a-png-file-populates-the"
     },
     {
+      "id": "flow:drive-uploading-a-real-portrait-enables-convert-and-sh",
+      "statement": "Uploading a real portrait enables Convert and shows the first-upload Im…",
+      "status": "proposed",
+      "subject": "drive-uploading-a-real-portrait-enables"
+    },
+    {
+      "id": "inline:entering-custom-height-64-updates-the-grid-area-304eeb7b",
+      "statement": "Entering custom height 64 updates the grid area readout to 96x64 = 6,14…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:entering-custom-width-96-clears-validation-error-7475b9ef",
+      "statement": "Entering custom width 96 clears validation error and updates grid area…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:live-v2-api-health-chips-show-yunet-on-cutout-on-0890143e",
+      "statement": "Live v2 API health chips show yunet on, cutout on, neural off and /api/…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
       "id": "inline:opening-choose-an-avatar-tab-displays-built-in-p-8dea5d7c",
       "statement": "Opening Choose an avatar tab displays Built-in pixel avatars and exact…",
       "status": "proposed",
@@ -88,6 +154,12 @@
       "id": "inline:opening-choose-an-avatar-tab-displays-the-predef-dc8a5be1",
       "statement": "Opening Choose an avatar tab displays the predefined gallery radios wit…",
       "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:opening-choose-an-avatar-tab-shows-all-de-brande-3bfec0b9",
+      "statement": "Opening Choose an avatar tab shows all de-branded gallery entries",
+      "status": "proved",
       "subject": "unsorted"
     },
     {
@@ -115,6 +187,12 @@
       "subject": "unsorted"
     },
     {
+      "id": "inline:selecting-dark-fantasy-theme-marks-the-button-pr-a4aed95d",
+      "statement": "Selecting Dark Fantasy theme marks the button pressed",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
       "id": "inline:selecting-dhaba-lantern-card-updates-the-circle-08eaec75",
       "statement": "Selecting Dhaba Lantern card updates the circle preview to Dhaba Lantern",
       "status": "proved",
@@ -123,6 +201,18 @@
     {
       "id": "inline:selecting-dhaba-lantern-radio-marks-it-checked-a-8f86f1d4",
       "statement": "Selecting Dhaba Lantern radio marks it checked and updates the sidebar…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-export-scale-3x-marks-the-button-press-daa63588",
+      "statement": "Selecting export scale 3x marks the button pressed",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-medieval-era-theme-marks-the-button-pr-49612b49",
+      "statement": "Selecting Medieval Era theme marks the button pressed",
       "status": "proved",
       "subject": "unsorted"
     },
@@ -163,6 +253,12 @@
       "subject": "unsorted"
     },
     {
+      "id": "inline:switching-to-scene-banner-resets-to-fit-framing-a4fbd34a",
+      "statement": "Switching to Scene Banner resets to Fit framing, Pixel16-32 palette, K=…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
       "id": "inline:uploading-a-png-file-populates-the-source-previe-d8707a83",
       "statement": "Uploading a PNG file populates the source preview and enables Convert t…",
       "status": "proved",
@@ -183,6 +279,12 @@
     {
       "id": "inline:uploading-a-real-768x768-transparent-icon-png-di-35020a69",
       "statement": "Uploading a real 768x768 transparent icon PNG displays icon-01-bear.png…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:uploading-a-real-portrait-enables-convert-and-sh-046f1836",
+      "statement": "Uploading a real portrait enables Convert and shows the first-upload Im…",
       "status": "proved",
       "subject": "unsorted"
     },

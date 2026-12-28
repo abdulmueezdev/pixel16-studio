@@ -2,7 +2,7 @@
   "version": 2,
   "name": "ui-wave2-live-proof",
   "projectId": "pixel16-studio-web-59812ce7",
-  "createdAt": 1798490200000,
+  "createdAt": 1798496500000,
   "steps": [
     {
       "tool": "reticle_act",
@@ -56,6 +56,24 @@
           {
             "kind": "text",
             "contains": "Cutout: On"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "palette-option-pixel16"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "palette-option-medieval"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "palette-option-darkfantasy"
+            }
           },
           {
             "kind": "console",
@@ -119,91 +137,82 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "Convert to 16-Bit",
-        "within": [
-          "region",
-          "tabpanel"
-        ]
+        "kind": "testid",
+        "value": "theme-option-medieval"
       },
       "args": {},
       "action": "click",
       "source": {
         "file": "src/components/ConvertControls.tsx",
-        "line": 287
+        "line": 147
       },
       "expect": {
-        "kind": "allOf",
-        "predicates": [
-          {
-            "kind": "net",
-            "method": "POST",
-            "urlContains": "/api/v1/convert",
-            "status": 200
-          },
-          {
-            "kind": "text",
-            "contains": "Zero-Mixel PASS"
-          },
-          {
-            "kind": "text",
-            "contains": "Binary Alpha PASS"
-          },
-          {
-            "kind": "text",
-            "contains": "Renderer: Deterministic"
-          },
-          {
-            "kind": "element",
-            "query": {
-              "testid": "telemetry-engine-mode"
-            }
-          },
-          {
-            "kind": "console",
-            "level": "error",
-            "absent": true
-          }
-        ]
+        "kind": "element",
+        "query": {
+          "testid": "theme-option-medieval"
+        },
+        "state": "pressed"
       },
-      "timeoutMs": 15000,
-      "page": "/",
-      "writes": true
+      "page": "/"
     },
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "64×64 Detailed",
-        "within": [
-          "group",
-          "region"
-        ]
+        "kind": "testid",
+        "value": "scale-option-3"
       },
       "args": {},
       "action": "click",
       "source": {
-        "file": "src/components/GridTilePicker.tsx",
-        "line": 45
+        "file": "src/components/ConvertControls.tsx",
+        "line": 349
       },
       "expect": {
-        "kind": "allOf",
-        "predicates": [
-          {
-            "kind": "element",
-            "query": {
-              "role": "button",
-              "name": "64×64 Detailed"
-            },
-            "state": "pressed"
-          },
-          {
-            "kind": "text",
-            "contains": "Settings changed."
-          }
-        ]
+        "kind": "element",
+        "query": {
+          "testid": "scale-option-3"
+        },
+        "state": "pressed"
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "custom-grid-width"
+      },
+      "args": {
+        "value": "96"
+      },
+      "action": "fill",
+      "source": {
+        "file": "src/components/GridTilePicker.tsx",
+        "line": 246
+      },
+      "expect": {
+        "kind": "text",
+        "contains": "96×48 = 4,608"
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "custom-grid-height"
+      },
+      "args": {
+        "value": "64"
+      },
+      "action": "fill",
+      "source": {
+        "file": "src/components/GridTilePicker.tsx",
+        "line": 246
+      },
+      "expect": {
+        "kind": "text",
+        "contains": "96×64 = 6,144"
       },
       "page": "/"
     },
@@ -242,15 +251,66 @@
             "contains": "Binary Alpha PASS"
           },
           {
+            "kind": "text",
+            "contains": "3x Scaled PNG"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "telemetry-engine-mode"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "telemetry-subject"
+            }
+          },
+          {
             "kind": "console",
             "level": "error",
             "absent": true
           }
         ]
       },
-      "timeoutMs": 15000,
+      "timeoutMs": 30000,
       "page": "/",
       "writes": true
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "custom-grid-width"
+      },
+      "args": {
+        "value": "513"
+      },
+      "action": "fill",
+      "source": {
+        "file": "src/components/GridTilePicker.tsx",
+        "line": 191
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "testid": "custom-grid-error"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Convert to 16-Bit"
+            },
+            "state": "disabled"
+          }
+        ]
+      },
+      "page": "/"
     },
     {
       "tool": "reticle_act",
@@ -267,7 +327,7 @@
       "action": "click",
       "source": {
         "file": "src/components/PixelStage.tsx",
-        "line": 263
+        "line": 258
       },
       "expect": {
         "kind": "allOf",
@@ -279,9 +339,23 @@
           {
             "kind": "element",
             "query": {
-              "testid": "palette-option-duokhata"
+              "testid": "palette-option-pixel16"
             },
             "state": "pressed"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "framing-option-contain"
+            },
+            "state": "pressed"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "custom-grid-error"
+            },
+            "absent": true
           }
         ]
       },
@@ -298,7 +372,7 @@
       "action": "click",
       "source": {
         "file": "src/App.tsx",
-        "line": 320
+        "line": 321
       },
       "expect": {
         "kind": "allOf",
@@ -306,6 +380,10 @@
           {
             "kind": "text",
             "contains": "Built-in pixel avatars"
+          },
+          {
+            "kind": "text",
+            "contains": "Ledger Book"
           },
           {
             "kind": "text",
@@ -325,7 +403,7 @@
       "anchor": {
         "kind": "role",
         "role": "radio",
-        "name": "Dhaba Lantern"
+        "name": "Ledger Book"
       },
       "args": {},
       "action": "click",
@@ -339,7 +417,7 @@
           {
             "kind": "element",
             "query": {
-              "alt": "Dhaba Lantern circle preview"
+              "alt": "Ledger Book circle preview"
             }
           },
           {
@@ -377,7 +455,7 @@
           },
           {
             "kind": "text",
-            "contains": "ID: lantern"
+            "contains": "ID: ledger-book"
           },
           {
             "kind": "net",
@@ -396,7 +474,7 @@
   ],
   "startPath": "/",
   "startLang": "en",
-  "intent": "Wave 2 UI live proof: EN-only, clean copy, Image ready hint, avatar 48x48 and 64x64 HTTP 200 with Zero-Mixel and Binary Alpha PASS, scene default reset to K=32 and Studio 32, and gallery Dhaba Lantern selection with zero /api/v1/convert calls.",
+  "intent": "Wave 2b UI live proof: v2 health and 4 palettes, Image ready hint, Medieval Era theme + custom 96x64 + scale 3x convert HTTP 200 with Zero-Mixel/Binary Alpha PASS and subject telemetry, 513 inline rejection, Scene Banner Fit + Pixel16-32 reset, and de-branded gallery Ledger Book selection with zero /api/v1/convert calls.",
   "requires": [
     {
       "kind": "route",

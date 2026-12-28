@@ -1,5 +1,127 @@
 {
   "intents": {
+    "inline:entering-custom-height-64-updates-the-grid-area-304eeb7b": {
+      "binding": {
+        "contains": "96×64 = 6,144",
+        "kind": "text"
+      },
+      "declaredAt": 1798496309570,
+      "id": "inline:entering-custom-height-64-updates-the-grid-area-304eeb7b",
+      "provenBy": {
+        "at": 1798496310450,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798496310450"
+      },
+      "state": "proved",
+      "statement": "Entering custom height 64 updates the grid area readout to 96x64 = 6,144 px",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/GridTilePicker.tsx"
+        ]
+      },
+      "updatedAt": 1798496310465
+    },
+    "inline:entering-custom-width-96-clears-validation-error-7475b9ef": {
+      "binding": {
+        "contains": "96×48 = 4,608",
+        "kind": "text"
+      },
+      "declaredAt": 1798496261486,
+      "id": "inline:entering-custom-width-96-clears-validation-error-7475b9ef",
+      "provenBy": {
+        "at": 1798496262616,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798496262616"
+      },
+      "state": "proved",
+      "statement": "Entering custom width 96 clears validation error and updates grid area readout",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/GridTilePicker.tsx"
+        ]
+      },
+      "updatedAt": 1798496262634
+    },
+    "inline:live-v2-api-health-chips-show-yunet-on-cutout-on-0890143e": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "health-cap-yunet"
+            },
+            "state": "visible"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "health-cap-cutout"
+            },
+            "state": "visible"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "health-cap-v2"
+            },
+            "state": "visible"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "palette-option-pixel16"
+            },
+            "state": "visible"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "palette-option-medieval"
+            },
+            "state": "visible"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "palette-option-darkfantasy"
+            },
+            "state": "visible"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "palette-option-adaptive"
+            },
+            "state": "visible"
+          }
+        ]
+      },
+      "declaredAt": 1798496202247,
+      "id": "inline:live-v2-api-health-chips-show-yunet-on-cutout-on-0890143e",
+      "provenBy": {
+        "at": 1798496202315,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_assert:1798496202315"
+      },
+      "state": "proved",
+      "statement": "Live v2 API health chips show yunet on, cutout on, neural off and /api/v1/palettes populates all 4 v2 palette buttons",
+      "status": "proved",
+      "subject": "unsorted",
+      "updatedAt": 1798496202320
+    },
     "inline:opening-choose-an-avatar-tab-displays-built-in-p-8dea5d7c": {
       "binding": {
         "kind": "allOf",
@@ -59,6 +181,52 @@
       "status": "proposed",
       "subject": "unsorted",
       "updatedAt": 1798484459676
+    },
+    "inline:opening-choose-an-avatar-tab-shows-all-de-brande-3bfec0b9": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "contains": "Ledger Book",
+            "kind": "text"
+          },
+          {
+            "contains": "Copper Teapot",
+            "kind": "text"
+          },
+          {
+            "contains": "Chai Cup",
+            "kind": "text"
+          },
+          {
+            "contains": "Lantern",
+            "kind": "text"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798496349375,
+      "id": "inline:opening-choose-an-avatar-tab-shows-all-de-brande-3bfec0b9",
+      "provenBy": {
+        "at": 1798496352433,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798496352433"
+      },
+      "state": "proved",
+      "statement": "Opening Choose an avatar tab shows all de-branded gallery entries",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/App.tsx"
+        ]
+      },
+      "updatedAt": 1798496352445
     },
     "inline:scene-banner-256x144-renders-zero-mixel-pass-bin-072f577f": {
       "binding": {
@@ -227,6 +395,33 @@
       },
       "updatedAt": 1798484496703
     },
+    "inline:selecting-dark-fantasy-theme-marks-the-button-pr-a4aed95d": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "testid": "theme-option-darkfantasy"
+        },
+        "state": "pressed"
+      },
+      "declaredAt": 1798496243573,
+      "id": "inline:selecting-dark-fantasy-theme-marks-the-button-pr-a4aed95d",
+      "provenBy": {
+        "at": 1798496244379,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798496244379"
+      },
+      "state": "proved",
+      "statement": "Selecting Dark Fantasy theme marks the button pressed",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798496244399
+    },
     "inline:selecting-dhaba-lantern-card-updates-the-circle-08eaec75": {
       "binding": {
         "kind": "allOf",
@@ -298,6 +493,60 @@
         ]
       },
       "updatedAt": 1798484474875
+    },
+    "inline:selecting-export-scale-3x-marks-the-button-press-daa63588": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "testid": "scale-option-3"
+        },
+        "state": "pressed"
+      },
+      "declaredAt": 1798496315206,
+      "id": "inline:selecting-export-scale-3x-marks-the-button-press-daa63588",
+      "provenBy": {
+        "at": 1798496315953,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798496315953"
+      },
+      "state": "proved",
+      "statement": "Selecting export scale 3x marks the button pressed",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798496315970
+    },
+    "inline:selecting-medieval-era-theme-marks-the-button-pr-49612b49": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "testid": "theme-option-medieval"
+        },
+        "state": "pressed"
+      },
+      "declaredAt": 1798496226375,
+      "id": "inline:selecting-medieval-era-theme-marks-the-button-pr-49612b49",
+      "provenBy": {
+        "at": 1798496227199,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798496227199"
+      },
+      "state": "proved",
+      "statement": "Selecting Medieval Era theme marks the button pressed",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798496227221
     },
     "inline:selecting-scene-banner-preset-switches-to-256x14-12f4e3e0": {
       "binding": {
@@ -527,6 +776,56 @@
       "subject": "unsorted",
       "updatedAt": 1798490000751
     },
+    "inline:switching-to-scene-banner-resets-to-fit-framing-a4fbd34a": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "testid": "framing-option-contain"
+            },
+            "state": "pressed"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "palette-option-pixel16"
+            },
+            "state": "pressed"
+          },
+          {
+            "contains": "32 (24-32)",
+            "kind": "text"
+          },
+          {
+            "absent": true,
+            "kind": "element",
+            "query": {
+              "testid": "custom-grid-error"
+            }
+          }
+        ]
+      },
+      "declaredAt": 1798496336186,
+      "id": "inline:switching-to-scene-banner-resets-to-fit-framing-a4fbd34a",
+      "provenBy": {
+        "at": 1798496338373,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798496338373"
+      },
+      "state": "proved",
+      "statement": "Switching to Scene Banner resets to Fit framing, Pixel16-32 palette, K=32 (24-32), and clears grid error",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798496338385
+    },
     "inline:uploading-a-png-file-populates-the-source-previe-d8707a83": {
       "binding": {
         "kind": "allOf",
@@ -668,6 +967,40 @@
         ]
       },
       "updatedAt": 1798484571551
+    },
+    "inline:uploading-a-real-portrait-enables-convert-and-sh-046f1836": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "contains": "Image ready.",
+            "kind": "text"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798496219449,
+      "id": "inline:uploading-a-real-portrait-enables-convert-and-sh-046f1836",
+      "provenBy": {
+        "at": 1798496221593,
+        "grade": "presence",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798496221593"
+      },
+      "state": "proved",
+      "statement": "Uploading a real portrait enables Convert and shows the first-upload Image ready hint",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/PhotoDropzone.tsx"
+        ]
+      },
+      "updatedAt": 1798496221635
     },
     "inline:uploading-avatar-001-jpg-shows-image-ready-hint-5a1a2c02": {
       "binding": {
