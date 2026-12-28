@@ -35,7 +35,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 also uses `CODE
 | M5 · live | VERIFIED_LIVE | Antigravity | feat/m5-live-reticle / 4c9a3fd | Reticle 21/21 verified:yes + gate PASS + 13 vitest + 4 playwright + 7 pytest |
 | M6 · distillation | HELD_AT_V1_5 | Codex | feat/m6-colab-smoke / 826b35e | B13 passed structure and parity. Avatar palette and coral border failed. STUDENT_PIN remains None. |
 | M7 · integration | IN_PROGRESS | shared | master / 694d802 | B14–B16 verified deterministic live paths and 125 tests. Student held. Follow up audit D1–D9 in Wave 2. |
-| v2 · Wave 1 | IN_PROGRESS | Codex | feat/codex-backend / e4ad995 | TASK-02 verified |
+| v2 · Wave 1 | IN_PROGRESS | Codex | feat/codex-backend / e4ad995 | TASK-03 in progress |
 
 ## 4. Decisions and invariants · append only
 
