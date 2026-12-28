@@ -20,6 +20,9 @@ export function RegistrationReceipt({
     payload.kind === 'predefined'
       ? payload.asset_url
       : base64PngToDataUrl(payload.native_1x_png);
+  const scale = size.width <= 32 ? 2 : 1;
+  const imgW = size.width * scale;
+  const imgH = size.height * scale;
 
   return (
     <section
@@ -31,20 +34,21 @@ export function RegistrationReceipt({
         <div className="flex items-center gap-4">
           <div
             className={cn(
-              'flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--ink-midnight)]',
+              'flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--ink-midnight)]',
               payload.badge === 'parchment' ? 'bg-[var(--surface-cream)]' : 'checker-cream',
             )}
           >
             <img
               src={src}
               alt={payload.kind === 'predefined' ? payload.name : 'Selected custom avatar'}
-              width={size.width}
-              height={size.height}
-              style={{
-                width: `${size.width * 2}px`,
-                height: `${size.height * 2}px`,
-              }}
-              className="pixel-art max-w-none"
+              width={imgW}
+              height={imgH}
+              style={
+                size.width > 64
+                  ? { width: '100%', height: '100%' }
+                  : { width: `${imgW}px`, height: `${imgH}px` }
+              }
+              className="pixel-art max-h-full max-w-full object-contain"
             />
           </div>
           <div className="min-w-0 space-y-1">

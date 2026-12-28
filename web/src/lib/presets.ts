@@ -5,6 +5,7 @@ import type {
   PaletteId,
   PresetId,
   ScaleFactor,
+  ZoomFactor,
 } from './types';
 
 export const MAX_IMAGE_BYTES = 10_485_760;
@@ -205,6 +206,25 @@ export function buildConvertFormData(file: File, params: ConvertParams): FormDat
   form.append('outline_mode', params.outline_mode);
   form.append('scale_factor', String(params.scale_factor));
   return form;
+}
+
+const ZOOM_STEPS: readonly ZoomFactor[] = [1, 2, 4, 8];
+
+export function computeFitIntegerZoom(
+  nativeWidth: number,
+  availableWidth: number,
+  maxAutoZoom: ZoomFactor = 4,
+): ZoomFactor {
+  if (nativeWidth <= 0 || availableWidth <= 0) {
+    return 1;
+  }
+  let best: ZoomFactor = 1;
+  for (const step of ZOOM_STEPS) {
+    if (step <= maxAutoZoom && nativeWidth * step <= availableWidth) {
+      best = step;
+    }
+  }
+  return best;
 }
 
 function clamp(value: number, min: number, max: number): number {

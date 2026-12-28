@@ -36,7 +36,7 @@ import type {
   PredefinedAvatar,
   PresetId,
   RegistrationPayload,
-  ZoomFactor,
+  ZoomMode,
 } from './lib/types';
 
 export interface AppProps {
@@ -74,7 +74,7 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
   const [isConverting, setIsConverting] = useState(false);
   const [convertError, setConvertError] = useState<ApiClientError | null>(null);
 
-  const [zoom, setZoom] = useState<ZoomFactor>(4);
+  const [zoom, setZoom] = useState<ZoomMode>('fit');
   const [matte, setMatte] = useState<MatteBackdrop>('cream');
   const [badge, setBadge] = useState<BadgeTreatment>('parchment');
   const [confirmed, setConfirmed] = useState<RegistrationPayload | null>(null);
@@ -217,7 +217,7 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
   const handlePresetChange = (preset: PresetId) => {
     invalidateConversion();
     setParams((prev) => normalizeParamsForPreset(preset, prev));
-    setZoom(preset === 'scene' ? 2 : 4);
+    setZoom('fit');
   };
 
   const handleParamsChange = (patch: Partial<ConvertParams>) => {
@@ -393,6 +393,7 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
                   copy={copy}
                   apiMode={apiMode}
                   originalUrl={originalUrl}
+                  fileDimensions={fileDimensions}
                   result={result}
                   invalidated={invalidated}
                   isConverting={isConverting}

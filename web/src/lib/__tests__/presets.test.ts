@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildConvertFormData,
   clampMaxColorsForPalette,
+  computeFitIntegerZoom,
   createDefaultParams,
   isRestrictedPalette,
   MAX_IMAGE_BYTES,
@@ -156,5 +157,13 @@ describe('presets and OpenAPI rules', () => {
 
   it('formats .hex palette export with uppercase RRGGBB and trailing LF', () => {
     expect(formatPaletteHexFile(['#0E1326', '#f7bf45'])).toBe('0E1326\nF7BF45\n');
+  });
+
+  it('picks the largest integer zoom fitting available width', () => {
+    expect(computeFitIntegerZoom(48, 300, 4)).toBe(4);
+    expect(computeFitIntegerZoom(48, 120, 4)).toBe(2);
+    expect(computeFitIntegerZoom(256, 600, 2)).toBe(2);
+    expect(computeFitIntegerZoom(256, 300, 2)).toBe(1);
+    expect(computeFitIntegerZoom(256, 200, 2)).toBe(1);
   });
 });

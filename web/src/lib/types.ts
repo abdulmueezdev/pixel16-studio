@@ -24,6 +24,8 @@ export type ScaleFactor = 2 | 4 | 8;
 
 export type ZoomFactor = 1 | 2 | 4 | 8;
 
+export type ZoomMode = 'fit' | ZoomFactor;
+
 export type EngineMode = 'v1_deterministic' | 'v2_neural' | 'v1_fallback';
 
 export type ErrorCode =

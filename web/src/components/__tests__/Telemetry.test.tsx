@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import mockResponses from '../../../../contracts/mock_responses.json';
 import { ConvertControls } from '../ConvertControls';
 import { PixelStage } from '../PixelStage';
+import { RegistrationReceipt } from '../RegistrationReceipt';
 import { StudioHeader } from '../StudioHeader';
 import { getBundledPalettes } from '../../lib/api';
 import { COPY } from '../../lib/i18n';
@@ -120,5 +121,59 @@ describe('M7 telemetry and palette gating', () => {
     expect(onPaletteChange).toHaveBeenCalledWith('DuoKhata-32');
     expect(screen.getByText(/Face crop: On/i)).toBeInTheDocument();
     expect(screen.getByText(/Cutout: On/i)).toBeInTheDocument();
+  });
+
+  it('uses solid backdrop on opaque scenes and shows crop hint when aspect differs from 16:9', () => {
+    const scene = mockResponses.convertScene as unknown as ConversionResponse;
+    render(
+      <PixelStage
+        copy={COPY}
+        apiMode="live"
+        originalUrl="blob:source"
+        fileDimensions={{ width: 768, height: 768 }}
+        result={{ conversion: scene, source: 'live', mockSampleDiffers: false }}
+        invalidated={false}
+        isConverting={false}
+        error={null}
+        zoom="fit"
+        matte="cream"
+        badge="parchment"
+        onZoomChange={vi.fn()}
+        onMatteChange={vi.fn()}
+        onBadgeChange={vi.fn()}
+        onRetry={vi.fn()}
+        onOpenGallery={vi.fn()}
+        onSwitchToMock={vi.fn()}
+        onConfirmCustom={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('pixel-output-viewport')).toHaveAttribute('data-backdrop', 'solid');
+    expect(screen.getByText(/Center-cropped to 16:9 from 768×768/i)).toBeInTheDocument();
+  });
+
+  it.each<['32x32' | '48x48' | '64x64', string]>([
+    ['32x32', '64px'],
+    ['48x48', '48px'],
+    ['64x64', '64px'],
+  ])('fits %s receipt avatar inside its 96px circle without clipping', (grid, expectedPx) => {
+    render(
+      <RegistrationReceipt
+        copy={COPY}
+        payload={{
+          kind: 'predefined',
+          avatar_id: 'lantern',
+          name: 'Dhaba Lantern',
+          grid_size: grid,
+          palette: 'DuoKhata-32',
+          asset_url: '/assets/predefined-avatars/lantern.png',
+          badge: 'parchment',
+        }}
+        onReset={vi.fn()}
+      />,
+    );
+
+    const img = screen.getByAltText('Dhaba Lantern');
+    expect(img).toHaveStyle({ width: expectedPx, height: expectedPx });
   });
 });
