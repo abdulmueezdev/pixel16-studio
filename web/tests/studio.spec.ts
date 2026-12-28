@@ -51,19 +51,19 @@ test('mock mode converts all presets, enforces integer zoom, and downloads expor
 
   const [dl1x] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: '1x Native PNG' }).click(),
+    page.getByRole('button', { name: '1x PNG' }).click(),
   ]);
   expect(dl1x.suggestedFilename()).toContain('1x.png');
 
   const [dlNx] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: '4x Crisp PNG' }).click(),
+    page.getByRole('button', { name: '4x Scaled PNG' }).click(),
   ]);
   expect(dlNx.suggestedFilename()).toContain('4x.png');
 
   const [dlHex] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: '.hex Palette' }).click(),
+    page.getByRole('button', { name: 'Palette (.hex)' }).click(),
   ]);
   expect(dlHex.suggestedFilename()).toMatch(/\.hex$/);
   const hexPath = await dlHex.path();
@@ -72,7 +72,7 @@ test('mock mode converts all presets, enforces integer zoom, and downloads expor
 
   const [dlManifest] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Manifest JSON' }).click(),
+    page.getByRole('button', { name: 'Metadata (.json)' }).click(),
   ]);
   expect(dlManifest.suggestedFilename()).toMatch(/manifest\.json$/);
 
@@ -134,15 +134,15 @@ test('gallery selects predefined avatar by keyboard without calling convert', as
 
   await expect(
     page.getByRole('radio', { name: /Copper Teapot/i }),
-  ).toContainText('DuoKhata-32');
+  ).toContainText('Studio 32');
 
   const firstRadio = page.getByRole('radio', { name: /Chai Kulhad/i });
   await firstRadio.focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: /Dhaba Lantern/i })).toBeChecked();
 
-  await page.getByRole('button', { name: /Use as Registration Avatar/i }).click();
-  await expect(page.getByText(/Avatar ID: lantern/)).toBeVisible();
+  await page.getByRole('button', { name: /Use as Avatar/i }).click();
+  await expect(page.getByText(/ID: lantern/)).toBeVisible();
   expect(convertCalls).toBe(0);
 });
 
@@ -171,13 +171,13 @@ test('live failure stays visible and supports explicit switch to mock mode', asy
   );
 
   await page.goto('/?mode=live');
-  await expect(page.getByText(/FastAPI is offline/i)).toBeVisible();
+  await expect(page.getByText(/Live conversion service is offline/i)).toBeVisible();
 
   await page.locator('#photo-upload').setInputFiles(TEST_PNG_PATH);
   await page.getByRole('button', { name: /Convert to 16-Bit/i }).click();
 
   await expect(page.getByText('Use zero dithering for avatars.')).toBeVisible();
-  await expect(page.getByText(/field: dither_strength/)).toBeVisible();
+  await expect(page.getByText(/field: dither_strength/i)).toHaveCount(0);
 
   await page.getByRole('alert').getByRole('button', { name: 'Switch to Mock Mode' }).first().click();
   await expect(page.getByText('MOCK MODE', { exact: true })).toBeVisible();

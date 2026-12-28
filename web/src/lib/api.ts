@@ -93,7 +93,7 @@ async function parseErrorResponse(res: Response): Promise<ApiClientError> {
   }
   return new ApiClientError({
     code: res.status === 503 ? 'cutout_unavailable' : 'invariant_failed',
-    message: `API request failed with HTTP ${res.status}.`,
+    message: 'Conversion request failed. Please try again.',
     field: null,
     status: res.status,
   });
@@ -117,7 +117,7 @@ async function fetchJson<T>(
     }
     throw new ApiClientError({
       code: 'network_error',
-      message: `Cannot reach Pixel16 API at ${displayApiTarget()}.`,
+      message: 'Cannot reach the conversion service. Check the local server or switch to Mock mode.',
       field: null,
       status: 0,
       isNetworkError: true,
@@ -221,7 +221,7 @@ export async function convertImage(
     }
     throw new ApiClientError({
       code: 'network_error',
-      message: `Cannot reach Pixel16 API at ${displayApiTarget()}.`,
+      message: 'Cannot reach the conversion service. Check the local server or switch to Mock mode.',
       field: null,
       status: 0,
       isNetworkError: true,

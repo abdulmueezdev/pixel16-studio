@@ -23,9 +23,9 @@ function makeConvertResult(mode: EngineMode) {
 
 describe('M7 telemetry and palette gating', () => {
   it.each<[EngineMode, string]>([
-    ['v1_deterministic', 'Engine: v1 deterministic'],
-    ['v2_neural', 'Engine: v2 neural'],
-    ['v1_fallback', 'Engine: v1 fallback'],
+    ['v1_deterministic', 'Renderer: Deterministic'],
+    ['v2_neural', 'Renderer: Neural'],
+    ['v1_fallback', 'Renderer: Deterministic (fallback)'],
   ])('renders engine_mode %s cleanly in PixelStage', (mode, expectedLabel) => {
     render(
       <PixelStage
@@ -77,7 +77,7 @@ describe('M7 telemetry and palette gating', () => {
     );
 
     expect(screen.getByTestId('health-cap-yunet')).toHaveAttribute('data-active', 'true');
-    expect(screen.getByTestId('health-cap-yunet')).toHaveTextContent('YuNet face-crop: Active');
+    expect(screen.getByTestId('health-cap-yunet')).toHaveTextContent('Face crop: On');
     expect(screen.getByTestId('health-cap-cutout')).toHaveAttribute('data-active', 'false');
     expect(screen.getByTestId('health-cap-v2')).toHaveAttribute('data-active', 'true');
   });
@@ -109,16 +109,16 @@ describe('M7 telemetry and palette gating', () => {
     expect(option('Endesga 32').disabled).toBe(true);
     expect(option('DawnBringer 32').disabled).toBe(true);
     expect(option('Sweetie 16').disabled).toBe(true);
-    expect(screen.getByRole('button', { name: '32×32 (Mini)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '48×48 (Avatar — Default)' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: '32×32 Mini' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '48×48 Standard' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(screen.getByRole('button', { name: '64×64 (Detailed Portrait)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '64×64 Detailed' })).toBeInTheDocument();
     expect(screen.getByTestId('palette-quick-adaptive')).toHaveAttribute('aria-pressed', 'true');
     screen.getByTestId('palette-quick-duokhata').click();
     expect(onPaletteChange).toHaveBeenCalledWith('DuoKhata-32');
-    expect(screen.getByText(/YuNet face-crop: Active/i)).toBeInTheDocument();
-    expect(screen.getByText(/Cutout: Active/i)).toBeInTheDocument();
+    expect(screen.getByText(/Face crop: On/i)).toBeInTheDocument();
+    expect(screen.getByText(/Cutout: On/i)).toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 import { cn } from '../lib/cn';
-import type { CopyBundle } from '../lib/i18n';
+import { formatPaletteLabel, type CopyBundle } from '../lib/i18n';
 import { parseGridSize } from '../lib/presets';
 import type { RegistrationPayload } from '../lib/types';
 import { base64PngToDataUrl } from '../lib/validation';
@@ -56,10 +56,11 @@ export function RegistrationReceipt({
             </p>
             <p className="font-pixel-badge tabular-nums text-xs text-[var(--ink-muted)]">
               {payload.kind === 'predefined'
-                ? `${copy.receiptIdPrefix} ${payload.avatar_id} | ${payload.grid_size} | ${payload.palette}`
-                : `${payload.grid_size} | ${payload.palette_id} | ${payload.telemetry.unique_colors} colors`}
-              {' | '}
-              {copy.receiptBadgePrefix} {payload.badge}
+                ? `${copy.receiptIdPrefix} ${payload.avatar_id} · ${payload.grid_size} · ${formatPaletteLabel(payload.palette)}`
+                : `${payload.grid_size} · ${formatPaletteLabel(payload.palette_id)} · ${payload.telemetry.unique_colors} colors`}
+              {' · '}
+              {copy.receiptBadgePrefix}{' '}
+              {payload.badge === 'parchment' ? copy.badgeParchment : copy.badgeNone}
             </p>
           </div>
         </div>

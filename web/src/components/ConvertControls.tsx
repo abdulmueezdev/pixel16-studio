@@ -1,6 +1,6 @@
 import { Switch } from '@base-ui/react/switch';
 import { cn } from '../lib/cn';
-import type { CopyBundle } from '../lib/i18n';
+import { formatPaletteLabel, type CopyBundle } from '../lib/i18n';
 import { isRestrictedPalette, PRESET_SPECS, SCALE_FACTORS } from '../lib/presets';
 import type {
   ApiMode,
@@ -56,7 +56,6 @@ export function ConvertControls({
   ];
   const isDitherLocked = spec.ditherSteps.length === 1;
   const isOutlineLocked = spec.allowedOutlines.length === 1;
-  const pointer = '▶';
   const faceCropHint = !spec.allowFaceCrop
     ? copy.faceCropLocked
     : apiMode === 'live' && health?.yunet
@@ -157,7 +156,7 @@ export function ConvertControls({
             {(
               [
                 ['Adaptive Oklab K-Means', copy.adaptiveShort, 'palette-quick-adaptive'],
-                ['DuoKhata-32', 'DuoKhata-32', 'palette-quick-duokhata'],
+                ['DuoKhata-32', formatPaletteLabel('DuoKhata-32'), 'palette-quick-duokhata'],
               ] as const
             ).map(([id, text, testId]) => {
               const active = params.palette_id === id;
@@ -192,8 +191,7 @@ export function ConvertControls({
             const restricted = isRestrictedPalette(paletteId);
             const presetDisabled = !spec.palettes.includes(paletteId);
             const disabled = restricted || presetDisabled;
-            const label =
-              paletteId === 'Adaptive Oklab K-Means' ? copy.adaptiveLabel : paletteId;
+            const label = formatPaletteLabel(paletteId);
             const tag = restricted
               ? copy.paletteRestrictedTag
               : presetDisabled
@@ -215,7 +213,7 @@ export function ConvertControls({
         {activeSwatches.length > 0 && (
           <div
             className="grid grid-cols-8 gap-0.5 border-2 border-[var(--ink-midnight)] bg-[var(--ink-midnight)] p-0.5 sm:grid-cols-16"
-            aria-label={`${params.palette_id} swatches`}
+            aria-label={`${formatPaletteLabel(params.palette_id)} swatches`}
           >
             {activeSwatches.map((hex) => (
               <span
@@ -360,7 +358,6 @@ export function ConvertControls({
             'disabled:cursor-not-allowed disabled:bg-[var(--surface-linen)] disabled:text-[var(--ink-muted)] disabled:shadow-none',
           )}
         >
-          <span aria-hidden="true">{pointer}</span>
           <span>{isConverting ? copy.converting : copy.convertButton}</span>
         </button>
         {!hasFile && (

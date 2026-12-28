@@ -198,11 +198,6 @@ export function PixelStage({
               {copy.errorTitle}
             </h2>
             <p className="text-sm text-[var(--ink-midnight)]">{error.message}</p>
-            <p className="font-pixel-badge text-xs text-[var(--ink-muted)]">
-              code: {error.code}
-              {error.field ? ` | field: ${error.field}` : ''}
-              {error.status ? ` | HTTP ${error.status}` : ''}
-            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -290,7 +285,11 @@ export function PixelStage({
                   {copy.stageEmptyTitle}
                 </p>
                 <p className="mt-1 text-pretty text-xs text-[var(--ink-muted)]">
-                  {originalUrl ? copy.stageReadyBody : copy.stageEmptyBody}
+                  {originalUrl
+                    ? invalidated
+                      ? copy.stageSettingsChangedBody
+                      : copy.stageFirstReadyBody
+                    : copy.stageEmptyBody}
                 </p>
               </div>
             )}

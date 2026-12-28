@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 
 describe('Pixel16 Studio App', () => {
-  it('converts a photo in mock mode and confirms custom registration avatar', async () => {
+  it('converts a photo in mock mode and confirms custom avatar', async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
     const { container } = render(<App initialMode="mock" onConfirmAvatar={onConfirm} />);
@@ -16,6 +16,8 @@ describe('Pixel16 Studio App', () => {
       type: 'image/png',
     });
     await user.upload(input, file);
+    expect(screen.getByText(/Image ready\./i)).toBeInTheDocument();
+    expect(screen.queryByText(/Settings changed\./i)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Convert to 16-Bit/i }));
 
@@ -25,14 +27,14 @@ describe('Pixel16 Studio App', () => {
     expect(screen.getByText('Binary Alpha PASS')).toBeInTheDocument();
     expect(screen.getByText('Colors 15/16')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Use as Registration Avatar/i }));
+    await user.click(screen.getByRole('button', { name: /Use as Avatar/i }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(onConfirm.mock.calls[0][0]).toMatchObject({
       kind: 'custom',
       preset: 'avatar',
       grid_size: '48x48',
     });
-    expect(screen.getByText('Registration avatar confirmed')).toBeInTheDocument();
+    expect(screen.getByText('Avatar selected')).toBeInTheDocument();
   });
 
   it('switches to gallery tab and confirms a predefined avatar without calling fetch', async () => {
@@ -48,7 +50,7 @@ describe('Pixel16 Studio App', () => {
     });
 
     await user.click(screen.getByRole('radio', { name: /Dhaba Lantern/i }));
-    await user.click(screen.getByRole('button', { name: /Use as Registration Avatar/i }));
+    await user.click(screen.getByRole('button', { name: /Use as Avatar/i }));
 
     expect(onConfirm).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -60,13 +62,14 @@ describe('Pixel16 Studio App', () => {
     spy.mockRestore();
   });
 
-  it('renders English-only UI with no language switcher or RTL direction', async () => {
-    render(<App initialMode="mock" />);
+  it('renders English-only UI without brand or dev-facing copy', async () => {
+    const { container } = render(<App initialMode="mock" />);
 
     expect(await screen.findByText('MOCK MODE')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Language' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'اردو' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Roman' })).not.toBeInTheDocument();
     expect(document.documentElement.dir).not.toBe('rtl');
+    expect(container.textContent).not.toMatch(/DuoKhata|\/api\/v1\/|127\.0\.0\.1|FastAPI/i);
   });
 });

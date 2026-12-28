@@ -2,7 +2,7 @@ import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import type { ApiClientError } from '../lib/api';
 import { cn } from '../lib/cn';
-import type { CopyBundle } from '../lib/i18n';
+import { formatPaletteLabel, type CopyBundle } from '../lib/i18n';
 import { parseGridSize } from '../lib/presets';
 import type { ApiMode, BadgeTreatment, PredefinedAvatar } from '../lib/types';
 
@@ -153,7 +153,7 @@ export function AvatarGallery({
                       )}
                     </div>
                     <p className="font-pixel-badge tabular-nums text-xs text-[var(--ink-muted)]">
-                      {avatar.grid_size} | {avatar.palette}
+                      {avatar.grid_size} · {formatPaletteLabel(avatar.palette)}
                     </p>
                   </div>
                 </Radio.Root>
@@ -183,7 +183,7 @@ export function AvatarGallery({
                     >
                       <img
                         src={selectedAvatar.asset_url}
-                        alt={`${selectedAvatar.name} registration circle preview`}
+                        alt={`${selectedAvatar.name} circle preview`}
                         width={parseGridSize(selectedAvatar.grid_size).width * 2}
                         height={parseGridSize(selectedAvatar.grid_size).height * 2}
                         style={{

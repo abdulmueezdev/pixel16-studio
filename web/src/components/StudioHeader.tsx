@@ -52,7 +52,7 @@ export function StudioHeader({
           <div
             className="inline-flex border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)]"
             role="group"
-            aria-label="API mode"
+            aria-label="Service mode"
           >
             <button
               type="button"
@@ -106,7 +106,7 @@ export function StudioHeader({
           aria-live="polite"
           className="border-t-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] px-4 py-2 text-xs text-[var(--ink-muted)] sm:px-6"
         >
-          <div className="mx-auto w-full max-w-6xl">Checking /api/v1/health...</div>
+          <div className="mx-auto w-full max-w-6xl">{copy.healthChecking}</div>
         </div>
       )}
 
@@ -118,10 +118,7 @@ export function StudioHeader({
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-sm text-[var(--status-error)]">
               <strong className="font-bold">{copy.healthUnavailable}:</strong>{' '}
-              <span>{copy.offlineBanner}</span>{' '}
-              <span className="font-pixel-badge text-xs text-[var(--ink-muted)]">
-                ({healthError})
-              </span>
+              <span>{copy.offlineBanner}</span>
             </div>
             <div className="flex flex-wrap gap-2">
               <button
