@@ -36,7 +36,6 @@ models = neural.load_models()
 student = neural.load_student()
 MAX_CONCURRENT_CONVERSIONS = 2
 convert_slots = BoundedSemaphore(MAX_CONCURRENT_CONVERSIONS)
-catalog = ROOT / "assets/predefined-avatars/catalog.json"
 fixtures = json.loads((ROOT / "contracts/mock_responses.json").read_text())
 
 
@@ -45,10 +44,6 @@ async def error(request: Request, exc: Failure):
     payload = fixtures["errors"][str(exc.status)]["error"].copy()
     if exc.status == 422 and exc.field != "dither_strength":
         payload.update(field=exc.field, message="Check the image and preset settings.")
-    if exc.status == 500 and request.url.path.endswith("/predefined"):
-        payload.update(
-            code="catalog_unavailable", message="Avatar catalog unavailable."
-        )
     return JSONResponse({"error": payload}, status_code=exc.status)
 
 
@@ -68,24 +63,6 @@ def palettes():
             ]:
                 raise Failure(500)
         return data
-    except (OSError, ValueError, TypeError, KeyError, ValidationError):
-        raise Failure(500) from None
-
-
-@app.get("/api/v1/avatars/predefined", operation_id="listPredefinedAvatars")
-def gallery():
-    try:
-        data = json.loads(catalog.read_text())
-        for item in data["avatars"]:
-            if isinstance(item, dict) and item.get("palette") == "DuoKhata-32":
-                item["palette"] = "Pixel16-32"
-        validator("Gallery").validate(data)
-        ids = [item["id"] for item in data["avatars"]]
-        if len(ids) != len(set(ids)):
-            raise Failure(500)
-        return data
-    except FileNotFoundError:
-        return {"avatars": []}
     except (OSError, ValueError, TypeError, KeyError, ValidationError):
         raise Failure(500) from None
 

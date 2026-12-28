@@ -1,5 +1,4 @@
 import base64
-import json
 import struct
 import threading
 import zlib
@@ -53,7 +52,7 @@ def post(preset="avatar", data=None, mime="image/png", extras=(), **changes):
     )
 
 
-def test_routes(tmp_path, monkeypatch):
+def test_routes(monkeypatch):
     monkeypatch.setattr(main, "models", main.framing.Models())
     monkeypatch.setattr(main, "student", None)
     assert client.get("/openapi.json").json() == upload.CONTRACT
@@ -61,20 +60,6 @@ def test_routes(tmp_path, monkeypatch):
         MOCK["health"], False
     )
     assert check(client.get("/api/v1/palettes"), 200) == MOCK["listPalettes"]
-    path = tmp_path / "catalog.json"
-    monkeypatch.setattr(main, "catalog", path)
-    url = "/api/v1/avatars/predefined"
-    assert check(client.get(url), 200) == MOCK["emptyGallery"]
-    catalog = MOCK["listPredefinedAvatars"]
-    path.write_text(json.dumps(catalog))
-    assert check(client.get(url), 200) == catalog
-    for bad in (
-        "{",
-        json.dumps({"avatars": catalog["avatars"] * 2}),
-        json.dumps({"avatars": [{}]}),
-    ):
-        path.write_text(bad)
-        assert check(client.get(url), 500)["error"]["code"] == "catalog_unavailable"
 
 
 def circle_models():

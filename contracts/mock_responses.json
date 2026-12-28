@@ -172,52 +172,6 @@
       }
     ]
   },
-  "listPredefinedAvatars": {
-    "avatars": [
-      {
-        "id": "chai",
-        "name": "Chai Kulhad",
-        "grid_size": "32x32",
-        "palette": "Pixel16-32",
-        "asset_url": "/assets/predefined-avatars/chai.png"
-      },
-      {
-        "id": "lantern",
-        "name": "Dhaba Lantern",
-        "grid_size": "32x32",
-        "palette": "Pixel16-32",
-        "asset_url": "/assets/predefined-avatars/lantern.png"
-      },
-      {
-        "id": "rooftop-moon",
-        "name": "Rooftop Moon",
-        "grid_size": "32x32",
-        "palette": "Pixel16-32",
-        "asset_url": "/assets/predefined-avatars/rooftop-moon.png"
-      },
-      {
-        "id": "khata-ledger",
-        "name": "Khata Ledger",
-        "grid_size": "32x32",
-        "palette": "Pixel16-32",
-        "asset_url": "/assets/predefined-avatars/khata-ledger.png"
-      },
-      {
-        "id": "dhaba-teapot",
-        "name": "Copper Teapot",
-        "grid_size": "32x32",
-        "palette": "Pixel16-32",
-        "asset_url": "/assets/predefined-avatars/dhaba-teapot.png"
-      },
-      {
-        "id": "marigold-coin",
-        "name": "Marigold Coin",
-        "grid_size": "48x48",
-        "palette": "Pixel16-32",
-        "asset_url": "/assets/predefined-avatars/marigold-coin.png"
-      }
-    ]
-  },
   "health": {
     "yunet": true,
     "cutout": true,
@@ -425,12 +379,5 @@
         "message": "No verified export was produced."
       }
     }
-  },
-  "emptyGallery": {
-    "avatars": []
-  },
-  "galleryMockPng": {
-    "chai": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAfUlEQVR4nO3OsQ0BAQCG0UciJJITOc0lCncuKonGEjrEFSKGUGntZgir6CgMofm/Ab68XlGuPlBMa1A1a3C4XsBtPwe77RGcNxOwWozBYjkFs2UDhtXvMyhb8H7dwajtQP14gu5Ugb4/F0AAAQQQQAABBBBAAAEEEEAAAXwBok0L4efFpkMAAAAASUVORK5CYII=",
-    "lantern": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAeElEQVR4nGOUUXH/z8DAwCCppMMAA4fWlsPZniZBDAwMDAwGUnxwsfwIWTh71ownDAwMDAy2Igj5z3JX4GwdNQ4GBgYGBiUzAbgYh0oonM3EMMBg1AGjDhh1wKgDRh0w6oBRB4w6YNQBow4YdcCoA0YdMOqAUQcAAODJC7sC5G+uAAAAAElFTkSuQmCC"
   }
 }

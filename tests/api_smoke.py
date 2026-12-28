@@ -25,7 +25,6 @@ def curl(path, *args, data=b""):
 if __name__ == "__main__":
     print(curl("health"))
     assert curl("palettes") == MOCK["listPalettes"]
-    print(len(curl("avatars/predefined")["avatars"]), "avatars")
     for preset, fields in MOCK["formFields"].items():
         frame = fixture(preset, fields["grid_size"]).repeat(3, 0).repeat(3, 1)
         png = base64.b64decode(encode(frame))

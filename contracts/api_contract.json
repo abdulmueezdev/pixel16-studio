@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Pixel16 Studio",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Frozen v2 local interface. Same origin. Fixtures keyed by operationId in mock_responses.json. No persistence."
   },
   "paths": {
@@ -12,7 +12,7 @@
         "summary": "Convert one local photo or asset",
         "responses": {
           "200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Conversion"}}}},
-          "500": {"description": "Invariant failure or catalog unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "500": {"description": "Invariant failure", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
           "400": {"description": "invalid_image (malformed or animated)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
           "413": {"description": "too_large (byte or decoded limit)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
           "415": {
@@ -40,17 +40,7 @@
         "summary": "Read the four ordered palette choices",
         "responses": {
           "200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Palettes"}}}},
-          "500": {"description": "Invariant failure or catalog unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
-        }
-      }
-    },
-    "/api/v1/avatars/predefined": {
-      "get": {
-        "operationId": "listPredefinedAvatars",
-        "summary": "Read gallery metadata without uploading",
-        "responses": {
-          "200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Gallery"}}}},
-          "500": {"description": "Invariant failure or catalog unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+          "500": {"description": "Invariant failure", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         }
       }
     },
@@ -60,7 +50,7 @@
         "summary": "Check optional loaded models",
         "responses": {
           "200": {"description": "Success", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Health"}}}},
-          "500": {"description": "Invariant failure or catalog unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+          "500": {"description": "Invariant failure", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
         }
       }
     }
@@ -130,31 +120,6 @@
           }
         }
       },
-      "Avatar": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["id", "name", "grid_size", "palette", "asset_url"],
-        "properties": {
-          "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
-          "name": {"type": "string", "minLength": 1},
-          "grid_size": {"enum": ["32x32", "48x48", "64x64"]},
-          "palette": {"$ref": "#/components/schemas/LockedId"},
-          "asset_url": {"type": "string", "pattern": "^/assets/predefined-avatars/[a-z0-9-]+[.]png$"}
-        }
-      },
-      "Gallery": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["avatars"],
-        "properties": {
-          "avatars": {
-            "type": "array",
-            "items": {"$ref": "#/components/schemas/Avatar"},
-            "minItems": 0,
-            "description": "Stable unique IDs. Empty until an approved catalog is available. Same-origin asset URLs are served by the web host."
-          }
-        }
-      },
       "Health": {
         "type": "object",
         "additionalProperties": false,
@@ -172,7 +137,7 @@
             "additionalProperties": false,
             "required": ["code", "message", "field"],
             "properties": {
-              "code": {"enum": ["invalid_image", "invalid_request", "too_large", "unsupported_media", "cutout_unavailable", "invariant_failed", "catalog_unavailable"]},
+              "code": {"enum": ["invalid_image", "invalid_request", "too_large", "unsupported_media", "cutout_unavailable", "invariant_failed"]},
               "message": {"type": "string", "minLength": 1},
               "field": {"type": ["string", "null"]}
             }

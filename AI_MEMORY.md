@@ -54,7 +54,11 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 also uses `CODE
 - A12 · Original Medieval Era art uses warm painterly ramps. Dark Fantasy permits religious iconography and gothic blood accents. No game art or character recreation.
 - A13 · CTO authorizes host google-colab-cli only for Phase C. Hard cap 40 included CUs total, C1 ≤14, C2 ≤14, C3 ≤10. Require preflight and no external VM, log usage and verify stop every session. No paid APIs.
 
+- A14 · TASK-08 ratified. Preserve usable source alpha, including the six approved icon PNG changes. Keep alpha icon p95 ≤60 ms.
+- A15 · Freeze contract v2.1.0 for the personal converter and offline forge. Retire predefined avatars, registration, their route, schemas and mocks. Supersedes A11 gallery migration. Antigravity removes obsolete UI in Wave 3.
+
 ## 5. Handoff and request queue · append only
+- TASK-09 | Codex → Antigravity | A15 frozen at 9df5a09 + v2.1.0 contract changes. OpenAPI valid, five contract and route tests passed. Wave 3 removes the retired UI.
 
 Format `ID | from → to | module | state | request or result | proof / ref`. Reply under the same ID. For field requests include endpoint, field, type, example and compatibility. For API readiness include base URL, tested SHA, health and integration proof.
 

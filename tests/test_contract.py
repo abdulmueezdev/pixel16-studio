@@ -5,9 +5,9 @@ from api.upload import CONTRACT, FORM, validator
 
 
 def test_v2_contract():
-    assert CONTRACT["info"]["version"] == "2.0.0"
+    assert CONTRACT["info"]["version"] == "2.1.0"
     validator("Palettes").validate(MOCK["listPalettes"])
-    validator("Gallery").validate(MOCK["listPredefinedAvatars"])
+    assert set(CONTRACT["paths"]) == {"/api/v1/health", "/api/v1/palettes", "/api/v1/convert"}
     for key in ("convert", "convertIcon", "convertScene"):
         validator("Conversion").validate(MOCK[key])
     for key, default in (("theme_id", "none"), ("framing", "contain")):
