@@ -19,6 +19,9 @@ NEURAL_PRESETS = frozenset({"avatar", "scene"})
 def _session(path: Path):
     options = ort.SessionOptions()
     options.intra_op_num_threads = min(4, max(2, (os.cpu_count() or 2) // 2))
+    if path.name == ISNET:
+        # Reuse the arena instead of retaining a second fixed-shape memory plan.
+        options.enable_mem_pattern = False
     return ort.InferenceSession(
         path.read_bytes(), sess_options=options, providers=["CPUExecutionProvider"]
     )

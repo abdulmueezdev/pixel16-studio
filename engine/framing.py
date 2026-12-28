@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import detect
 from .export import GRIDS, convert, grid_dimensions
 from .spatial import CREAM, area
 
@@ -37,6 +38,8 @@ def _resize(image, h, w):
 
 
 def _cutout(frame, models):
+    if _transparent(frame):
+        return None
     rgb = frame[..., :3]
     for model, lite in ((models.birefnet, True), (models.isnet_cpu, False)):
         if model is None:
@@ -61,9 +64,7 @@ def _cutout(frame, models):
                 return coverage
         except (RuntimeError, ValueError, TypeError, OSError):
             continue
-    if not _transparent(frame):
-        raise CutoutUnavailable("Supply transparent input or disable cutout")
-    return None
+    raise CutoutUnavailable("Supply transparent input or disable cutout")
 
 
 def _transparent(frame):
@@ -199,14 +200,17 @@ def prepare_with_roi(
     width, height = grid_dimensions(grid_size)
     h, w = frame.shape[:2]
     if preset == "avatar":
-        y, x, s, face_roi = _portrait_with_face(
-            frame[..., :3], models.yunet if face_crop else None
-        )
+        y, x, s, face_roi = _portrait_with_face(frame[..., :3], models.yunet)
+        detected = face_roi
+        if not face_crop:
+            y, x, s, face_roi = _portrait_with_face(frame[..., :3], None)
         cropped = frame[y : y + s, x : x + s]
         mask = _cutout(cropped, models) if remove_bg else None
+        detect.record(frame, detected, mask)
         mask = _rescue_dark_hair(cropped[..., :3], mask, face_roi)
         return cropped, mask, face_roi
     mask = _cutout(frame, models) if remove_bg else None
+    detect.record(frame, mask=mask)
     if preset == "icon":
         if mask is None and not _transparent(frame):
             raise ValueError("Icon requires transparent input")

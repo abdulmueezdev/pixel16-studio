@@ -131,6 +131,24 @@
     "passes": false
   },
   {
+    "id": "TASK-08",
+    "title": "D10: eliminate redundant subject inference and measure latency",
+    "category": "integration",
+    "milestone": "M7",
+    "owner": "codex",
+    "execution": "host_only",
+    "flows": [
+      "FLOW-1",
+      "FLOW-2",
+      "FLOW-3"
+    ],
+    "dependencies": [
+      "TASK-06"
+    ],
+    "specFilePath": ".agent/tasks/TASK-08.json",
+    "passes": true
+  },
+  {
     "id": "TASK-C1",
     "title": "Generate reviewed banks, train theme LoRAs and produce pairs",
     "category": "integration",

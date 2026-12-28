@@ -48,3 +48,19 @@ The fixed Ralph run reached Task 3, then exited 1 after its iteration cap. Its e
 
 Live local health returned `yunet=true`, `cutout=true`, `nafnet_student_v2=false`. `PYTHONPATH=. python tests/api_smoke.py`: six gallery entries and all avatar/icon/scene conversions returned verified output. p95 ms: avatar 2618.65, icon 2667.50, scene 392.11. Temporary server stopped. Visually inspected synthetic avatar and scene outputs for all three theme IDs in ignored `work/theme_review/`. `STUDENT_PIN` remains untouched.
 The hook-generated Graphify files are included in this Task 3 commit as the last host-generated snapshot at 3c8bc68. Task 7 remains responsible for the final graph refresh. Concurrent Antigravity Reticle work is preserved as stash@{0}; the earlier, superseded Task 3 snapshot remains stash@{1}. Neither stash is dropped.
+
+## TASK-08 · D10 · feat/codex-backend @ 5d660bd
+
+Timed the live tests/api_smoke.py loop on CPU, two warmups then 20 serial conversions per preset. No concurrent test suite. Measured adapter and subject spans with perf_counter, p95 from API telemetry, process high-water RSS via getrusage. Reference engine, API, contracts and fixtures unchanged from 237d6ad. Used loopback 8000 before and 18716 after. OPENBLAS_NUM_THREADS=1 and OMP_NUM_THREADS=1 in both runs.
+
+| Preset | B17 p95 ms | Before p95 ms | After p95 ms | Limit ms | YuNet calls | IS-Net calls | Median subject ms before → after |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Avatar | 7988.54 | 4383.52 | 2406.80 | 2500 | 2 → 1 | 2 → 1 | 1724.23 → 0.002 |
+| Alpha icon | 5785.64 | 4382.45 | 18.60 | 60 | 1 → 0 | 2 → 0 | 1947.63 → 0.004 |
+| Scene | 2931.37 | 2833.66 | 453.68 | 600 | 1 → 0 | 1 → 0 | 2024.78 → 0.003 |
+
+Framing now records the label from the same face ROI, cutout coverage or original alpha. Only a weak frame reference and the label cross the render/telemetry boundary. No pre-cutout grid enlargement was present. A 12×12 avatar reached the adapter at 12×12 before the model's fixed 1024² preprocessing. Disabling the IS-Net memory pattern reduced peak RSS from 1,928,856 to 1,353,036 KiB. Initial deduplication alone peaked at 1,966,448 KiB with avatar p95 3225.56 ms. Intermediate memory trials measured 4131.53 and 3781.85 ms on avatar while a second API was running. Its CPU time rose by 33 seconds during the latter run. Final run began after that process exited.
+
+192 pytest -W error tests passed. Ruff, mypy core 13 / ML 18, OpenAPI passed. Compared SHA-256 of decoded native and scaled PNG files at none, medieval and darkfantasy. Subjects matched 9/9 (character, character, unknown by preset). Avatar and scene matched 12/12 PNGs. Icon matched 0/6. Reference IS-Net erased 34 opaque pixels from the 48×48 source. Preserving supplied alpha changes the resulting 16×16 projection. Raw measurements and hashes in ignored work/d10/{base,repeat}.{log,json}.
+
+PASS with user-approved exception for all six alpha icon PNGs. Source alpha and the 60 ms limit take priority. Scene and icon tests assert that neither adapter runs and that outputs are identical with and without loaded adapters.
