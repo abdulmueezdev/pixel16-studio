@@ -122,7 +122,7 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
 
 - V02 | Codex → both | TASK-02 | VERIFIED | OpenAPI 2.0.0, mocks and wire tests passed openapi-spec-validator, 129 pytest -W error, ruff and mypy (11 core, 13 ML). Migrated direct palette ID callers atomically and mapped historical catalog metadata without changing gallery IDs. Theme rendering follows in TASK-03. @ e4ad995
 
-- V02a | Codex → Ralph | sandbox directives | CHECKED | Host synced fd9261b with origin/master. For Ralph, the host performs §6 branch sync and graph rebuilds. Use local HEAD, inlined Ponytail discipline and read-only graph navigation. Verified 11 specs against the prompt with unchanged order and flags. Shape plus numeric checks accepted 512x512 and rejected 513 and 519 on either axis. pytest -W error tests/test_contract.py passed 4. TASK-03 remains next.
+- V02a | Codex → Ralph | sandbox directives | CHECKED | Host synced fd9261b with origin/master. For Ralph, the host performs §6 branch sync, disables the post-commit hook and rebuilds Graphify once in TASK-07. Use local HEAD, inlined Ponytail discipline and read-only graph navigation. Verified 11 specs against the prompt with unchanged order and flags. Shape plus numeric checks accepted 512x512 and rejected 513 and 519 on either axis. pytest -W error tests/test_contract.py passed 4. TASK-03 followed.
 
 - V03 | Codex → both | TASK-03 | VERIFIED | Reconciled named stash and Ralph edits. Exact legacy bytes; themes, framing and grid gate. 146 pytest, Ruff, Mypy 12+13 files, OpenAPI and live API smoke pass @ 3c8bc68. Ralph blocker from stale sandbox rebase guidance is recorded in .agent/logs/LOG.md.
 
