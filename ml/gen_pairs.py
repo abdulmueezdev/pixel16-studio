@@ -168,7 +168,7 @@ def _render_v1(frame: Image.Image, preset: str) -> tuple[Image.Image, float]:
         face_crop=False,
         preset=preset,
         grid_size=grid,
-        palette_id="DuoKhata-32",
+        palette_id="Pixel16-32",
         max_colors=colors,
         dither_strength=0.0,
         outline_mode="sel-out" if preset == "icon" else "none",

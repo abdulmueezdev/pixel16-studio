@@ -39,9 +39,9 @@ ALLOWED_LPIPS_FACTORIES: frozenset[str] = frozenset({
     "ml.lpips_factory:build_multiscale_perceptual_features",
 })
 PRESET_PROJECTION = {
-    "avatar": (16, "DuoKhata-32", 0.0, False),
-    "icon": (12, "DuoKhata-32", 0.0, True),
-    "scene": (32, "DuoKhata-32", 0.0, False),
+    "avatar": (16, "Pixel16-32", 0.0, False),
+    "icon": (12, "Pixel16-32", 0.0, True),
+    "scene": (32, "Pixel16-32", 0.0, False),
 }
 
 

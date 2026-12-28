@@ -14,9 +14,9 @@ from engine.spatial import area, collapse, ssim
 MOCK = json.loads(Path("contracts/mock_responses.json").read_text())
 RECORDS = [
     "e4a891edde76d2684e75e35e57a33451b78c4fae86b6f9bf89a1a69af7ceea7d",
-    "86e28fc72e26e747b3cb7cfab653b3de4e5a076f1caf969bfd35034683501775",
-    "7c127820140db5e1d18966c13ec2bae40a19430f95767b78c4000286da83c7ee",
-    "f318e3c0c5390b7a36dc2c6cfaa1eeeb551c071e388a52bf1fc4c0be16cd2efe",
+    "d9178780d6c8282d79207f3913c7583ea9f015ccd010eaf63a91569563ddd4e9",
+    "da5e816dca0ce39156c553b3378f4923f04493ba89c26a9a141f9f0a170bb306",
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 ]
 
 
@@ -69,15 +69,15 @@ def test_tables(tmp_path, monkeypatch):
         "schemas"
     ]
     tables = MOCK["listPalettes"]["palettes"]
-    assert [p["id"] for p in tables] == schema["LockedId"]["enum"]
-    for p, n, digest in zip(tables, (32, 32, 32, 16), RECORDS, strict=True):
+    assert [p["id"] for p in tables] == schema["LockedId"]["enum"] + [color.ADAPTIVE]
+    for p, n, digest in zip(tables, (32, 32, 32, 0), RECORDS, strict=True):
         assert len(set(p["colors"])) == len(p["colors"]) == n
         assert hashlib.sha256("".join(p["colors"]).encode()).hexdigest() == digest
     data = json.loads(color.BRAND.read_text())
     assert data["colors"] == tables[0]["colors"]
     f = np.full((32, 32, 4), 255, np.uint8)
     f[..., :3] = color.brand()[0]
-    opts = options("avatar", "32x32") | {"palette_id": "DuoKhata-32"}
+    opts = options("avatar", "32x32") | {"palette_id": "Pixel16-32"}
     before = convert(f, **opts)[0]
     path = tmp_path / "palette.json"
     data["colors"][0] = "#0E1327"
@@ -106,7 +106,7 @@ def test_bayer(monkeypatch):
 
     monkeypatch.setattr(color, "nearest", capture)
     for strength in (0, 0.2):
-        color.project(rgb, np.ones((8, 8), bool), 32, "DuoKhata-32", strength, False)
+        color.project(rgb, np.ones((8, 8), bool), 32, "Pixel16-32", strength, False)
         matrix = np.array(
             [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
         )
@@ -119,7 +119,7 @@ def test_bayer(monkeypatch):
 @pytest.mark.parametrize("preset,grid", [(p, g) for p in GRIDS for g in GRIDS[p]])
 @pytest.mark.parametrize("n", [2, 4, 8])
 def test_exports(preset, grid, n):
-    opts = dict(options(preset, grid), palette_id="DuoKhata-32", scale_factor=n)
+    opts = dict(options(preset, grid), palette_id="Pixel16-32", scale_factor=n)
     result, score = convert(fixture(preset, grid), **opts)
     assert np.isfinite(score)
     native = decode(result)
@@ -224,7 +224,7 @@ def test_corruption():
 def test_calibration(preset, grid, tmp_path):
     f = fixture(preset, grid).repeat(3, 0).repeat(3, 1)
     result, score = convert(
-        f, **dict(options(preset, grid), palette_id="DuoKhata-32", outline_mode="none" if preset == "avatar" else options(preset, grid)["outline_mode"])
+        f, **dict(options(preset, grid), palette_id="Pixel16-32", outline_mode="none" if preset == "avatar" else options(preset, grid)["outline_mode"])
     )
     ref, _, visible = collapse(f, *[int(v) for v in grid.split("x")[::-1]])
     for key in ("native_1x_png", "scaled_nx_png"):

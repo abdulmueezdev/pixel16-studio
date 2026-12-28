@@ -49,13 +49,14 @@
       "unique_colors": 15,
       "ssim_score": 0.98,
       "engine_mode": "v1_deterministic",
-      "latency_ms": 42.5
+      "latency_ms": 42.5,
+      "subject": "unknown"
     }
   },
   "listPalettes": {
     "palettes": [
       {
-        "id": "DuoKhata-32",
+        "id": "Pixel16-32",
         "colors": [
           "#0E1326",
           "#1C2447",
@@ -92,99 +93,82 @@
         ]
       },
       {
-        "id": "Endesga 32",
+        "id": "Pixel16-Medieval-32",
         "colors": [
-          "#BE4A2F",
-          "#D77643",
-          "#EAD4AA",
-          "#E4A672",
-          "#B86F50",
-          "#733E39",
-          "#3E2731",
-          "#A22633",
-          "#E43B44",
-          "#F77622",
-          "#FEAE34",
-          "#FEE761",
-          "#63C74D",
-          "#3E8948",
-          "#265C42",
-          "#193C3E",
-          "#124E89",
-          "#0099DB",
-          "#2CE8F5",
-          "#FFFFFF",
-          "#C0CBDC",
-          "#8B9BB4",
-          "#5A6988",
-          "#3A4466",
-          "#262B44",
-          "#181425",
-          "#FF0044",
-          "#68386C",
-          "#B55088",
-          "#F6757A",
-          "#E8B796",
-          "#C28569"
+          "#20191E",
+          "#463036",
+          "#785045",
+          "#BA8661",
+          "#462323",
+          "#86372A",
+          "#BD5734",
+          "#F38D51",
+          "#663E1A",
+          "#A56C20",
+          "#DCA63F",
+          "#FFE08C",
+          "#8D5141",
+          "#C77B55",
+          "#EEA477",
+          "#FFD1A0",
+          "#283129",
+          "#4A5935",
+          "#818947",
+          "#B9B863",
+          "#173339",
+          "#27595A",
+          "#418983",
+          "#83BFA4",
+          "#282745",
+          "#494776",
+          "#7970A2",
+          "#ADA2C2",
+          "#716259",
+          "#A7967D",
+          "#D9C5A0",
+          "#FFF4D8"
         ]
       },
       {
-        "id": "DawnBringer 32",
+        "id": "Pixel16-DarkFantasy-32",
         "colors": [
-          "#000000",
-          "#222034",
-          "#45283C",
-          "#663931",
-          "#8F563B",
-          "#DF7126",
-          "#D9A066",
-          "#EEC39A",
-          "#FBF236",
-          "#99E550",
-          "#6ABE30",
-          "#37946E",
-          "#4B692F",
-          "#524B24",
-          "#323C39",
-          "#3F3F74",
-          "#306082",
-          "#5B6EE1",
-          "#639BFF",
-          "#5FCDE4",
-          "#CBDBFC",
-          "#FFFFFF",
-          "#9BADB7",
-          "#847E87",
-          "#696A6A",
-          "#595652",
-          "#76428A",
-          "#AC3232",
-          "#D95763",
-          "#D77BBA",
-          "#8F974A",
-          "#8A6F30"
+          "#0F0D13",
+          "#24202C",
+          "#383443",
+          "#534E5B",
+          "#30211F",
+          "#52372B",
+          "#79543D",
+          "#A27B55",
+          "#564B40",
+          "#807465",
+          "#B2A493",
+          "#DED1BB",
+          "#430F1F",
+          "#741524",
+          "#A92A30",
+          "#EA5140",
+          "#65431A",
+          "#9E712C",
+          "#CBA444",
+          "#FFE592",
+          "#0C2931",
+          "#25404A",
+          "#41606B",
+          "#71929A",
+          "#282244",
+          "#48345E",
+          "#705172",
+          "#9A798D",
+          "#3B4340",
+          "#687670",
+          "#9DABA5",
+          "#E9ECE1"
         ]
       },
       {
-        "id": "Sweetie 16",
-        "colors": [
-          "#1A1C2C",
-          "#5D275D",
-          "#B13E53",
-          "#EF7D57",
-          "#FFCD75",
-          "#A7F070",
-          "#38B764",
-          "#257179",
-          "#29366F",
-          "#3B5DC9",
-          "#41A6F6",
-          "#73EFF7",
-          "#F4F4F4",
-          "#94B0C2",
-          "#566C86",
-          "#333C57"
-        ]
+        "id": "Adaptive Oklab K-Means",
+        "colors": []
       }
     ]
   },
@@ -194,42 +178,42 @@
         "id": "chai",
         "name": "Chai Kulhad",
         "grid_size": "32x32",
-        "palette": "DuoKhata-32",
+        "palette": "Pixel16-32",
         "asset_url": "/assets/predefined-avatars/chai.png"
       },
       {
         "id": "lantern",
         "name": "Dhaba Lantern",
         "grid_size": "32x32",
-        "palette": "DuoKhata-32",
+        "palette": "Pixel16-32",
         "asset_url": "/assets/predefined-avatars/lantern.png"
       },
       {
         "id": "rooftop-moon",
         "name": "Rooftop Moon",
         "grid_size": "32x32",
-        "palette": "DuoKhata-32",
+        "palette": "Pixel16-32",
         "asset_url": "/assets/predefined-avatars/rooftop-moon.png"
       },
       {
         "id": "khata-ledger",
         "name": "Khata Ledger",
         "grid_size": "32x32",
-        "palette": "DuoKhata-32",
+        "palette": "Pixel16-32",
         "asset_url": "/assets/predefined-avatars/khata-ledger.png"
       },
       {
         "id": "dhaba-teapot",
         "name": "Copper Teapot",
         "grid_size": "32x32",
-        "palette": "DuoKhata-32",
+        "palette": "Pixel16-32",
         "asset_url": "/assets/predefined-avatars/dhaba-teapot.png"
       },
       {
         "id": "marigold-coin",
         "name": "Marigold Coin",
         "grid_size": "48x48",
-        "palette": "DuoKhata-32",
+        "palette": "Pixel16-32",
         "asset_url": "/assets/predefined-avatars/marigold-coin.png"
       }
     ]
@@ -254,7 +238,7 @@
       "preset": "icon",
       "grid_size": "16x16",
       "scale_factor": 4,
-      "palette_id": "DuoKhata-32",
+      "palette_id": "Pixel16-32",
       "max_colors": 12,
       "palette_hex": [
         "#0E1326",
@@ -271,7 +255,8 @@
       "unique_colors": 6,
       "ssim_score": 0.91,
       "engine_mode": "v1_deterministic",
-      "latency_ms": 42.5
+      "latency_ms": 42.5,
+      "subject": "unknown"
     }
   },
   "convertScene": {
@@ -315,7 +300,7 @@
       "preset": "scene",
       "grid_size": "256x144",
       "scale_factor": 4,
-      "palette_id": "DuoKhata-32",
+      "palette_id": "Pixel16-32",
       "max_colors": 32,
       "palette_hex": [
         "#0E1326",
@@ -358,7 +343,8 @@
       "unique_colors": 32,
       "ssim_score": 0.91,
       "engine_mode": "v1_deterministic",
-      "latency_ms": 42.5
+      "latency_ms": 42.5,
+      "subject": "unknown"
     }
   },
   "formFields": {
@@ -376,7 +362,7 @@
     "icon": {
       "preset": "icon",
       "grid_size": "16x16",
-      "palette_id": "DuoKhata-32",
+      "palette_id": "Pixel16-32",
       "max_colors": 12,
       "dither_strength": 0,
       "remove_bg": true,
@@ -387,7 +373,7 @@
     "scene": {
       "preset": "scene",
       "grid_size": "256x144",
-      "palette_id": "DuoKhata-32",
+      "palette_id": "Pixel16-32",
       "max_colors": 32,
       "dither_strength": 0,
       "remove_bg": false,

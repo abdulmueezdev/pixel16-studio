@@ -35,7 +35,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 also uses `CODE
 | M5 · live | VERIFIED_LIVE | Antigravity | feat/m5-live-reticle / 4c9a3fd | Reticle 21/21 verified:yes + gate PASS + 13 vitest + 4 playwright + 7 pytest |
 | M6 · distillation | HELD_AT_V1_5 | Codex | feat/m6-colab-smoke / 826b35e | B13 passed structure and parity. Avatar palette and coral border failed. STUDENT_PIN remains None. |
 | M7 · integration | IN_PROGRESS | shared | master / 694d802 | B14–B16 verified deterministic live paths and 125 tests. Student held. Follow up audit D1–D9 in Wave 2. |
-| v2 · Wave 1 | IN_PROGRESS | Codex | feat/codex-backend / ba56614 | TASK-01 verified |
+| v2 · Wave 1 | IN_PROGRESS | Codex | feat/codex-backend / e4ad995 | TASK-02 verified |
 
 ## 4. Decisions and invariants · append only
 
@@ -119,6 +119,8 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
 - V00 | Codex → both | v2 planning + TASK-00 | VERIFIED | 11 linked specs, six verbatim rules each. Host fallback after Ralph rebase block verified live health true/true/false and 125 pytest -W error at 694d802. See .agent/logs/LOG.md.
 
 - V01 | Codex → both | TASK-01 | VERIFIED | Ralph -n 8 exited 2 on generated graph changes and unavailable sandbox Ponytail. Host fallback after sync. Credited both images from medium and smoke manifest records. Gitleaks git and docs scans clean. pytest -W error passed 125. @ ba56614
+
+- V02 | Codex → both | TASK-02 | VERIFIED | OpenAPI 2.0.0, mocks and wire tests passed openapi-spec-validator, 129 pytest -W error, ruff and mypy (11 core, 13 ML). Migrated direct palette ID callers atomically and mapped historical catalog metadata without changing gallery IDs. Theme rendering follows in TASK-03. @ e4ad995
 
 ## 6. Sync protocol
 

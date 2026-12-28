@@ -119,7 +119,7 @@ def project(rgb, visible, k, palette, strength, outline, *, preset=None, face_ma
             table = np.vstack([anchor[None], base])[:k]
         else:
             table = adaptive(points, k, weights=weights)
-    elif palette == "DuoKhata-32":
+    elif palette == "Pixel16-32":
         table = brand()
         votes = np.bincount(nearest(points, oklab(table / 255)), minlength=len(table))
         if outline:

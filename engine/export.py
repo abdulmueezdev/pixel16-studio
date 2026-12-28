@@ -57,7 +57,7 @@ def convert(
     grid_size,
     max_colors,
     scale_factor=4,
-    palette_id="DuoKhata-32",
+    palette_id="Pixel16-32",
     dither_strength=0,
     outline_mode="none",
     mask=None,
@@ -87,7 +87,7 @@ def convert(
     outline = outline_mode == "sel-out"
     if (
         outline_mode not in ("none", "sel-out")
-        or (preset == "icon" and (not outline or palette_id != "DuoKhata-32"))
+        or (preset == "icon" and (not outline or palette_id != "Pixel16-32"))
         or (preset == "scene" and outline)
         or (
             dither_strength != 0

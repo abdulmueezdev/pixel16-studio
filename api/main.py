@@ -75,6 +75,9 @@ def palettes():
 def gallery():
     try:
         data = json.loads(catalog.read_text())
+        for item in data["avatars"]:
+            if isinstance(item, dict) and item.get("palette") == "DuoKhata-32":
+                item["palette"] = "Pixel16-32"
         validator("Gallery").validate(data)
         ids = [item["id"] for item in data["avatars"]]
         if len(ids) != len(set(ids)):
@@ -88,7 +91,7 @@ def gallery():
 
 def process(data, mime, fields, start):
     frame = decode(data, mime)
-    if fields["palette_id"] not in ("DuoKhata-32", color.ADAPTIVE):
+    if fields["palette_id"] not in ("Pixel16-32", color.ADAPTIVE):
         raise Failure(field="palette_id")
     try:
         result, score, mode = neural.render(frame, models, student, **fields)

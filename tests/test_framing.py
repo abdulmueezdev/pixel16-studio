@@ -155,7 +155,7 @@ def test_framed_calibration(case):
     image, mask = prepare(f, preset, grid, case == "masked", case == "edge", models)
     opts = dict(options(preset, grid))
     if preset == "avatar":
-        opts.update(palette_id="DuoKhata-32", outline_mode="none")
+        opts.update(palette_id="Pixel16-32", outline_mode="none")
     result, score = convert(image, mask=mask, **opts)
     rgb = decode(result)[..., :3] / 255
     ref, _, visible = collapse(image, rgb.shape[0], rgb.shape[1], mask)

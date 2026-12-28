@@ -39,19 +39,19 @@
       "step": 1,
       "description": "Update request and response schemas, examples, mocks and parity tests atomically",
       "details": "Update request and response schemas, examples, mocks and parity tests atomically. Keep gallery IDs.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 2,
       "description": "Check both axis bounds, budgets, optional defaults, invalid fields, rejected IDs, reference resolution and response parity.",
       "details": "Check both axis bounds, budgets, optional defaults, invalid fields, rejected IDs, reference resolution and response parity.",
-      "pass": false
+      "pass": true
     },
     {
       "step": 3,
       "description": "Run openapi-spec-validator contracts/api_contract.json and Python gates.",
       "details": "Run openapi-spec-validator contracts/api_contract.json and Python gates.",
-      "pass": false
+      "pass": true
     }
   ],
   "preservationRules": [

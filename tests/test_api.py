@@ -165,7 +165,7 @@ def test_invalid_requests():
         post(extra="x"),
         post(face_crop="True"),
         post(max_colors="1e1"),
-        post(grid_size="16x16"),
+        post(grid_size="513x16"),
         post("scene", dither_strength="0.14"),
         post("icon", data=image("avatar"), remove_bg=False),
         post(palette_id="Sweetie 16"),
