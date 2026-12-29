@@ -596,3 +596,29 @@ def test_preflight_shared_validation(tmp_path, monkeypatch):
     assert result["splits"]["train"] == 3
     assert result["splits"]["validation"] == 3
     assert result["gpu_allocated"] is False
+
+
+@pytest.mark.parametrize("theme,stage", [("medieval", "portrait"), ("darkfantasy", "body")])
+def test_c1_pair_archive_uses_audited_candidate(tmp_path, theme, stage):
+    class Teacher:
+        adapter_kind = "canny"
+
+        def generate_audited(self, source, requested, seed, deadline):
+            assert requested == stage and deadline is not None
+            return source, {"chosen": seed + 2, "stage": stage}
+
+    teacher = Teacher()
+    teacher.theme = theme
+    row = _source_entry(*_make_source_pair(tmp_path), stage=stage)
+    manifest = tmp_path / "sources.jsonl"
+    manifest.write_text(json.dumps(row))
+    target = tmp_path / "pairs.tar"
+    report = generate_pairs(
+        manifest, target, teacher=teacher, identity_scorer=None, theme=theme,
+        max_seconds=60, max_attempts=1, max_pairs=1, min_pairs=1, ssim_floors={"avatar": .5},
+    )
+    assert report["accepted"] == 1
+    with tarfile.open(target) as archive:
+        record = json.loads(archive.extractfile("pairs.jsonl").read())
+    assert record["theme_id"] == theme and record["identity_audit"]["stage"] == stage
+    assert record["seed"] == 2028

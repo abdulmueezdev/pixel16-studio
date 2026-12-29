@@ -1,4 +1,4 @@
-"""Validate pinned remote Hugging Face manifests and stream verified files to disk."""
+"""Validate pinned model manifests and stream verified files to disk."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import urllib.request
 from pathlib import Path, PurePosixPath
 
 from ml.teachers import sha256_file
+from ml.themes.clearance import PINS, verify_pins
 
 HF_PREFIX = "https://huggingface.co/"
 _REPO_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
@@ -79,11 +80,19 @@ def validate_remote_manifest(
     return manifest
 
 
-def _stream_verified(url: str, dest: Path, expected_sha256: str) -> None:
-    if not url.startswith(HF_PREFIX):
-        raise ValueError(f"refusing non-Hugging-Face URL: {url!r}")
+def _stream_verified(
+    url: str, dest: Path, expected_sha256: str, expected_bytes: int | None = None
+) -> None:
+    if not url.startswith(
+        (HF_PREFIX, "https://storage.googleapis.com/mediapipe-models/")
+    ):
+        raise ValueError(f"refusing unapproved URL: {url!r}")
     dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.is_file() and sha256_file(dest) == expected_sha256:
+    if (
+        dest.is_file()
+        and (expected_bytes is None or dest.stat().st_size == expected_bytes)
+        and sha256_file(dest) == expected_sha256
+    ):
         return
     temp = dest.with_suffix(dest.suffix + ".tmp")
     hasher = hashlib.sha256()
@@ -91,11 +100,18 @@ def _stream_verified(url: str, dest: Path, expected_sha256: str) -> None:
     print(f"[weights] downloading {dest.name} ...", flush=True)
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Pixel16Studio/1.0"})
-        with urllib.request.urlopen(req, timeout=300) as response, temp.open("wb") as out:
+        with (
+            urllib.request.urlopen(req, timeout=300) as response,
+            temp.open("wb") as out,
+        ):
             for chunk in iter(lambda: response.read(1024 * 1024), b""):
+                if expected_bytes is not None and total + len(chunk) > expected_bytes:
+                    raise ValueError("weight exceeds pinned byte count")
                 hasher.update(chunk)
                 out.write(chunk)
                 total += len(chunk)
+        if expected_bytes is not None and total != expected_bytes:
+            raise ValueError("weight byte count mismatch")
         actual = hasher.hexdigest()
         if actual != expected_sha256:
             raise ValueError(f"SHA-256 mismatch for {dest.name}: expected {expected_sha256}, got {actual}")
@@ -130,7 +146,7 @@ def ensure_remote_directory(
     for item in manifest["files"]:
         rel = _safe_rel_path(item["path"])
         url = f"{HF_PREFIX}{repo_id}/resolve/{revision}/{rel}"
-        _stream_verified(url, directory / rel, item["sha256"])
+        _stream_verified(url, directory / rel, item["sha256"], item.get("bytes"))
 
 
 def ensure_remote_artifact(artifact_path: Path, expected_license: str) -> None:
@@ -144,6 +160,27 @@ def ensure_remote_artifact(artifact_path: Path, expected_license: str) -> None:
     _stream_verified(url, artifact_path, manifest["sha256"])
 
 
+BASE_MANIFEST = Path(__file__).parent / "manifests/sdxl_base.manifest.json"
+
+
+def read_teacher(config, root):
+    path = root / config["teacher_config"]
+    teacher = json.loads(path.read_text())
+    if config.get("phase") == "C1":
+        teacher["base_license_manifest"] = str(BASE_MANIFEST.resolve())
+    return teacher, path.parent
+
+
+def ensure_recipe_weights(directory: Path) -> None:
+    """Download only the five approved recipe artifacts, checking bytes before install."""
+    verify_pins()
+    for item in PINS["approved"].values():
+        dest = (directory / _safe_rel_path(item["path"])).resolve()
+        if directory.resolve() not in dest.parents:
+            raise ValueError("recipe path escapes model directory")
+        _stream_verified(item["url"], dest, item["sha256"], item["bytes"])
+
+
 def ensure_job_weights(config: dict, root: Path) -> None:
     """Ensure all pinned remote teacher and DINOv2 weights exist on local SSD."""
 
@@ -151,9 +188,9 @@ def ensure_job_weights(config: dict, root: Path) -> None:
         path = Path(raw)
         return path if path.is_absolute() else base / path
 
-    teacher_cfg_path = resolve(root, config["teacher_config"])
-    teacher_cfg = json.loads(teacher_cfg_path.read_text())
-    troot = teacher_cfg_path.parent
+    teacher_cfg, troot = read_teacher(config, root)
+    if "recipe_root" in config:
+        ensure_recipe_weights(root / config["recipe_root"])
     ensure_remote_directory(
         resolve(troot, teacher_cfg["base_dir"]),
         resolve(troot, teacher_cfg["base_license_manifest"]),

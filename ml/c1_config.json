@@ -1,0 +1,20 @@
+{
+  "phase": "C1",
+  "input_root": "../work/prod",
+  "source_manifest": "sources.jsonl",
+  "teacher_config": "manifests/teacher_config.json",
+  "recipe_root": "models/recipe",
+  "dinov2_bundle": "models/dinov2-small",
+  "dinov2_manifest": "manifests/dinov2_small.manifest.json",
+  "seed": 2026,
+  "min_pairs": 450,
+  "max_pairs": 450,
+  "max_attempts": 800,
+  "max_seconds": 5400,
+  "output": "c1",
+  "pair_ssim_floors": {
+    "avatar": 0.55,
+    "icon": 0.65,
+    "scene": 0.5
+  }
+}

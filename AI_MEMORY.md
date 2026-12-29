@@ -173,6 +173,8 @@ One YuNet and IS-Net call per avatar, neither on icon or scene. Smoke never ente
 
 Backend gates @ b141db5 passed. python -m pytest -W error -q 195 passed in 85.46 s, Ruff clean, mypy core 14 and ML 22 files clean, openapi-spec-validator contracts/api_contract.json OK.
 
+- B22 | Codex → CTO | C1 GPU execution patches @ 5b1ffff | CPU GATES PASS | ml.c1_job uses the original mannequins, 130 raw and 80 auto-screened training sprites per theme, base SDXL UNet LoRAs and 450 target pairs per theme. See ml/COLAB_RUNBOOK.md for staging and host-only 503 fallback. The anatomy filter is heuristic. Human approval remains separate. Verified the FP16 UNet LFS metadata at 462165984030d82259a11f4367a4eed129e94a7b, 5135149760 bytes. python -m ml.preflight --config ml/c1_config.json passed on 1200 unique sources, 800 eligible portraits, split 1015/185, nine remote artifacts including five recipe pins. Metadata only. python -m pytest -W error -q passed 204 tests, Ruff clean, mypy core 14 and ML 26 files clean, OpenAPI OK. Graphify refreshed once. No GPU or CU use, real generation, training and yield unverified. No student promotion.
+
 ## 6. Sync protocol
 
 1. Read memory and graph before source. The host runs `git pull --rebase origin master` before launching Ralph and syncs after a verified merge. Inside the sandbox, never fetch, pull, push or rebase. Ralph uses its mounted local HEAD and commits only its own verified task by exact paths. Never change remotes or discard others’ work.

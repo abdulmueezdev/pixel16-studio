@@ -14,21 +14,21 @@
       "license": "Apache-2.0",
       "path": "sdxl_models/ip-adapter-plus_sdxl_vit-h.safetensors"
     },
-    "face": {
+    "mediapipe_face": {
       "url": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
       "path": "face_landmarker.task",
       "bytes": 3758596,
       "sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
       "license": "Apache-2.0"
     },
-    "hair": {
+    "mediapipe_hair": {
       "url": "https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite",
       "path": "hair_segmenter.tflite",
       "bytes": 781618,
       "sha256": "2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84",
       "license": "Apache-2.0"
     },
-    "selfie": {
+    "mediapipe_selfie": {
       "url": "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite",
       "path": "selfie_segmenter.tflite",
       "bytes": 249537,

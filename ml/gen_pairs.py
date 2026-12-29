@@ -28,6 +28,7 @@ PROHIBITED_SOURCES = {"FFHQ", "CelebA", "ImageNet", "RMBG-1.4", "RMBG-2.0", "RMB
                       "Eastward", "Blasphemous", "Danbooru", "InsightFace", "InstantID",
                       "game asset", "game screenshot", "game capture"}
 DEFAULT_PROMPT = "faithful clean pixel art of the same subject, readable clusters, limited colors"
+PALETTES = {"medieval": "Pixel16-Medieval-32", "darkfantasy": "Pixel16-DarkFantasy-32"}
 THEME_PROMPTS = {
     "none": "",
     "medieval": "warm medieval fantasy, original chibi subject",
@@ -36,6 +37,10 @@ THEME_PROMPTS = {
 PRESET_TARGET = {"avatar": ("32x32", 16), "icon": ("16x16", 12), "scene": ("256x144", 32)}
 VALID_SOURCE_KINDS = {"photo", "pixel_art"}
 PIXEL_ART_MAX_SCALE = 1.5
+
+
+class IdentityRejected(ValueError):
+    """A valid model run failed a per-image identity or segmentation check."""
 
 
 def _nonempty_str(value: object) -> bool:
@@ -168,7 +173,9 @@ def validate_manifest_coverage(
     return split_counts
 
 
-def _render_v1(frame: Image.Image, preset: str) -> tuple[Image.Image, float]:
+def _render_v1(frame: Image.Image, preset: str, theme_id: str = "none") -> tuple[Image.Image, float]:
+    if theme_id not in THEME_PROMPTS:
+        raise ValueError("invalid theme")
     grid, colors = PRESET_TARGET[preset]
     rgba = np.asarray(frame.convert("RGBA"), dtype=np.uint8)
     result, score = framing.render(
@@ -177,7 +184,8 @@ def _render_v1(frame: Image.Image, preset: str) -> tuple[Image.Image, float]:
         face_crop=False,
         preset=preset,
         grid_size=grid,
-        palette_id="Pixel16-32",
+        palette_id="Pixel16-32" if theme_id == "none" else PALETTES[theme_id],
+        theme_id=theme_id,
         max_colors=colors,
         dither_strength=0.0,
         outline_mode="sel-out" if preset == "icon" else "none",
@@ -286,6 +294,7 @@ def generate_pairs(
     max_attempts: int | None = None,
     max_seconds: float | None = None,
     require_splits: bool = False,
+    theme: str | None = None,
 ) -> dict:
     """Generate pairs from a JSONL manifest and atomically pack one uncompressed tar."""
     if min_pairs < 1:
@@ -302,6 +311,14 @@ def generate_pairs(
     output_tar = Path(output_tar)
     output_tar.parent.mkdir(parents=True, exist_ok=True)
     rows = [json.loads(line) for line in manifest_path.read_text().splitlines() if line.strip()]
+    if theme is not None:
+        if theme not in PALETTES or getattr(teacher, "theme", None) != theme:
+            raise ValueError("theme requires matching LoRA teacher")
+        rows = [
+            dict(row, theme_id=theme) for row in rows
+            if row["preset"] == "avatar" and row["source_kind"] == "photo"
+            and row.get("theme_id", "none") in ("none", theme)
+        ]
     if not rows:
         raise ValueError("input manifest has no sources")
     seen: set[tuple[str, str, str]] = set()
@@ -341,27 +358,48 @@ def generate_pairs(
                 source = _load_rgba(image_path)
                 control = Image.open(control_path).convert("RGB")
                 validate_source_geometry(source.size, control.size, preset, source_kind)
-                teacher_result = teacher.generate(
-                    source,
-                    control,
-                    prompt=" ".join(filter(None, (row.get("prompt", DEFAULT_PROMPT), THEME_PROMPTS[theme_id]))),
-                    seed=seed + row_number,
-                ).convert("RGBA")
-                if teacher_result.size != source.size:
-                    rejected["teacher_geometry_mismatch"] += 1
-                    continue
-                if preset == "icon":
-                    teacher_result.putalpha(source.getchannel("A"))
-                preset_floor = (
-                    float(identity_floor[preset])
-                    if isinstance(identity_floor, dict)
-                    else float(identity_floor)
-                )
-                if identity_scorer.similarity(source, teacher_result) < preset_floor:
-                    rejected["dinov2_identity"] += 1
-                    continue
-                source_native, _ = _render_v1(source, preset)
-                clean_native, structural = _render_v1(teacher_result, preset)
+                audit_report = None
+                if theme_id != "none":
+                    if getattr(teacher, "theme", None) != theme_id:
+                        raise ValueError("themed rows require matching LoRA and IP-Adapter")
+                    stage = row.get("stage", "portrait")
+                    if stage not in ("portrait", "body"):
+                        raise ValueError("invalid identity stage")
+                    try:
+                        teacher_result, audit_report = teacher.generate_audited(
+                            source, stage, seed + 3 * row_number, started + max_seconds if max_seconds else None
+                        )
+                    except TimeoutError:
+                        stop_reason = "max_seconds"
+                        break
+                    except IdentityRejected:
+                        rejected["identity_audit"] += 1
+                        continue
+                    if max_seconds and time.monotonic() - started >= max_seconds:
+                        stop_reason = "max_seconds"
+                        break
+                else:
+                    teacher_result = teacher.generate(
+                        source,
+                        control,
+                        prompt=" ".join(filter(None, (row.get("prompt", DEFAULT_PROMPT), THEME_PROMPTS[theme_id]))),
+                        seed=seed + row_number,
+                    ).convert("RGBA")
+                    if teacher_result.size != source.size:
+                        rejected["teacher_geometry_mismatch"] += 1
+                        continue
+                    if preset == "icon":
+                        teacher_result.putalpha(source.getchannel("A"))
+                    preset_floor = (
+                        float(identity_floor[preset])
+                        if isinstance(identity_floor, dict)
+                        else float(identity_floor)
+                    )
+                    if identity_scorer.similarity(source, teacher_result) < preset_floor:
+                        rejected["dinov2_identity"] += 1
+                        continue
+                source_native, _ = _render_v1(source, preset, theme_id)
+                clean_native, structural = _render_v1(teacher_result, preset, theme_id)
                 input_native, reference_native = _native_input(
                     source, preset, np.asarray(source_native)[..., 3]
                 )
@@ -417,7 +455,8 @@ def generate_pairs(
                     "control_sha256": pixel_hash(control),
                     "license": row["license"],
                     "teacher": getattr(teacher, "provenance", {"model": "injected-test-teacher"}),
-                    "seed": seed + row_number,
+                    "seed": seed + row_number if audit_report is None else audit_report["chosen"],
+                    "identity_audit": audit_report,
                     "pixel_sha256": dict(zip(("source", "teacher", "clean"), hashes)),
                     "v1_ssim": structural,
                     "files": files,

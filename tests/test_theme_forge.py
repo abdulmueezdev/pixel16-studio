@@ -77,14 +77,14 @@ def test_exemplar_bank_rejects_game_asset_provenance(tmp_path):
 
 
 @pytest.mark.parametrize("theme_id", ["medieval", "darkfantasy"])
-def test_forge_generation_plan_is_original_and_cpu_only(theme_id):
+def test_forge_generation_plan_is_original_and_l4_first(theme_id):
     template = Path("ml/themes/templates") / (
         "medieval-chibi.svg" if theme_id == "medieval" else "darkfantasy-tall.svg"
     )
     config = Path("ml/themes/lora") / f"{theme_id}.json"
     plan = validate_generation_plan(theme_id, template, config)
     assert plan["theme_id"] == theme_id
-    assert plan["lora_config"]["device_policy"] == "cpu-dry-run-only"
+    assert plan["lora_config"]["device_policy"] == "L4-first-T4-fallback"
 
 
 def test_recipe_clearance(tmp_path):

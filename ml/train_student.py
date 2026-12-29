@@ -22,6 +22,7 @@ from torch.utils.data import Dataset
 
 from engine.color import brand, oklab, project
 from engine.spatial import SSIM_FLOORS, ssim
+from ml.gen_pairs import PALETTES
 from ml.losses import (
     DinoPatchDistance,
     LPIPSFeatureDistance,
@@ -221,6 +222,7 @@ def _project_and_ssim(
     if not visible.any():
         raise ValueError("Empty visibility mask in validation pair")
     k, palette_id, dither_strength, outline = PRESET_PROJECTION[preset]
+    palette_id = PALETTES.get(theme_id,palette_id)
     ids, table = project(
         np.clip(rgb, 0.0, 1.0), visible, k, palette_id, dither_strength, outline,
         preset=preset, theme_id=theme_id,

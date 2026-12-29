@@ -7,27 +7,68 @@ import base64
 import io
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
 from engine.export import convert
+from ml.gen_pairs import PALETTES, DINOv2IdentityFloor
 from ml.prepare_smoke_sources import canny_edges
 from ml.teachers import load_teacher, sha256_file, verify_artifact_manifest
 from ml.themes.bank import validate_sprite_record
+from ml.themes.clearance import verify_pins
+from ml.themes.exemplars import batch, face_counter
+from ml.themes.exemplars import template as bundled_template
 from ml.themes.hero import hero_source, two_pass
 from ml.themes.train_lora import recipe
 
 ROOT = Path(__file__).resolve().parent / "themes"
-PALETTES = {
-    "medieval": "Pixel16-Medieval-32",
-    "darkfantasy": "Pixel16-DarkFantasy-32",
-}
+
+
+def allocate_session(session, hardware="L4"):
+    """Host only. Retry the allocation once on T4 for an L4 availability error."""
+    if hardware not in ("L4", "T4"):
+        raise ValueError("GPU type must be L4 or T4")
+
+    def allocate(kind):
+        return subprocess.run(
+            ["colab", "new", "--gpu", kind, "-s", session],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    result = allocate(hardware)
+    if (
+        result.returncode
+        and hardware == "L4"
+        and re.search(r"\b503\b", result.stderr + result.stdout)
+    ):
+        hardware = "T4"
+        result = allocate(hardware)
+    result.check_returncode()
+    return hardware
+
+
+def device_config(hardware):
+    return {
+        "device": "cpu" if hardware == "cpu" else "cuda",
+        "dtype": {"cpu": "float32", "L4": "bfloat16", "T4": "float16"}[hardware],
+    }
+
+
+def exemplar_batch(theme, teacher, identity, paths, output, seed):
+    plan = validate_generation_plan(
+        theme, bundled_template(theme), ROOT / "lora" / f"{theme}.json"
+    )
+    with face_counter(paths) as count:
+        return batch(plan, mannequin(plan), teacher, identity, output, seed, count)
 
 
 def validate_generation_plan(theme_id: str, mannequin: str | Path, lora_config: str | Path) -> dict:
-    """Validate original mannequin proportions and the approved CPU-only Canny LoRA plan."""
+    """Validate original mannequin proportions and the approved GPU Canny LoRA plan."""
     if theme_id not in PALETTES:
         raise ValueError("forge theme must be medieval or darkfantasy")
     template = Path(mannequin)
@@ -45,7 +86,7 @@ def validate_generation_plan(theme_id: str, mannequin: str | Path, lora_config: 
         or config.get("model_license") != "CreativeML Open RAIL++-M"
         or config.get("base_exemplars") != "CC0-1.0"
         or config.get("adapter") != "canny-t2i-adapter"
-        or config.get("device_policy") != "cpu-dry-run-only"
+        or config.get("device_policy") != "L4-first-T4-fallback"
     ):
         raise ValueError("LoRA plan must use licensed SDXL-Lightning, CC0 exemplars, and Canny")
     return {"theme_id": theme_id, "template": str(template), "lora_config": config}
@@ -130,58 +171,107 @@ def generate(plan: dict, teacher_path: Path, lora: Path, output: Path, seed: int
     if evidence.get("theme_id") != plan["theme_id"]:
         raise ValueError("LoRA theme mismatch")
     from ml.themes.bank import validate_bank_manifest
+    from ml.themes.exemplars import training_rows
 
     bank = lora.parent / evidence["theme_exemplar_manifest"]
-    if any(row["theme_id"] != plan["theme_id"] for row in validate_bank_manifest(bank)):
+    rows = (
+        training_rows(bank)
+        if bank.name == "training.json"
+        else validate_bank_manifest(bank)
+    )
+    if any(row["theme_id"] != plan["theme_id"] for row in rows):
         raise ValueError("LoRA bank theme mismatch")
     source = hero_source(portrait)
-    device, dtype = {"cpu":("cpu","float32"), "L4":("cuda","bfloat16"), "T4":("cuda","float16")}[hardware]
-    config.update(device=device,dtype=dtype)
+    config.update(device_config(hardware))
     teacher = load_teacher(config, teacher_path.parent, defer_placement=True)
-    results = two_pass(teacher,plan,config,teacher_path.parent,lora,source,mannequin(plan),seed)
+    results = two_pass(
+        teacher, plan, config, teacher_path.parent, lora, source, mannequin(plan), seed
+    )
     output.mkdir(parents=True, exist_ok=False)
-    metadata: dict = dict(plan, teacher=teacher.provenance, lora=evidence, seed=seed, curation={}, stages={})
-    for stage,(sprite,report) in results.items():
+    metadata: dict = dict(
+        plan,
+        teacher=teacher.provenance,
+        lora=evidence,
+        seed=seed,
+        curation={},
+        stages={},
+    )
+    for stage, (sprite, report) in results.items():
         file = output / f"{stage}.png"
         sprite.save(file)
-        metadata["stages"][stage] = dict(report,file=file.name,sha256=sha256_file(file))
+        metadata["stages"][stage] = dict(
+            report, file=file.name, sha256=sha256_file(file)
+        )
     (output / "generation.json").write_text(json.dumps(metadata, indent=2))
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--allocate-session", help="host only: allocate a named Colab session"
+    )
     parser.add_argument("--teacher", type=Path)
-    parser.add_argument("--portrait",type=Path)
-    parser.add_argument("--hardware", choices=("cpu","L4","T4"),default="cpu")
+    parser.add_argument(
+        "--batch",
+        action="store_true",
+        help="generate 130 and curate 80 training sprites",
+    )
+    parser.add_argument("--portrait", type=Path)
+    parser.add_argument("--hardware", choices=("cpu", "L4", "T4"), default="L4")
     parser.add_argument("--lora", type=Path)
     parser.add_argument("--seed", default=2026, type=int)
-    parser.add_argument("--candidate", help="PNG from the licensed Canny/LoRA generation stage")
+    parser.add_argument(
+        "--candidate", help="PNG from the licensed Canny/LoRA generation stage"
+    )
     parser.add_argument("--provenance", help="per-sprite human-reviewed CC0 manifest")
-    parser.add_argument("--theme", choices=tuple(PALETTES), required=True)
+    parser.add_argument("--theme", choices=tuple(PALETTES))
     parser.add_argument("--grid-size", default="32x32")
     parser.add_argument("--mannequin", type=Path)
     parser.add_argument("--lora-config", type=Path)
-    parser.add_argument("--write", type=Path, help="write a private sprite bundle; default only checks")
-    args = parser.parse_args()
-    template = args.mannequin or ROOT / "templates" / (
-        "medieval-chibi.svg" if args.theme == "medieval" else "darkfantasy-tall.svg"
+    parser.add_argument(
+        "--write", type=Path, help="write a private sprite bundle; default only checks"
     )
+    args = parser.parse_args()
+    if args.allocate_session:
+        if args.theme or args.teacher or args.candidate or args.write or args.batch:
+            parser.error("allocation is a separate host operation")
+        print(allocate_session(args.allocate_session, args.hardware))
+        return
+    if not args.theme:
+        parser.error("--theme is required for forge operations")
+    template = args.mannequin or bundled_template(args.theme)
     lora = args.lora_config or ROOT / "lora" / f"{args.theme}.json"
     plan = validate_generation_plan(args.theme, template, lora)
+    if args.batch and (not args.teacher or args.lora):
+        parser.error("--batch requires --teacher without --lora")
     if args.teacher and not args.lora:
         from ml.themes.identity import KEYS, remove_key
 
         if not args.write or args.portrait:
             parser.error("exemplar generation requires --write and a bundled mannequin")
-        config=json.loads(args.teacher.read_text())
-        if config["adapter_kind"]!="canny":
+        config = json.loads(args.teacher.read_text())
+        if config["adapter_kind"] != "canny":
             parser.error("exemplars require Canny")
-        config.update(device="cpu",dtype="float32",strength=1.,adapter_conditioning_scale=.8)
-        teacher=load_teacher(config,args.teacher.parent)
-        src=mannequin(plan)
-        prompt=f"{plan['lora_config']['prompt_style']}, full body, solid flat {KEYS[args.theme]} background"
-        raw=teacher.generate(src,canny_edges(src),prompt=prompt,seed=args.seed)
-        sprite=remove_key(raw,args.theme)
+        config.update(
+            **device_config(args.hardware), strength=1.0, adapter_conditioning_scale=0.8
+        )
+        teacher = load_teacher(config, args.teacher.parent)
+        if args.batch:
+            root = args.teacher.parent
+            identity = DINOv2IdentityFloor(
+                root / config["dinov2_bundle"], root / config["dinov2_manifest"]
+            )
+            paths = verify_pins(root / config["recipe_root"])
+            print(
+                exemplar_batch(
+                    args.theme, teacher, identity, paths, args.write, args.seed
+                )
+            )
+            return
+        src = mannequin(plan)
+        prompt = f"{plan['lora_config']['prompt_style']}, full body, solid flat {KEYS[args.theme]} background"
+        raw = teacher.generate(src, canny_edges(src), prompt=prompt, seed=args.seed)
+        sprite = remove_key(raw, args.theme)
         args.write.mkdir(parents=True,exist_ok=False)
         sprite.save(args.write/"candidate.png")
         (args.write/"generation.json").write_text(json.dumps(dict(plan,teacher=teacher.provenance,

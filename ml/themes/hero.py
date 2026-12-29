@@ -1,27 +1,16 @@
 """Offline two-pass forge. No model downloads or public gallery writes."""
 
+import time
 from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from ml.gen_pairs import DINOv2IdentityFloor
+from ml.gen_pairs import DINOv2IdentityFloor, IdentityRejected
 from ml.prepare_smoke_sources import canny_edges
 from ml.teachers import decode_latents
 from ml.themes.clearance import screen, verify_pins
-from ml.themes.identity import KEYS, analyze, audit, prompt_slots, remove_key
+from ml.themes.identity import KEYS, SCALES, analyze, audit, prompt_slots, remove_key
 
-SCALES = {
-    "portrait": {
-        "down": {"block_1": [0.35, 0.35], "block_2": [0.55, 0.70]},
-        "mid": 0.55,
-        "up": {"block_0": [0.35, 0.0, 0.25]},
-    },
-    "body": {
-        "down": {"block_1": [0.25, 0.25], "block_2": [0.45, 0.20]},
-        "mid": 0.50,
-        "up": {"block_0": [0.30, 0.0, 0.20]},
-    },
-}
 # Canny scale, conditioning fraction, minimum head cosine.
 GATES = {"portrait": (0.75, 0.80, 0.72), "body": (0.85, 0.85, 0.65)}
 
@@ -89,7 +78,7 @@ def best(stage, render, inspect, similarity, source_head, source_colors, theme, 
         except ValueError as exc:
             attempts.append({"seed": n, "error": str(exc)})
     if not candidates:
-        raise ValueError(f"{stage} failed all seeds: {attempts}")
+        raise IdentityRejected(f"{stage} failed all seeds: {attempts}")
     _, chosen, image = max(candidates)
     return image, {"chosen": chosen, "attempts": attempts}
 
@@ -111,8 +100,23 @@ def two_pass(teacher, plan, config, root: Path, lora, source, mannequin, seed):
         device,
         device.startswith("cuda") and torch.cuda.get_device_capability()[0] < 8,
     )
+    return render_stages(
+        pipe, plan, source, mannequin, identity, paths, device, seed, "body"
+    )
+
+
+def render_stages(
+    pipe, plan, source, mannequin, identity, paths, device, seed, goal, deadline=None
+):
+    """Reuse adapters for a batch, anchoring body candidates to the chosen portrait."""
+    import torch
+
     theme = plan["theme_id"]
-    source_head, palette, edges = analyze(source, paths)
+    try:
+        source_head, palette, edges = analyze(source, paths)
+    except ValueError as exc:
+        raise IdentityRejected(str(exc)) from exc
+    edges = ImageOps.pad(edges, (1024, 1024), method=Image.Resampling.NEAREST)
     prompt = f"{plan['lora_config']['trigger']}, {plan['lora_config']['prompt_style']}, {prompt_slots(palette)}, solid flat {KEYS[theme]} background"
     results = {}
     reference = source_head
@@ -129,6 +133,8 @@ def two_pass(teacher, plan, config, root: Path, lora, source, mannequin, seed):
             scale=scale,
             factor=factor,
         ):
+            if deadline is not None and time.monotonic() >= deadline:
+                raise TimeoutError("pair time cap reached")
             latents = pipe(
                 prompt=f"{prompt}, {'hero portrait' if stage == 'portrait' else 'full body, feet visible'}",
                 image=control,
@@ -155,6 +161,8 @@ def two_pass(teacher, plan, config, root: Path, lora, source, mannequin, seed):
             seed,
         )
         results[stage] = (sprite, report)
+        if stage == goal:
+            break
         reference = sprite
     return results
 

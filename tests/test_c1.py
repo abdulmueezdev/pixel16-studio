@@ -1,0 +1,225 @@
+"""Exercise C1 wiring without network, a GPU or production images."""
+
+import hashlib
+import io
+import json
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+import torch
+from PIL import Image, ImageDraw
+
+from engine.color import brand
+from ml import c1_job, forge, remote_weights
+from ml.gen_pairs import PALETTES, _render_v1
+from ml.prepare_smoke_sources import LIGHTNING_REV
+from ml.themes.clearance import PINS, screen, verify_pins
+from ml.themes.exemplars import batch, silhouette, template, training_rows
+from ml.themes.identity import KEYS, remove_key
+
+
+def test_c1_pins_stream_sizes_and_digests(tmp_path, monkeypatch):
+    def fetch(request, timeout):
+        return io.BytesIO(request.full_url.encode())
+
+    monkeypatch.setattr(remote_weights.urllib.request, "urlopen", fetch)
+    for pin in PINS["approved"].values():
+        payload = pin["url"].encode()
+        monkeypatch.setitem(pin, "sha256", hashlib.sha256(payload).hexdigest())
+        monkeypatch.setitem(pin, "bytes", len(payload))
+    remote_weights.ensure_recipe_weights(tmp_path)
+    assert set(verify_pins(tmp_path)) == {
+        "mediapipe_face",
+        "mediapipe_selfie",
+        "mediapipe_hair",
+        "ip_adapter",
+        "openclip",
+    }
+    dest = tmp_path / "invalid"
+    url = PINS["approved"]["mediapipe_face"]["url"]
+    for size in (len(url) + 1, len(url) - 1):
+        with pytest.raises(ValueError, match="byte count"):
+            remote_weights._stream_verified(url, dest, "0" * 64, size)
+    with pytest.raises(ValueError, match="SHA-256"):
+        remote_weights._stream_verified(url, dest, "0" * 64, len(url))
+    assert not dest.exists() and not dest.with_suffix(".tmp").exists()
+    with pytest.raises(ValueError, match="unapproved"):
+        remote_weights._stream_verified(
+            "https://storage.googleapis.com.example.com/x", dest, "0" * 64
+        )
+    screen("preserve face identity and pose")
+    with pytest.raises(ValueError, match="prohibited"):
+        screen("IP-Adapter-FaceID")
+
+
+@pytest.mark.parametrize("error", ["503 unavailable", "403 denied"])
+def test_hardware_retry_only_on_503(monkeypatch, error):
+    calls = []
+
+    def allocate(cmd, **kwargs):
+        calls.append(cmd[3])
+        return subprocess.CompletedProcess(cmd, int(len(calls) == 1), "", error)
+
+    monkeypatch.setattr(forge.subprocess, "run", allocate)
+    if error.startswith("503"):
+        assert forge.allocate_session("test") == "T4" and calls == ["L4", "T4"]
+    else:
+        with pytest.raises(subprocess.CalledProcessError):
+            forge.allocate_session("test")
+        assert calls == ["L4"]
+
+
+@pytest.mark.parametrize("theme", tuple(PALETTES))
+def test_batch_filters_and_contact(tmp_path, theme):
+    width = 30 if theme == "medieval" else 15
+
+    def generate(source, edges, prompt, seed):
+        image = Image.new("RGB", (100, 100), KEYS[theme])
+        ImageDraw.Draw(image).rectangle((40, 5, 39 + width, 94), fill=(seed, 95, 30))
+        return image
+
+    def embedding(crop):
+        n = crop.getpixel((0, 0))[0]
+        result = torch.zeros((1, 130))
+        result[0, max(0, n - 1)] = 1
+        return result
+
+    teacher = SimpleNamespace(
+        generate=generate,
+        provenance={
+            "lightning_unet": {
+                "revision": LIGHTNING_REV,
+                "license": "CreativeML Open RAIL++-M",
+            }
+        },
+    )
+    plan = {
+        "theme_id": theme,
+        "template": template(theme),
+        "lora_config": {"prompt_style": "test"},
+    }
+    bank = batch(
+        plan,
+        Image.new("RGBA", (100, 100)),
+        teacher,
+        SimpleNamespace(embedding=embedding),
+        tmp_path / theme,
+        0,
+        lambda sprite: 2 if sprite.getpixel((43, 20))[0] == 2 else 1,
+    )
+    assert len(training_rows(bank)) == 80
+    assert json.loads(bank.read_text())["rejected"] == {"1": "duplicate", "2": "Janus"}
+    assert len(list((bank.parent / "raw").glob("*.png"))) == 130
+    with Image.open(bank.parent / f"exemplar_contact_{theme}.png") as image:
+        assert image.size == (1600, 1280)
+    with pytest.raises(ValueError, match="proportion"):
+        silhouette(
+            remove_key(generate(None, None, None, 5), theme),
+            "darkfantasy" if theme == "medieval" else "medieval",
+        )
+    native, _ = _render_v1(generate(None, None, None, 6), "avatar", theme)
+    colors = {tuple(c) for c in brand(PALETTES[theme])}
+    assert all(tuple(c) in colors for c in np.asarray(native)[..., :3].reshape(-1, 3))
+
+
+def test_c1_sequence_and_caps(tmp_path, monkeypatch):
+    cfg = json.loads(Path("ml/c1_config.json").read_text())
+    calls = []
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "get_device_name", lambda n: "NVIDIA T4")
+    monkeypatch.setattr(c1_job, "job_inputs", lambda p: (cfg, tmp_path))
+    monkeypatch.setattr(
+        c1_job,
+        "read_teacher",
+        lambda c, r: ({"base_dir": "base", "base_license_manifest": "manifest"}, r),
+    )
+    for name in [
+        "release",
+        "ensure_job_weights",
+        "verify_pins",
+        "DINOv2IdentityFloor",
+        "mannequin",
+        "PairTeacher",
+    ]:
+        monkeypatch.setattr(c1_job, name, lambda *args: None)
+
+    def teacher(config, root, **kwargs):
+        assert config["dtype"] == "float16"
+
+    def exemplars(theme, *args):
+        calls.append(("bank", theme))
+
+    def train(theme, *args, execute):
+        assert execute
+        calls.append(("train", theme))
+        return {}
+
+    def pairs(*args, **kwargs):
+        assert [kwargs[k] for k in ("max_pairs", "max_attempts", "max_seconds")] == [
+            450,
+            800,
+            5400,
+        ]
+        calls.append(("pairs", kwargs["theme"]))
+
+    monkeypatch.setattr(c1_job, "load_teacher", teacher)
+    monkeypatch.setattr(c1_job, "exemplar_batch", exemplars)
+    monkeypatch.setattr(c1_job, "train", train)
+    monkeypatch.setattr(c1_job, "generate_pairs", pairs)
+    c1_job.run(None, "T4")
+    assert calls == [
+        (step, theme) for step in ("bank", "train", "pairs") for theme in PALETTES
+    ]
+
+
+def test_hero_body_conditioning_and_deadline(monkeypatch):
+    from ml.themes import hero
+    from ml.themes.identity import SCALES
+
+    frames = []
+    scales = []
+    raw = Image.new("RGB", (32, 32), KEYS["medieval"])
+    raw.paste("#654321", (6, 6, 26, 26))
+    palette = {"skin": [0.5, 0, 0], "hair": [0.2, 0, 0]}
+
+    class Pipe:
+        def set_ip_adapter_scale(self, scale):
+            scales.append(scale)
+
+        def __call__(self, **kwargs):
+            frames.append(kwargs)
+            return SimpleNamespace(images=raw)
+
+    monkeypatch.setattr(hero, "decode_latents", lambda pipe, latent: latent)
+    monkeypatch.setattr(hero, "analyze", lambda image, paths: (image, palette, raw))
+    args = (
+        Pipe(),
+        {
+            "theme_id": "medieval",
+            "lora_config": {"trigger": "token", "prompt_style": "hero"},
+        },
+        raw,
+        raw,
+        SimpleNamespace(similarity=lambda a, b: 0.72),
+        {},
+        "cpu",
+        3,
+        "body",
+    )
+    result = hero.render_stages(*args)
+    assert scales == [SCALES["portrait"], SCALES["body"]]
+    assert [k["adapter_conditioning_scale"] for k in frames] == [0.75] * 3 + [0.85] * 3
+    assert [k["adapter_conditioning_factor"] for k in frames] == [0.80] * 3 + [0.85] * 3
+    assert all(
+        k["guidance_scale"] == 0 and k["num_inference_steps"] == 4 for k in frames
+    )
+    assert (
+        frames[3]["ip_adapter_image"].tobytes()
+        == result["portrait"][0].convert("RGB").tobytes()
+    )
+    with pytest.raises(TimeoutError):
+        hero.render_stages(*args, deadline=0)
+    assert len(frames) == 6
