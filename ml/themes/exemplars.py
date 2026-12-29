@@ -1,6 +1,7 @@
 """Private C1 training candidates. Automatic screening never grants human review."""
 
 import json
+from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -8,10 +9,11 @@ import numpy as np
 from PIL import Image, ImageOps
 from scipy import ndimage
 
+from ml.c1_scope import scope
 from ml.prepare_smoke_sources import LIGHTNING_REV, canny_edges
 from ml.teachers import sha256_file
 from ml.themes.clearance import screen
-from ml.themes.identity import KEYS, remove_key
+from ml.themes.identity import BACKDROPS, remove_key
 
 TEMPLATES = {"medieval": "medieval-chibi.svg", "darkfantasy": "darkfantasy-tall.svg"}
 
@@ -81,7 +83,7 @@ def face_counter(paths):
 
 
 def batch(plan, source, teacher, identity, output, seed, face_count):
-    """Generate 130 distinct seeds, save original frames and select at most 80."""
+    """Generate distinct seeds, save original frames and select at most 80."""
     theme = plan["theme_id"]
     if Path(plan["template"]).resolve() != template(theme).resolve():
         raise ValueError("only original C1 mannequins allowed")
@@ -93,69 +95,85 @@ def batch(plan, source, teacher, identity, output, seed, face_count):
     rejected: dict[str, str] = {}
     features: list[np.ndarray] = []
     sheet = Image.new("RGB", (1600, 1280), "#ded8cc")
-    for index in range(130):
-        if index % 10 == 0 or index == 129:
-            print(f"[c1] {theme} generating {index+1}/130 curated={len(rows)}/80 rejected={len(rejected)}", flush=True)
-        n = seed + index
-        role = (
-            "scout",
-            "smith",
-            "ranger",
-            "scholar",
-            "mage",
-            "healer",
-            "merchant",
-            "knight",
-            "pilot",
-            "archer",
-        )[index % 10]
-        prompt = f"{plan['lora_config']['prompt_style']}, {role}, single front-facing figure, one head, two arms and legs, feet visible, solid flat {KEYS[theme]} background"
-        frame = teacher.generate(source, edges, prompt=prompt, seed=n)
-        frame.save(raw / f"{n}.png")
-        if len(rows) == 80:
-            continue
-        try:
-            sprite = remove_key(frame, theme)
-            ratio = silhouette(sprite, theme)
-            if face_count(sprite) > 1:
-                raise ValueError("Janus")
-            crop = sprite.crop(sprite.getbbox())
-            feature = identity.embedding(crop).detach().cpu().numpy().ravel()
-            if not np.isfinite(feature).all() or not np.isclose(
-                np.linalg.norm(feature), 1.0, atol=0.001
-            ):
-                raise ValueError("invalid embedding")
-            similarity = max((float(f @ feature) for f in features), default=0.0)
-            if similarity > 0.92:
-                raise ValueError("duplicate")
-        except ValueError as exc:
-            rejected[str(n)] = str(exc)
-            continue
-        features.append(feature)
-        name = f"{theme}-{index:03d}"
-        path = output / f"{name}.png"
-        sprite.save(path)
-        tile = ImageOps.pad(crop, (160, 160), method=Image.Resampling.NEAREST)
-        sheet.paste(tile, (len(rows) % 10 * 160, len(rows) // 10 * 160), tile)
-        rows.append(
-            {
-                "id": name,
-                "file": path.name,
-                "sha256": sha256_file(path),
-                "theme_id": theme,
-                "seed": n,
-                "caption": prompt,
-                "ratio": ratio,
-                "max_cosine": similarity,
-            }
-        )
-    sheet.save(output / f"exemplar_contact_{theme}.png")
+    limit = scope()["C1_RAW_PER_THEME"]
+    generated = 0
+    try:
+        for index in range(limit):
+            if limit - index + len(rows) < 80:
+                break
+            if index % 10 == 0 or index == limit - 1:
+                print(
+                    f"[c1] {theme} generating {index + 1}/{limit} curated={len(rows)}/80 rejected={len(rejected)}",
+                    flush=True,
+                )
+            n = seed + index
+            role = (
+                "scout",
+                "smith",
+                "ranger",
+                "scholar",
+                "mage",
+                "healer",
+                "merchant",
+                "knight",
+                "pilot",
+                "archer",
+            )[index % 10]
+            prompt = f"{plan['lora_config']['prompt_style']}, {role}, single front-facing figure, one head, two arms and legs, feet visible, isolated on a solid flat {BACKDROPS[theme]} backdrop"
+            frame = teacher.generate(source, edges, prompt=prompt, seed=n)
+            frame.save(raw / f"{n}.png")
+            generated += 1
+            if len(rows) == 80:
+                continue
+            try:
+                sprite = remove_key(frame, theme)
+                ratio = silhouette(sprite, theme)
+                if face_count(sprite) > 1:
+                    raise ValueError("Janus")
+                crop = sprite.crop(sprite.getbbox())
+                feature = identity.embedding(crop).detach().cpu().numpy().ravel()
+                if not np.isfinite(feature).all() or not np.isclose(
+                    np.linalg.norm(feature), 1.0, atol=0.001
+                ):
+                    raise ValueError("invalid embedding")
+                similarity = max((float(f @ feature) for f in features), default=0.0)
+                if similarity > 0.92:
+                    raise ValueError("duplicate")
+            except ValueError as exc:
+                rejected[str(n)] = str(exc)
+                continue
+            features.append(feature)
+            name = f"{theme}-{index:03d}"
+            path = output / f"{name}.png"
+            sprite.save(path)
+            tile = ImageOps.pad(crop, (160, 160), method=Image.Resampling.NEAREST)
+            sheet.paste(tile, (len(rows) % 10 * 160, len(rows) // 10 * 160), tile)
+            rows.append(
+                {
+                    "id": name,
+                    "file": path.name,
+                    "sha256": sha256_file(path),
+                    "theme_id": theme,
+                    "seed": n,
+                    "caption": prompt,
+                    "ratio": ratio,
+                    "max_cosine": similarity,
+                }
+            )
+    finally:
+        census = {
+            "generated": generated,
+            "curated": len(rows),
+            "rejected": dict(Counter(rejected.values())),
+        }
+        (output / "rejects.json").write_text(json.dumps(census, indent=2))
+        sheet.save(output / f"exemplar_contact_{theme}.png")
     evidence = {
         "training_only": True,
         "theme": theme,
         "template_sha256": sha256_file(template(theme)),
         "teacher": teacher.provenance,
-        "raw": 130,
+        "raw": generated,
         "sprites": rows,
         "rejected": rejected,
     }
@@ -177,7 +195,7 @@ def training_rows(bank):
     model = data["teacher"]["lightning_unet"]
     if (
         data["training_only"] is not True
-        or data["raw"] != 130
+        or not 80 <= data["raw"] <= 160
         or len(rows) != 80
         or len({r["sha256"] for r in rows}) != 80
         or len({r["id"] for r in rows}) != 80

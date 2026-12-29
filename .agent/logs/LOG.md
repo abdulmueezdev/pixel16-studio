@@ -167,3 +167,4 @@ Isolated tests/api_smoke.py via loopback 18716, 2 warmups and 20 samples per pre
 | Avatar | 9481.14 | 8786.34 | 2500 |
 | Icon | 34.32 | 22.66 | 60 |
 | Scene | 1318.49 | 1263.84 | 600 |
+CTO_SESSION_GUIDE.md external by design; AI_MEMORY.md authoritative.

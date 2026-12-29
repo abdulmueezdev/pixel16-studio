@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from ml.c1_scope import checkpoints
 from ml.teachers import sha256_file, verify_artifact_manifest
 from ml.themes.exemplars import training_rows
 from ml.themes.hero import attach, render_stages
@@ -20,7 +21,7 @@ class PairTeacher:
             teacher.adapter_kind != "canny"
             or lora.name != f"{theme}.safetensors"
             or evidence["theme_id"] != theme
-            or evidence["step"] != cfg["steps"]
+            or evidence["step"] != checkpoints()[-1]
         ):
             raise ValueError("wrong theme adapter")
         bank = lora.parent / evidence["theme_exemplar_manifest"]

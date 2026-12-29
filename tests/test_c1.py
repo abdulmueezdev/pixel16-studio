@@ -79,7 +79,7 @@ def test_batch_filters_and_contact(tmp_path, theme):
 
     def generate(source, edges, prompt, seed):
         image = Image.new("RGB", (100, 100), KEYS[theme])
-        ImageDraw.Draw(image).rectangle((40, 5, 39 + width, 94), fill=(seed, 95, 30))
+        ImageDraw.Draw(image).rectangle((40, 8, 39 + width, 91), fill=(seed, 95, 30))
         return image
 
     def embedding(crop):
@@ -167,7 +167,7 @@ def test_c1_sequence_and_caps(tmp_path, monkeypatch, fail_stage):
             image = Image.new("RGB", (100, 100), KEYS[theme])
             width = 30 if theme == "medieval" else 15
             ImageDraw.Draw(image).rectangle(
-                (40, 5, 39 + width, 94), fill=(seed, 95, 30)
+                (40, 8, 39 + width, 91), fill=(seed, 95, 30)
             )
             return image
 
@@ -277,3 +277,67 @@ def test_hero_body_conditioning_and_deadline(monkeypatch):
     with pytest.raises(TimeoutError):
         hero.render_stages(*args, deadline=0)
     assert len(frames) == 6
+
+
+def test_adaptive_matte():
+    y, x = np.indices((100, 100))
+    noise = np.random.default_rng(9).integers(-10, 11, size=(100, 100, 3))
+    rgb = [213, 64, 191] + noise - (((x - 50) ** 2 + (y - 50) ** 2) / 180)[..., None]
+    for frame in [
+        Image.fromarray(rgb.astype(np.uint8)),
+        Image.new("RGB", (100, 100), "#FF00FF"),
+    ]:
+        frame.paste("#211111", (30, 10, 70, 90))
+        mask = np.asarray(remove_key(frame, "medieval"))[..., 3]
+        np.testing.assert_array_equal(
+            mask, 255 * ((x >= 30) & (x < 70) & (y >= 10) & (y < 90))
+        )
+        frame.paste("#211111", (2, 10, 30, 90))
+        with pytest.raises(ValueError, match="safe box"):
+            remove_key(frame, "medieval")
+
+
+def test_c1_fail_fast(tmp_path, monkeypatch):
+    monkeypatch.setenv("C1_RAW_PER_THEME", "82")
+
+    def generate(*args, prompt, seed):
+        assert "bright magenta backdrop" in prompt and "#" not in prompt
+        return Image.new("RGB", (32, 32), "pink")
+
+    plan = {
+        "theme_id": "medieval",
+        "template": template("medieval"),
+        "lora_config": {"prompt_style": "pixel art"},
+    }
+    out = tmp_path / "bank"
+    with pytest.raises(ValueError, match="0/80"):
+        batch(
+            plan,
+            Image.new("RGBA", (32, 32)),
+            SimpleNamespace(generate=generate, provenance={}),
+            None,
+            out,
+            10,
+            None,
+        )
+    assert len(list((out / "raw").glob("*.png"))) == 3
+    assert json.loads((out / "rejects.json").read_text())["rejected"] == {
+        "foreground area": 3
+    }
+    assert (out / "exemplar_contact_medieval.png").is_file()
+
+
+def test_scope(monkeypatch):
+    from ml.c1_scope import LIMITS, checkpoints, scope
+    from ml.preflight import job_inputs
+
+    for raw, pairs, steps, expected in [
+        (60, 200, 450, [270, 360, 450]),
+        (160, 500, 900, [540, 720, 900]),
+    ]:
+        for key in LIMITS:
+            monkeypatch.setenv(key, "0" if raw == 60 else "9999")
+        assert scope() == dict(zip(LIMITS, [raw, pairs, steps], strict=True))
+        assert checkpoints() == expected
+        cfg, _ = job_inputs("work/c1/c1_config.json")
+        assert cfg["min_pairs"] == cfg["max_pairs"] == pairs

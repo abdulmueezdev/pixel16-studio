@@ -25,18 +25,35 @@ SCALES = {
 KEYS = {"medieval": "#FF00FF", "darkfantasy": "#00FF88"}
 
 
-def remove_key(image, theme):
-    """Flood only border-connected key pixels and replace contaminated edge RGB."""
+BACKDROPS = {"medieval": "bright magenta", "darkfantasy": "bright green"}
+
+
+def remove_key(image, theme, tolerance=0.12):
+    """Remove the dominant border-connected matte, retaining enclosed colors."""
+    if theme not in BACKDROPS or not 0.08 <= tolerance <= 0.15:
+        raise ValueError("invalid matte parameters")
     rgb = np.array(image.convert("RGB"))
-    key = np.array(list(bytes.fromhex(KEYS[theme][1:])))
-    match = np.linalg.norm(rgb - key, axis=-1) < 75
-    seeds = np.zeros_like(match)
-    seeds[[0, -1]] = True
-    seeds[:, [0, -1]] = True
-    bg = ndimage.binary_propagation(seeds & match, mask=match)
-    interior = ndimage.binary_erosion(~bg, border_value=1)
-    if not bg.any() or not interior.any():
-        raise ValueError("missing chroma key or foreground")
+    ring = np.zeros(rgb.shape[:2], dtype=bool)
+    ring[[0, -1]] = True
+    ring[:, [0, -1]] = True
+    median = np.median(rgb[ring], axis=0)
+    distance = np.linalg.norm(oklab(rgb / 255.0) - oklab(median / 255.0), axis=-1)
+    labels, _ = ndimage.label(distance <= tolerance)
+    counts = np.bincount(labels[ring])[1:]
+    if not counts.size or counts.max() < 0.99 * ring.sum():
+        raise ValueError("inconsistent border")
+    bg = np.isin(labels, np.flatnonzero(counts) + 1)
+    if not 0.05 <= (~bg).mean() <= 0.95:
+        raise ValueError("foreground area")
+    y, x = ndimage.find_objects((~bg).astype(np.uint8))[0]
+    if any(
+        min(axis.start, size - axis.stop) < size * 0.075
+        for axis, size in zip((y, x), bg.shape, strict=True)
+    ):
+        raise ValueError("outside safe box")
+    interior = ndimage.binary_erosion(~bg)
+    if not interior.any():
+        raise ValueError("empty interior")
     indices = ndimage.distance_transform_edt(
         ~interior, return_distances=False, return_indices=True
     )

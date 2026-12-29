@@ -12,6 +12,8 @@ STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 git ls-files -z -- ml engine assets/palettes | tar -cf "$STAGE/pixel16-source.tar" --null -T -
 tar -rf "$STAGE/pixel16-source.tar" work/c1/{c1_config.json,run_c1_remote.py}
+"$PYTHON" -c 'import json; from ml.c1_scope import scope; print(json.dumps(scope()))' >"$STAGE/scope.json"
+tar -rf "$STAGE/pixel16-source.tar" -C "$STAGE" scope.json
 INPUT=work/prod/sources.tar
 if [[ "$MODE" == --dry-run ]]; then
   export CUDA_VISIBLE_DEVICES="" C1_INPUT_ROOT="$STAGE/m6" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
@@ -34,6 +36,7 @@ from pathlib import Path
 from work.c1.run_c1_remote import worker
 worker(Path.cwd(), Path(sys.argv[1]), "T4", execute=False)
 PY
+  unset C1_RAW_PER_THEME C1_PAIRS_PER_THEME C1_LORA_STEPS
   "$PYTHON" -m pytest -W error -q tests -k 'c1 or hero or batch or hardware or lora'
   echo "[c1] CPU rehearsal passed with synthetic model outputs"
   exit 0
@@ -292,6 +295,13 @@ echo "[c1] remote job exited with code=$JOB_RC"
 
 echo "[c1] downloading artifacts before cleanup..."
 download_safe /content/m6/c1/report.json work/c1/report.json || JOB_RC=1
+SEED=$("$PYTHON" -c 'import json; print(json.load(open("work/c1/c1_config.json"))["seed"])')
+STEPS=$("$PYTHON" -c 'from ml.c1_scope import checkpoints; print(*checkpoints())')
+for theme in medieval darkfantasy; do
+  for file in rejects.json raw/"$SEED".png raw/"$((SEED+1))".png raw/"$((SEED+2))".png; do
+    download_safe "/content/m6/c1/$theme/$file" "work/c1/artifacts/$SESSION/$theme/$file" || JOB_RC=1
+  done
+done
 download_safe /content/m6/c1/medieval/exemplar_contact_medieval.png work/c1/exemplar_contact_medieval.png || JOB_RC=1
 download_safe /content/m6/c1/darkfantasy/exemplar_contact_darkfantasy.png work/c1/exemplar_contact_darkfantasy.png || JOB_RC=1
 download_safe /content/m6/c1/medieval/training.json work/c1/medieval_training.json || JOB_RC=1
@@ -299,7 +309,7 @@ download_safe /content/m6/c1/darkfantasy/training.json work/c1/darkfantasy_train
 for theme in medieval darkfantasy; do
   download_safe "/content/m6/c1/${theme}/lora/${theme}.safetensors" "work/c1/loras/${theme}.safetensors" || JOB_RC=1
   download_safe "/content/m6/c1/${theme}/lora/${theme}.safetensors.license.json" "work/c1/loras/${theme}.safetensors.license.json" || JOB_RC=1
-  for step in 450 600 750; do
+  for step in $STEPS; do
     download_safe "/content/m6/c1/${theme}/lora/${theme}-${step}.safetensors" "work/c1/loras/${theme}-${step}.safetensors" || JOB_RC=1
     download_safe "/content/m6/c1/${theme}/lora/${theme}-${step}.safetensors.license.json" "work/c1/loras/${theme}-${step}.safetensors.license.json" || JOB_RC=1
   done

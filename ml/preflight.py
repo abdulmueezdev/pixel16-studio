@@ -70,6 +70,8 @@ def job_inputs(config_path):
     config = json.loads(path.read_text())
     root = path.parent
     if config.get("phase") == "C1":
+        from ml.c1_scope import scope
+        config["min_pairs"] = config["max_pairs"] = scope()["C1_PAIRS_PER_THEME"]
         root = (root / os.environ.get("C1_INPUT_ROOT", config["input_root"])).resolve()
     return config, root
 
@@ -227,6 +229,7 @@ def preflight(config_path: str | Path) -> dict:
         exemplar_count = len(sprites)
     details = {}
     if c1:
+        from ml.c1_scope import scope
         from ml.themes.exemplars import TEMPLATES, template
         from ml.themes.train_lora import recipe
 
@@ -239,7 +242,7 @@ def preflight(config_path: str | Path) -> dict:
             ):
                 raise ValueError("missing C1 mannequin or incorrect LoRA plan")
         details = {
-            "phase": "C1",
+            "phase": "C1", "scope": scope(),
             "eligible_portraits": len(avatars),
             "target_per_theme": config["max_pairs"],
         }

@@ -9,7 +9,14 @@ from ml.gen_pairs import DINOv2IdentityFloor, IdentityRejected
 from ml.prepare_smoke_sources import canny_edges
 from ml.teachers import decode_latents
 from ml.themes.clearance import screen, verify_pins
-from ml.themes.identity import KEYS, SCALES, analyze, audit, prompt_slots, remove_key
+from ml.themes.identity import (
+    BACKDROPS,
+    SCALES,
+    analyze,
+    audit,
+    prompt_slots,
+    remove_key,
+)
 
 # Canny scale, conditioning fraction, minimum head cosine.
 GATES = {"portrait": (0.75, 0.80, 0.72), "body": (0.85, 0.85, 0.65)}
@@ -117,7 +124,7 @@ def render_stages(
     except ValueError as exc:
         raise IdentityRejected(str(exc)) from exc
     edges = ImageOps.pad(edges, (1024, 1024), method=Image.Resampling.NEAREST)
-    prompt = f"{plan['lora_config']['trigger']}, {plan['lora_config']['prompt_style']}, {prompt_slots(palette)}, solid flat {KEYS[theme]} background"
+    prompt = f"{plan['lora_config']['trigger']}, {plan['lora_config']['prompt_style']}, {prompt_slots(palette)}, isolated on a solid flat {BACKDROPS[theme]} backdrop"
     results = {}
     reference = source_head
     for stage in ("portrait", "body"):

@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -65,12 +66,18 @@ def worker(project: Path, inputs: Path, hardware: str, *, execute: bool) -> None
     ]
     if execute:
         command.append("--execute")
+    profile = json.loads((project / "scope.json").read_text())
     subprocess.run(
         command,
         cwd=project,
         check=True,
         env={
             **os.environ,
+            **{
+                key: str(value)
+                for key, value in profile.items()
+                if key.startswith("C1_")
+            },
             "C1_INPUT_ROOT": str(inputs),
             "USE_TF": "0",
             "USE_FLAX": "0",

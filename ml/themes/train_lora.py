@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 
+from ml.c1_scope import checkpoints
 from ml.teachers import sha256_file, verify_directory_manifest
 from ml.themes.bank import validate_bank_manifest
 from ml.themes.clearance import screen
@@ -19,6 +20,9 @@ def recipe(theme):
 
 def train(theme, bank, base, manifest, output, execute=False):
     cfg = recipe(theme)
+    if bank.name == "training.json":
+        cfg["checkpoints"] = checkpoints()
+        cfg["steps"] = cfg["checkpoints"][-1]
     rows = (
         training_rows(bank)
         if bank.name == "training.json"

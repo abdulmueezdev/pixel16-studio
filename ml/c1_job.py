@@ -13,6 +13,8 @@ if Path("/content/pixel16/ml/c1_config.json").is_file():
     sys.path.insert(0, "/content/pixel16")
     os.environ.setdefault("C1_INPUT_ROOT", "/content/m6")
 
+from ml.c1_scope import checkpoints as steps
+from ml.c1_scope import scope
 from ml.forge import device_config, exemplar_batch, mannequin
 from ml.gen_pairs import PALETTES, DINOv2IdentityFloor, generate_pairs
 from ml.preflight import job_inputs, preflight
@@ -77,7 +79,7 @@ def run(config_path, hardware):
     if output.exists():
         raise FileExistsError(f"choose a new output directory: {output}")
     output.mkdir(parents=True)
-    report: dict = {"hardware": hardware, "stages": []}
+    report: dict = {"hardware": hardware, "scope": scope(), "stages": []}
     with stage(output, report, "weights"):
         ensure_job_weights(cfg, root)
         paths = verify_pins(root / cfg["recipe_root"])
@@ -94,9 +96,19 @@ def run(config_path, hardware):
             teacher = load_teacher(config, troot)
         for theme in PALETTES:
             with stage(output, report, f"1/3 {theme} exemplars"):
-                bank = exemplar_batch(
-                    theme, teacher, identity, paths, output / theme, cfg["seed"]
-                )
+                directory = output / theme
+                report[theme] = {}
+                try:
+                    bank = exemplar_batch(
+                        theme, teacher, identity, paths, directory, cfg["seed"]
+                    )
+                finally:
+                    census = directory / "rejects.json"
+                    if census.exists():
+                        report[theme]["census"] = json.loads(census.read_text())
+                    report[theme]["raw_samples"] = [
+                        p.name for p in sorted((directory / "raw").glob("*.png"))[:3]
+                    ]
                 rows = training_rows(bank)
                 if (
                     any(row["theme_id"] != theme for row in rows)
@@ -104,7 +116,7 @@ def run(config_path, hardware):
                 ):
                     raise ValueError(f"{theme} exemplar output incomplete")
                 banks[theme] = bank
-                report[theme] = {"curated": len(rows)}
+                report[theme]["curated"] = len(rows)
         del teacher, identity
         release()
         for theme, bank in banks.items():
@@ -118,9 +130,9 @@ def run(config_path, hardware):
                     checkpoints,
                     execute=True,
                 )
-                if trained["checkpoints"] != [450, 600, 750]:
+                if trained["checkpoints"] != steps():
                     raise ValueError(f"{theme} missing training checkpoints")
-                for suffix in ("-450", "-600", "-750", ""):
+                for suffix in [f"-{n}" for n in steps()] + [""]:
                     path = checkpoints / f"{theme}{suffix}.safetensors"
                     if (
                         not path.is_file()

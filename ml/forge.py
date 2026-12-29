@@ -214,7 +214,7 @@ def main() -> None:
     parser.add_argument(
         "--batch",
         action="store_true",
-        help="generate 130 and curate 80 training sprites",
+        help="generate a scoped batch and curate 80 training sprites",
     )
     parser.add_argument("--portrait", type=Path)
     parser.add_argument("--hardware", choices=("cpu", "L4", "T4"), default="L4")
@@ -245,7 +245,7 @@ def main() -> None:
     if args.batch and (not args.teacher or args.lora):
         parser.error("--batch requires --teacher without --lora")
     if args.teacher and not args.lora:
-        from ml.themes.identity import KEYS, remove_key
+        from ml.themes.identity import BACKDROPS, remove_key
 
         if not args.write or args.portrait:
             parser.error("exemplar generation requires --write and a bundled mannequin")
@@ -269,7 +269,7 @@ def main() -> None:
             )
             return
         src = mannequin(plan)
-        prompt = f"{plan['lora_config']['prompt_style']}, full body, solid flat {KEYS[args.theme]} background"
+        prompt = f"{plan['lora_config']['prompt_style']}, full body, isolated on a solid flat {BACKDROPS[args.theme]} backdrop"
         raw = teacher.generate(src, canny_edges(src), prompt=prompt, seed=args.seed)
         sprite = remove_key(raw, args.theme)
         args.write.mkdir(parents=True,exist_ok=False)
