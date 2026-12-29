@@ -150,3 +150,20 @@ Portrait strips under work/framing_fill and work/theme_review2. Source IDs refer
 - TASK-10 | Calibration and palette checks passed. 191 pytest passed, 33 focused after final margin adjustment, Ruff, core/ML mypy and OpenAPI passed. Live 2+20 warm timings avatar/icon/scene 9481.14/34.32/1318.49 ms. Avatar and scene over budget. Repeat after integration. No publication.
 
 - TASK-11 | CPU recipe verification | 195 pytest passed, then 21 affected tests passed after four-edge seam audit. Ruff, both mypy checks, OpenAPI and smoke preflight passed (66 unique sources, 42 train / 24 validation). Frozen DINO patch objective, base UNet LoRA, inverse IP-Adapter and two-stage offline forge. No GPU, weight staging, real generation, promotion or publication. STUDENT_PIN remains None. Recipe pins metadata-only on smoke. Deny known artifact digests and names, require exact local recipe hashes. No canonical artifact digest established for LPC, ConsiStory or StoryDiffusion. Real model and hardware checks remain pending.
+
+## TASK-12 · integration evidence
+
+Integrated c87c2a2 with feat/ui-wave2 4fee012 (includes d070e73 and 02cc9b0). The UI and retired avatar assets match the incoming tree exactly. AI_MEMORY retained both lanes including Antigravity B18/B19 and Codex A14–A16. Frozen api_contract.json matches ef0f506. Mock changes are limited to 64 swatch values. The UI reads the shared mock.
+
+- 958c098 contains only six lines proposing a gallery interaction in web/.reticle/intent/index.json. A15 and 02cc9b0 retire that path. web/tests/studio.spec.ts explicitly checks that the obsolete choices are absent. Retained without replay.
+- d602a41 is the nine-file TASK-03 partial. Comparing those nine paths to b11bec3 gives identical api/upload.py, removed duokhata-32.json and tests/test_engine.py. The other six paths are completed versions of palette validation, grading, projection, scene fitting, model routing and framing tests. b11bec3 is an ancestor of c87c2a2. TASK-08 and TASK-10 supersede the old framing. Retained without replay.
+
+Merged checks on c87c2a2 + 4fee012. 195 pytest -W error in 140.52s. Ruff passed, mypy 14 core / 22 ML, OpenAPI OK. CPU preflight 66 unique sources, 42/24 split, remote manifests and metadata only. TypeScript, ESLint, production build, Vitest 30 and Playwright 3 passed. Graphify update once (1121 nodes, 2761 edges). Gitleaks history clean across 59 commits.
+
+Isolated tests/api_smoke.py via loopback 18716, 2 warmups and 20 samples per preset. Health YuNet and cutout true, student false. Asset IDs and colors matched live tables and live matched mock. Server stopped. Measured latency exceeds the avatar and scene limits. No push.
+
+| Preset | TASK-10 p95 ms | Merged p95 ms | Limit ms |
+| --- | ---: | ---: | ---: |
+| Avatar | 9481.14 | 8786.34 | 2500 |
+| Icon | 34.32 | 22.66 | 60 |
+| Scene | 1318.49 | 1263.84 | 600 |

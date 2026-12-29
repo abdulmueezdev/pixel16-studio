@@ -1,8 +1,62 @@
 {
   "entries": [
     {
+      "id": "inline:avatar-48x48-convert-with-dark-fantasy-theme-ret-ec450529",
+      "statement": "Avatar 48x48 convert with Dark Fantasy theme returns HTTP 200 with Zero…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:avatar-48x48-convert-with-medieval-era-theme-ret-8619a6f5",
+      "statement": "Avatar 48x48 convert with Medieval Era theme returns HTTP 200 with Zero…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:avatar-48x48-dark-fantasy-convert-returns-http-2-5ea34691",
+      "statement": "Avatar 48x48 Dark Fantasy convert returns HTTP 200 with Zero-Mixel PASS…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:avatar-48x48-medieval-era-convert-returns-http-2-33509ee3",
+      "statement": "Avatar 48x48 Medieval Era convert returns HTTP 200 with Zero-Mixel PASS…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:avatar-64x64-dark-fantasy-convert-returns-http-2-1c167f1c",
+      "statement": "Avatar 64x64 Dark Fantasy convert returns HTTP 200 with Zero-Mixel PASS…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:avatar-64x64-medieval-era-convert-returns-http-2-aecbbf54",
+      "statement": "Avatar 64x64 Medieval Era convert returns HTTP 200 with Zero-Mixel PASS…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:confirming-built-in-avatar-displays-avatar-selec-bb9b276e",
+      "statement": "Confirming built-in avatar displays Avatar selected with ID lantern and…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:confirming-ledger-book-displays-avatar-selected-f6e2d9c8",
+      "statement": "Confirming Ledger Book displays Avatar selected receipt with ID ledger-…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
       "id": "inline:confirming-predefined-gallery-avatar-shows-recei-271a01e1",
       "statement": "Confirming predefined gallery avatar shows receipt with Avatar ID lante…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:converting-avatar-001-jpg-at-64x64-returns-http-053303a0",
+      "statement": "Converting avatar-001.jpg at 64x64 returns HTTP 200 and displays Zero-M…",
       "status": "proved",
       "subject": "api"
     },
@@ -13,8 +67,20 @@
       "subject": "api"
     },
     {
+      "id": "inline:converting-avatar-001-jpg-at-default-48x48-retur-70c44283",
+      "statement": "Converting avatar-001.jpg at default 48x48 returns HTTP 200 and display…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
       "id": "inline:converting-avatar-001-jpg-at-default-48x48-retur-b2abafae",
       "statement": "Converting avatar-001.jpg at default 48x48 returns HTTP 200 and display…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:converting-icon-01-bear-png-at-16x16-returns-htt-a4655213",
+      "statement": "Converting icon-01-bear.png at 16x16 returns HTTP 200 and displays Zero…",
       "status": "proved",
       "subject": "api"
     },
@@ -31,8 +97,50 @@
       "subject": "api"
     },
     {
+      "id": "inline:converting-real-16-9-photo-scene-11-jpg-at-256x1-989975d6",
+      "statement": "Converting real 16:9 photo scene-11.jpg at 256x144 returns HTTP 200 and…",
+      "status": "proposed",
+      "subject": "api"
+    },
+    {
       "id": "inline:converting-real-768x768-1-1-photo-at-scene-256x1-9e35e281",
       "statement": "Converting real 768x768 1:1 photo at scene 256x144 returns HTTP 200 and…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:custom-96x64-avatar-with-scale-3x-returns-http-2-83381db1",
+      "statement": "Custom 96x64 avatar with scale 3x returns HTTP 200 with 3x Scaled PNG,…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:custom-96x64-scale-3x-convert-returns-http-200-w-7e771fb4",
+      "statement": "Custom 96x64 scale 3x convert returns HTTP 200 with all 4 exports, Zero…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:custom-grid-width-513-is-rejected-inline-with-co-5ccfc94b",
+      "statement": "Custom grid width 513 is rejected inline with Convert disabled and zero…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:scene-banner-fit-preserves-whole-1-1-photo-insid-5418bec3",
+      "statement": "Scene Banner Fit preserves whole 1:1 photo inside 256x144 with HTTP 200…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:scene-banner-fit-preserves-whole-1-1-photo-insid-8b36a0d6",
+      "statement": "Scene Banner Fit preserves whole 1:1 photo inside 256x144 with HTTP 200…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:selecting-ledger-book-updates-preview-without-ca-791c52bb",
+      "statement": "Selecting Ledger Book updates preview without calling POST /api/v1/conv…",
       "status": "proved",
       "subject": "api"
     },
@@ -43,9 +151,69 @@
       "subject": "drive-uploading-a-png-file-populates-the"
     },
     {
+      "id": "flow:drive-uploading-a-real-portrait-enables-convert-and-sh",
+      "statement": "Uploading a real portrait enables Convert and shows the Image ready hint",
+      "status": "proposed",
+      "subject": "drive-uploading-a-real-portrait-enables"
+    },
+    {
+      "id": "inline:custom-width-96-updates-area-readout-to-96x64-6-6acd4863",
+      "statement": "Custom width 96 updates area readout to 96x64 = 6,144 px",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:entering-custom-height-64-updates-the-grid-area-304eeb7b",
+      "statement": "Entering custom height 64 updates the grid area readout to 96x64 = 6,14…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:entering-custom-width-96-clears-validation-error-7475b9ef",
+      "statement": "Entering custom width 96 clears validation error and updates grid area…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:live-v2-api-health-chips-show-yunet-on-cutout-on-0890143e",
+      "statement": "Live v2 API health chips show yunet on, cutout on, neural off and /api/…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:opening-choose-an-avatar-tab-displays-built-in-p-8dea5d7c",
+      "statement": "Opening Choose an avatar tab displays Built-in pixel avatars and exact…",
+      "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
       "id": "inline:opening-choose-an-avatar-tab-displays-the-predef-dc8a5be1",
       "statement": "Opening Choose an avatar tab displays the predefined gallery radios wit…",
       "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:opening-choose-an-avatar-tab-shows-all-de-brande-3bfec0b9",
+      "statement": "Opening Choose an avatar tab shows all de-branded gallery entries",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:scene-banner-256x144-renders-zero-mixel-pass-bin-072f577f",
+      "statement": "Scene Banner 256x144 renders Zero-Mixel PASS, Binary Alpha PASS, intege…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-64x64-detailed-marks-button-pressed-an-bed9d0fc",
+      "statement": "Selecting 64x64 Detailed marks button pressed and updates area readout",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-64x64-detailed-tile-clears-previous-ou-8bb1edb4",
+      "statement": "Selecting 64x64 Detailed tile clears previous output and displays Setti…",
+      "status": "proved",
       "subject": "unsorted"
     },
     {
@@ -61,8 +229,56 @@
       "subject": "unsorted"
     },
     {
+      "id": "inline:selecting-dark-fantasy-theme-marks-button-presse-10fef1c3",
+      "statement": "Selecting Dark Fantasy theme marks button pressed",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-dark-fantasy-theme-marks-the-button-pr-a4aed95d",
+      "statement": "Selecting Dark Fantasy theme marks the button pressed",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-dhaba-lantern-card-updates-the-circle-08eaec75",
+      "statement": "Selecting Dhaba Lantern card updates the circle preview to Dhaba Lantern",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
       "id": "inline:selecting-dhaba-lantern-radio-marks-it-checked-a-8f86f1d4",
       "statement": "Selecting Dhaba Lantern radio marks it checked and updates the sidebar…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-export-scale-3x-marks-button-pressed-0a18c4eb",
+      "statement": "Selecting export scale 3x marks button pressed",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-export-scale-3x-marks-the-button-press-daa63588",
+      "statement": "Selecting export scale 3x marks the button pressed",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-medieval-era-theme-marks-button-presse-4c923daf",
+      "statement": "Selecting Medieval Era theme marks button pressed",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-medieval-era-theme-marks-the-button-pr-49612b49",
+      "statement": "Selecting Medieval Era theme marks the button pressed",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-medieval-era-theme-on-64x64-avatar-mar-afeaa3eb",
+      "statement": "Selecting Medieval Era theme on 64x64 avatar marks button pressed",
       "status": "proved",
       "subject": "unsorted"
     },
@@ -73,8 +289,26 @@
       "subject": "unsorted"
     },
     {
+      "id": "inline:selecting-scene-banner-resets-defaults-to-256x14-3c2ad8d8",
+      "statement": "Selecting Scene Banner resets defaults to 256x144 and Max colors 32 (24…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
       "id": "inline:selecting-ui-icon-preset-shows-16x16-default-gri-caf8ad85",
       "statement": "Selecting UI Icon preset shows 16x16 default grid button and locks pale…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:selecting-ui-icon-preset-shows-16x16-grid-tile-a-b8f21763",
+      "statement": "Selecting UI Icon preset shows 16x16 grid tile and Studio 32 palette wi…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:single-converter-view-renders-without-tablist-wi-cca52e00",
+      "statement": "Single converter view renders without tablist, with live health chips a…",
       "status": "proved",
       "subject": "unsorted"
     },
@@ -82,6 +316,24 @@
       "id": "inline:switching-to-convert-a-photo-tab-displays-conver-60a80085",
       "statement": "Switching to Convert a photo tab displays conversion controls and previ…",
       "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:switching-to-convert-a-photo-tab-makes-convert-t-084e44b3",
+      "statement": "Switching to Convert a photo tab makes Convert to 16-Bit visible",
+      "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:switching-to-scene-banner-resets-to-fit-framing-36c7192d",
+      "statement": "Switching to Scene Banner resets to Fit framing, Pixel16-32 palette, an…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:switching-to-scene-banner-resets-to-fit-framing-a4fbd34a",
+      "statement": "Switching to Scene Banner resets to Fit framing, Pixel16-32 palette, K=…",
+      "status": "proved",
       "subject": "unsorted"
     },
     {
@@ -105,6 +357,30 @@
     {
       "id": "inline:uploading-a-real-768x768-transparent-icon-png-di-35020a69",
       "statement": "Uploading a real 768x768 transparent icon PNG displays icon-01-bear.png…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:uploading-a-real-portrait-enables-convert-and-sh-046f1836",
+      "statement": "Uploading a real portrait enables Convert and shows the first-upload Im…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:uploading-a-real-portrait-enables-convert-and-sh-738d4075",
+      "statement": "Uploading a real portrait enables Convert and shows the Image ready hint",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:uploading-avatar-001-jpg-shows-image-ready-hint-5a1a2c02",
+      "statement": "Uploading avatar-001.jpg shows Image ready hint and enables Convert to…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:uploading-icon-01-bear-png-displays-filename-met-c58b16e2",
+      "statement": "Uploading icon-01-bear.png displays filename metadata",
       "status": "proved",
       "subject": "unsorted"
     },

@@ -1,5 +1,405 @@
 {
   "intents": {
+    "inline:avatar-48x48-convert-with-dark-fantasy-theme-ret-ec450529": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "status": 200,
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "contains": "Zero-Mixel PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "Binary Alpha PASS",
+            "kind": "text"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "telemetry-subject"
+            },
+            "state": "visible"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798496248580,
+      "id": "inline:avatar-48x48-convert-with-dark-fantasy-theme-ret-ec450529",
+      "provenBy": {
+        "at": 1798496256848,
+        "grade": "net",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798496256848"
+      },
+      "state": "proved",
+      "statement": "Avatar 48x48 convert with Dark Fantasy theme returns HTTP 200 with Zero-Mixel PASS, Binary Alpha PASS, and subject telemetry",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798496256861
+    },
+    "inline:avatar-48x48-convert-with-medieval-era-theme-ret-8619a6f5": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "status": 200,
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "contains": "Zero-Mixel PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "Binary Alpha PASS",
+            "kind": "text"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "telemetry-subject"
+            },
+            "state": "visible"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798496232137,
+      "id": "inline:avatar-48x48-convert-with-medieval-era-theme-ret-8619a6f5",
+      "provenBy": {
+        "at": 1798496239391,
+        "grade": "net",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798496239391"
+      },
+      "state": "proved",
+      "statement": "Avatar 48x48 convert with Medieval Era theme returns HTTP 200 with Zero-Mixel PASS, Binary Alpha PASS, and subject telemetry",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798496239407
+    },
+    "inline:avatar-48x48-dark-fantasy-convert-returns-http-2-5ea34691": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "status": 200,
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "contains": "Zero-Mixel PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "Binary Alpha PASS",
+            "kind": "text"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "telemetry-subject"
+            },
+            "state": "visible"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798498692988,
+      "id": "inline:avatar-48x48-dark-fantasy-convert-returns-http-2-5ea34691",
+      "provenBy": {
+        "at": 1798498698220,
+        "grade": "net",
+        "runId": "drive-eeab1343915662b0",
+        "verdictId": "reticle_act_and_wait:1798498698220"
+      },
+      "state": "proved",
+      "statement": "Avatar 48x48 Dark Fantasy convert returns HTTP 200 with Zero-Mixel PASS, Binary Alpha PASS, circle preview, and subject chip",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798498698233
+    },
+    "inline:avatar-48x48-medieval-era-convert-returns-http-2-33509ee3": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "status": 200,
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "contains": "Zero-Mixel PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "Binary Alpha PASS",
+            "kind": "text"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "telemetry-subject"
+            },
+            "state": "visible"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "avatar-circle-preview"
+            },
+            "state": "visible"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798498678050,
+      "id": "inline:avatar-48x48-medieval-era-convert-returns-http-2-33509ee3",
+      "provenBy": {
+        "at": 1798498682656,
+        "grade": "net",
+        "runId": "drive-eeab1343915662b0",
+        "verdictId": "reticle_act_and_wait:1798498682656"
+      },
+      "state": "proved",
+      "statement": "Avatar 48x48 Medieval Era convert returns HTTP 200 with Zero-Mixel PASS, Binary Alpha PASS, circle preview, and subject chip",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798498682673
+    },
+    "inline:avatar-64x64-dark-fantasy-convert-returns-http-2-1c167f1c": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "status": 200,
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "contains": "Zero-Mixel PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "Binary Alpha PASS",
+            "kind": "text"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "telemetry-subject"
+            },
+            "state": "visible"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798498709092,
+      "id": "inline:avatar-64x64-dark-fantasy-convert-returns-http-2-1c167f1c",
+      "provenBy": {
+        "at": 1798498714075,
+        "grade": "net",
+        "runId": "drive-eeab1343915662b0",
+        "verdictId": "reticle_act_and_wait:1798498714075"
+      },
+      "state": "proved",
+      "statement": "Avatar 64x64 Dark Fantasy convert returns HTTP 200 with Zero-Mixel PASS, Binary Alpha PASS, and subject chip",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798498714089
+    },
+    "inline:avatar-64x64-medieval-era-convert-returns-http-2-aecbbf54": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "status": 200,
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "contains": "Zero-Mixel PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "Binary Alpha PASS",
+            "kind": "text"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "telemetry-subject"
+            },
+            "state": "visible"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798498724341,
+      "id": "inline:avatar-64x64-medieval-era-convert-returns-http-2-aecbbf54",
+      "provenBy": {
+        "at": 1798498729055,
+        "grade": "net",
+        "runId": "drive-eeab1343915662b0",
+        "verdictId": "reticle_act_and_wait:1798498729055"
+      },
+      "state": "proved",
+      "statement": "Avatar 64x64 Medieval Era convert returns HTTP 200 with Zero-Mixel PASS, Binary Alpha PASS, and subject chip",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798498729068
+    },
+    "inline:confirming-built-in-avatar-displays-avatar-selec-bb9b276e": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "contains": "Avatar selected",
+            "kind": "text"
+          },
+          {
+            "contains": "ID: lantern",
+            "kind": "text"
+          },
+          {
+            "count": 0,
+            "kind": "net",
+            "method": "POST",
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798489991756,
+      "id": "inline:confirming-built-in-avatar-displays-avatar-selec-bb9b276e",
+      "provenBy": {
+        "at": 1798489993869,
+        "grade": "net",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798489993869"
+      },
+      "state": "proved",
+      "statement": "Confirming built-in avatar displays Avatar selected with ID lantern and makes zero POST /api/v1/convert requests",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/AvatarGallery.tsx"
+        ]
+      },
+      "updatedAt": 1798489993876
+    },
+    "inline:confirming-ledger-book-displays-avatar-selected-f6e2d9c8": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "contains": "Avatar selected",
+            "kind": "text"
+          },
+          {
+            "contains": "ID: ledger-book",
+            "kind": "text"
+          },
+          {
+            "count": 0,
+            "kind": "net",
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798496363231,
+      "id": "inline:confirming-ledger-book-displays-avatar-selected-f6e2d9c8",
+      "provenBy": {
+        "at": 1798496365851,
+        "grade": "net",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798496365851"
+      },
+      "state": "proved",
+      "statement": "Confirming Ledger Book displays Avatar selected receipt with ID ledger-book and zero convert requests",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/AvatarGallery.tsx"
+        ]
+      },
+      "updatedAt": 1798496365865
+    },
     "inline:confirming-predefined-gallery-avatar-shows-recei-271a01e1": {
       "binding": {
         "kind": "allOf",
@@ -43,6 +443,53 @@
         ]
       },
       "updatedAt": 1798484481964
+    },
+    "inline:converting-avatar-001-jpg-at-64x64-returns-http-053303a0": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "status": 200,
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "contains": "Zero-Mixel PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "Binary Alpha PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "64x64 @ 4x = 256x256px",
+            "kind": "text"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798490039935,
+      "id": "inline:converting-avatar-001-jpg-at-64x64-returns-http-053303a0",
+      "provenBy": {
+        "at": 1798490044294,
+        "grade": "net",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798490044294"
+      },
+      "state": "proved",
+      "statement": "Converting avatar-001.jpg at 64x64 returns HTTP 200 and displays Zero-Mixel PASS, Binary Alpha PASS, and 64x64 output",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798490044303
     },
     "inline:converting-avatar-001-jpg-at-64x64-returns-http-9496cbc6": {
       "binding": {
@@ -91,6 +538,53 @@
       },
       "updatedAt": 1798484560226
     },
+    "inline:converting-avatar-001-jpg-at-default-48x48-retur-70c44283": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "status": 200,
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "contains": "Zero-Mixel PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "Binary Alpha PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "48x48 @ 4x = 192x192px",
+            "kind": "text"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798490019915,
+      "id": "inline:converting-avatar-001-jpg-at-default-48x48-retur-70c44283",
+      "provenBy": {
+        "at": 1798490024100,
+        "grade": "net",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798490024100"
+      },
+      "state": "proved",
+      "statement": "Converting avatar-001.jpg at default 48x48 returns HTTP 200 and displays Zero-Mixel PASS, Binary Alpha PASS, and 48x48 output",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798490024107
+    },
     "inline:converting-avatar-001-jpg-at-default-48x48-retur-b2abafae": {
       "binding": {
         "kind": "allOf",
@@ -137,6 +631,53 @@
         ]
       },
       "updatedAt": 1798484539321
+    },
+    "inline:converting-icon-01-bear-png-at-16x16-returns-htt-a4655213": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "status": 200,
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "contains": "Zero-Mixel PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "Binary Alpha PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "16x16 @ 4x = 64x64px",
+            "kind": "text"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798490066652,
+      "id": "inline:converting-icon-01-bear-png-at-16x16-returns-htt-a4655213",
+      "provenBy": {
+        "at": 1798490070491,
+        "grade": "net",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798490070491"
+      },
+      "state": "proved",
+      "statement": "Converting icon-01-bear.png at 16x16 returns HTTP 200 and displays Zero-Mixel PASS, Binary Alpha PASS, and 16x16 output",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798490070499
     },
     "inline:converting-icon-01-bear-png-at-16x16-returns-htt-a691282c": {
       "binding": {
@@ -232,6 +773,42 @@
       },
       "updatedAt": 1798484601131
     },
+    "inline:converting-real-16-9-photo-scene-11-jpg-at-256x1-989975d6": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "status": 200,
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "contains": "Zero-Mixel PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "Binary Alpha PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "256x144 @ 2x = 512x288px",
+            "kind": "text"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798490094143,
+      "id": "inline:converting-real-16-9-photo-scene-11-jpg-at-256x1-989975d6",
+      "state": "bound",
+      "statement": "Converting real 16:9 photo scene-11.jpg at 256x144 returns HTTP 200 and displays Zero-Mixel PASS, Binary Alpha PASS, and solid backdrop",
+      "status": "proposed",
+      "subject": "api",
+      "updatedAt": 1798490094151
+    },
     "inline:converting-real-768x768-1-1-photo-at-scene-256x1-9e35e281": {
       "binding": {
         "kind": "allOf",
@@ -278,6 +855,320 @@
         ]
       },
       "updatedAt": 1798484613220
+    },
+    "inline:custom-96x64-avatar-with-scale-3x-returns-http-2-83381db1": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "status": 200,
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "contains": "3x Scaled PNG",
+            "kind": "text"
+          },
+          {
+            "contains": "Zero-Mixel PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "Binary Alpha PASS",
+            "kind": "text"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "telemetry-subject"
+            },
+            "state": "visible"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798496320722,
+      "id": "inline:custom-96x64-avatar-with-scale-3x-returns-http-2-83381db1",
+      "provenBy": {
+        "at": 1798496326086,
+        "grade": "net",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798496326086"
+      },
+      "state": "proved",
+      "statement": "Custom 96x64 avatar with scale 3x returns HTTP 200 with 3x Scaled PNG, Zero-Mixel PASS, Binary Alpha PASS, and subject telemetry",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798496326097
+    },
+    "inline:custom-96x64-scale-3x-convert-returns-http-200-w-7e771fb4": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "status": 200,
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "contains": "1x PNG",
+            "kind": "text"
+          },
+          {
+            "contains": "3x Scaled PNG",
+            "kind": "text"
+          },
+          {
+            "contains": "Palette (.hex)",
+            "kind": "text"
+          },
+          {
+            "contains": "Metadata (.json)",
+            "kind": "text"
+          },
+          {
+            "contains": "Zero-Mixel PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "Binary Alpha PASS",
+            "kind": "text"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "telemetry-subject"
+            },
+            "state": "visible"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798498744516,
+      "id": "inline:custom-96x64-scale-3x-convert-returns-http-200-w-7e771fb4",
+      "provenBy": {
+        "at": 1798498750904,
+        "grade": "net",
+        "runId": "drive-eeab1343915662b0",
+        "verdictId": "reticle_act_and_wait:1798498750904"
+      },
+      "state": "proved",
+      "statement": "Custom 96x64 scale 3x convert returns HTTP 200 with all 4 exports, Zero-Mixel PASS, Binary Alpha PASS, and subject chip",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798498750925
+    },
+    "inline:custom-grid-width-513-is-rejected-inline-with-co-5ccfc94b": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "testid": "custom-grid-error"
+            },
+            "state": "visible"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Convert to 16-Bit",
+              "role": "button"
+            },
+            "state": "disabled"
+          },
+          {
+            "count": 0,
+            "kind": "net",
+            "urlContains": "/api/v1/convert"
+          }
+        ]
+      },
+      "declaredAt": 1798496329917,
+      "id": "inline:custom-grid-width-513-is-rejected-inline-with-co-5ccfc94b",
+      "provenBy": {
+        "at": 1798496331834,
+        "grade": "net",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798496331834"
+      },
+      "state": "proved",
+      "statement": "Custom grid width 513 is rejected inline with Convert disabled and zero convert requests",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/GridTilePicker.tsx"
+        ]
+      },
+      "updatedAt": 1798496331850
+    },
+    "inline:scene-banner-fit-preserves-whole-1-1-photo-insid-5418bec3": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "status": 200,
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "contains": "Whole image preserved inside 256×144 from 768×768.",
+            "kind": "text"
+          },
+          {
+            "contains": "Zero-Mixel PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "Binary Alpha PASS",
+            "kind": "text"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "telemetry-subject"
+            },
+            "state": "visible"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798498762109,
+      "id": "inline:scene-banner-fit-preserves-whole-1-1-photo-insid-5418bec3",
+      "provenBy": {
+        "at": 1798498765139,
+        "grade": "net",
+        "runId": "drive-eeab1343915662b0",
+        "verdictId": "reticle_act_and_wait:1798498765139"
+      },
+      "state": "proved",
+      "statement": "Scene Banner Fit preserves whole 1:1 photo inside 256x144 with HTTP 200, Zero-Mixel PASS, Binary Alpha PASS, and subject chip",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798498765152
+    },
+    "inline:scene-banner-fit-preserves-whole-1-1-photo-insid-8b36a0d6": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "status": 200,
+            "urlContains": "/api/v1/convert"
+          },
+          {
+            "contains": "Whole image preserved inside 256×144 from 768×768.",
+            "kind": "text"
+          },
+          {
+            "contains": "Zero-Mixel PASS",
+            "kind": "text"
+          },
+          {
+            "contains": "Binary Alpha PASS",
+            "kind": "text"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "telemetry-subject"
+            },
+            "state": "visible"
+          },
+          {
+            "absent": true,
+            "kind": "console",
+            "level": "error"
+          }
+        ]
+      },
+      "declaredAt": 1798496342344,
+      "id": "inline:scene-banner-fit-preserves-whole-1-1-photo-insid-8b36a0d6",
+      "provenBy": {
+        "at": 1798496345513,
+        "grade": "net",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798496345513"
+      },
+      "state": "proved",
+      "statement": "Scene Banner Fit preserves whole 1:1 photo inside 256x144 with HTTP 200, Zero-Mixel PASS, Binary Alpha PASS, and subject telemetry",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/ConvertControls.tsx"
+        ]
+      },
+      "updatedAt": 1798496345528
+    },
+    "inline:selecting-ledger-book-updates-preview-without-ca-791c52bb": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "alt": "Ledger Book circle preview"
+            },
+            "state": "visible"
+          },
+          {
+            "count": 0,
+            "kind": "net",
+            "urlContains": "/api/v1/convert"
+          }
+        ]
+      },
+      "declaredAt": 1798496357300,
+      "id": "inline:selecting-ledger-book-updates-preview-without-ca-791c52bb",
+      "provenBy": {
+        "at": 1798496359158,
+        "grade": "net",
+        "runId": "drive-537edd973b43bf2c",
+        "verdictId": "reticle_act_and_wait:1798496359158"
+      },
+      "state": "proved",
+      "statement": "Selecting Ledger Book updates preview without calling POST /api/v1/convert",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/AvatarGallery.tsx"
+        ]
+      },
+      "updatedAt": 1798496359198
     }
   },
   "subject": "api",

@@ -1,4 +1,3 @@
-import catalogJson from '../../../assets/predefined-avatars/catalog.json';
 import mockResponses from '../../../contracts/mock_responses.json';
 import { buildConvertFormData } from './presets';
 import type {
@@ -8,13 +7,11 @@ import type {
   ConvertParams,
   ConvertResult,
   ErrorCode,
-  GalleryResponse,
   HealthResponse,
   PalettesResponse,
 } from './types';
 import {
   validateConversionResponse,
-  validateGalleryResponse,
   validateHealthResponse,
   validatePalettesResponse,
 } from './validation';
@@ -93,7 +90,7 @@ async function parseErrorResponse(res: Response): Promise<ApiClientError> {
   }
   return new ApiClientError({
     code: res.status === 503 ? 'cutout_unavailable' : 'invariant_failed',
-    message: `API request failed with HTTP ${res.status}.`,
+    message: 'Conversion request failed. Please try again.',
     field: null,
     status: res.status,
   });
@@ -117,7 +114,7 @@ async function fetchJson<T>(
     }
     throw new ApiClientError({
       code: 'network_error',
-      message: `Cannot reach Pixel16 API at ${displayApiTarget()}.`,
+      message: 'Cannot reach the conversion service. Check the local server or switch to Mock mode.',
       field: null,
       status: 0,
       isNetworkError: true,
@@ -159,16 +156,6 @@ export async function fetchPalettes(
   return fetchJson('/api/v1/palettes', validatePalettesResponse, signal);
 }
 
-export async function fetchPredefinedAvatars(
-  mode: ApiMode,
-  signal?: AbortSignal,
-): Promise<GalleryResponse> {
-  if (mode === 'mock') {
-    return validateGalleryResponse(catalogJson);
-  }
-  return fetchJson('/api/v1/avatars/predefined', validateGalleryResponse, signal);
-}
-
 function getMockFixture(preset: ConvertParams['preset']): ConversionResponse {
   if (preset === 'icon') {
     return validateConversionResponse(mockResponses.convertIcon);
@@ -184,6 +171,8 @@ function differsFromSample(params: ConvertParams, fixture: ConversionResponse): 
   return (
     params.grid_size !== m.grid_size ||
     params.palette_id !== m.palette_id ||
+    params.theme_id !== 'none' ||
+    (params.preset === 'scene' && params.framing !== 'contain') ||
     params.max_colors !== m.max_colors ||
     params.scale_factor !== m.scale_factor ||
     params.dither_strength !== 0 ||
@@ -221,7 +210,7 @@ export async function convertImage(
     }
     throw new ApiClientError({
       code: 'network_error',
-      message: `Cannot reach Pixel16 API at ${displayApiTarget()}.`,
+      message: 'Cannot reach the conversion service. Check the local server or switch to Mock mode.',
       field: null,
       status: 0,
       isNetworkError: true,

@@ -1,13 +1,10 @@
-# Pixel16 Studio architecture
+# Pixel16 Studio architecture · v2.1.0
 
-Pixel16 Studio is the standalone 16-bit image converter and avatar-registration subpart for DuoKhata (“Apna Daybook”). It does not implement the ledger application. DuoKhata needs a registration avatar even when a user has no photo. The gallery is a direct selection path. Conversion is local, request-scoped and independent of training. M0–M7 describe planned work. No application or model ships in Phase A.
-
-[Data §§1–5](research/Data.md) sets the pipeline and training targets. [Content §6](research/Content.md) sets the interface constraints. The [system spec](SYSTEM_SPEC.md) resolves product choices and the [OpenAPI contract](../contracts/api_contract.json) fixes the wire format. Research and orchestration examples do not authorize execution.
+The [system spec](SYSTEM_SPEC.md) defines visual gates. The frozen [OpenAPI contract](../contracts/api_contract.json) defines the three operations. A15 retires registration and the predefined gallery. The offline forge writes local review bundles only.
 
 ## Ownership and data flow
 
-- M4 React/Vite/Tailwind selects a predefined avatar by stable ID from GET /api/v1/avatars/predefined. The web host serves the listed local PNGs from `assets/predefined-avatars/`. Selection bypasses file input, conversion and ML entirely. DuoKhata consumes the selected ID or approved custom native PNG. Account persistence stays with DuoKhata.
-- For custom art the same-origin UI posts multipart to FastAPI. A development proxy routes `/api/v1` to loopback. The API checks the request, runs the shared Python `engine/` and serializes a single result. M3 can test gallery metadata with fixtures until the M4 catalog exists. The live catalog is the single Antigravity-owned `assets/predefined-avatars/catalog.json`, shaped like the gallery response.
+- The React client uses explicit mock or live mode. The development proxy sends same-origin multipart POST /api/v1/convert to FastAPI. GET /api/v1/health reports model availability and GET /api/v1/palettes returns the ordered locked palettes.
 - Decode one still PNG/JPEG, enforce byte and decoded-pixel caps before full allocation, reject corrupt, animated or blank input, apply EXIF orientation, convert to sRGB RGBA and strip metadata. Never log bytes, local paths, portraits or base64. Release buffers after the response. No account, object store or training reuse of uploads.
 - `ml/` imports the same framing, projection and verifier as serving. Training, teachers and model acquisition never run in the request path. V2 can move local inference to Tauri v2 + Rust `ort` or browser `onnxruntime-web` after fixture parity. Retain v1 wherever v2 runs.
 
@@ -15,14 +12,14 @@ Pixel16 Studio is the standalone 16-bit image converter and avatar-registration 
 
 | Step | Operation | Contract |
 | --- | --- | --- |
-| 1 | Optional foreground cutout | Preserve valid input alpha. When requested, try BiRefNet lite (512×512 FP16 ONNX, MIT), then IS-Net general-use (CPU, Apache-2.0 candidate) on missing GPU, invalid, constant or non-finite mask. Intersect with source coverage. If both fail, use valid existing transparency or return a recoverable cutout error. Never invent an icon background. |
-| 2 | Smart framing | OpenCV YuNet on CPU (`face_detection_yunet_2023mar.onnx`, ~340 KB target, MIT). For enabled avatars, choose the largest face, then the one nearest center, then top-left. Frame head and shoulders inside the square and clamp at edges. Missing weights or no face gives centered cover crop. Apply the same transform to the mask. Contain icons with margin. Center-cover scenes. |
+| 1 | Source alpha | Preserve usable alpha (A14). Otherwise run CPU IS-Net once for a requested cutout on the source crop. Never run a model for telemetry alone. |
+| 2 | Framing | Select a YuNet face or use a centered avatar crop. With cutout, limit the mask horizontally, retain the component overlapping the face, erode one pixel and fit around its bounds. Remap the face ROI to the new canvas. Target ≥85% visible height. Contain icons with margin. Contain or center-cover scenes. |
 | 3 | Simplification | Edge-preserving smoothing then PixelOE contrast-aware outline expansion. Preserve eyes, mouth and silhouette. Work on visible RGB, extend edge color under the mask to avoid dark halos. This is the only stage the student replaces. |
 | 4 | Native collapse | PixelOE LAB contrast-aware downsampling to exactly W×H at 1×. Reduce coverage on the same grid. Ignore tile padding. Use LAB here only for local contrast. |
 | 5 | Hard projection | Apply the [five invariants](SYSTEM_SPEC.md#five-export-invariants). Threshold coverage, resolve fill, choose ≤K locked or adaptive colors, optionally perturb lightness with Bayer 4×4, snap by Euclidean ΔE_ok, then apply optional 1 px sel-out within budget. |
 | 6 | Verify and export | Derive N× exclusively from native nearest-neighbor replication. Verify dimensions, every block against native, opaque palette membership/count and alpha on both images. Emit synchronized PNGs, .hex colors, JSON manifest and telemetry together. Failed deterministic invariants return an error without partial assets. |
 
-Keep preset routing in the engine. Load the approved DuoKhata-32 table from `assets/palettes/duokhata-32.json` so brand color revisions require only a data-file change. The API rejects invalid combinations before inference. GET /api/v1/health reports loaded capability, including missing optional models. Absence of a student is normal in v1.
+Framing shares detection results with subject telemetry. Read the three locked tables from `assets/palettes/`. Projection, grading and validation are shared across modes. The API rejects invalid combinations before inference.
 
 ## Stage B · v2 local student
 
@@ -31,27 +28,34 @@ Use NAFNet-Small (MIT architecture, width 24, encoder depths [1,1,2,8], target 4
 ### Four visual guardrails
 
 1. **Structural anchoring.** Offline condition a compatible teacher with a T2I-Adapter edge map from the same source. At runtime a deterministic feed-forward student preserves spatial correspondence. No prompts, text RAG or sampling in serving.
-2. **Visual Style-RAG.** Curate 20–100 cleared DuoKhata examples tagged by category, shading and palette. Retrieve by preset and visual similarity offline. Transfer style cues without reusing identity or pose. Compress into AdaIN or FiLM preset conditioning. Keep the exemplar bank offline.
+2. **Visual Style-RAG.** Curate reviewed CC0-based theme exemplars tagged by category, shading and palette. Retrieve by preset and visual similarity offline. Transfer style cues without reusing identity or pose. Compress into AdaIN or FiLM preset conditioning. Keep the exemplar bank offline.
 3. **Hard mathematical projection.** Both branches share stages 4–6. The network cannot select output geometry, generate alpha, add shades or bypass Oklab clamping.
 4. **Runtime fidelity.** Compare the candidate to the same framed source using the [SSIM protocol](SYSTEM_SPEC.md#runtime-gate). Require finite SSIM at or above the preset floor, exact block uniformity, ≤K legal colors and binary alpha. On exception, invalid tensors, drift or any failed check discard the entire neural result and rerun v1 from stage 3 once. Recheck v1 and regenerate all artifacts and telemetry. No fallback recursion.
 
 Report `v1_deterministic` for an ordinary v1 request, `v2_neural` for accepted student output and `v1_fallback` after an attempted v2 fails. Model selection is server-side. No client field or schema change is needed.
 
-### M6 training and release
+### Research adoption and release
 
-Use host [google-colab-cli](https://github.com/googlecolab/google-colab-cli) and the user’s Google AI Pro included 200 Colab Compute Units/month for multi-file upload and L4/T4 execution. Always run `colab stop` in cleanup, even after failure, then confirm the session is absent. Never allocate before TASK-06. This avoids depending on dynamic MCP tool refresh ([openai/codex#10105](https://github.com/openai/codex/issues/10105)). Check CLI version, authorized compute and quota first. The sandbox cannot spend credits. Stop only the session created for this job, even on failure, and verify it disappears from `colab sessions`.
+| Research area | Adopted implementation | Verification boundary |
+| --- | --- | --- |
+| A16 ramps | Warm slate-indigo and muted dark ramps with selected accents, 32 entries each | Derived intermediates, minimum pair spacing 0.03 ΔE_ok. No schema changes. |
+| Grading | Medieval toe 0.20 and cream ceiling around 0.95, smooth-region Bayer 0.075 excluding features and edges. Dark fantasy crushes shadows and suppresses low-chroma color. | Native 1× comparisons on fixed framing. |
+| Student | Oklab Charbonnier ε=0.001, SSIM ×0.20, frozen DINOv2-S/14 patch L1 ×0.30 at blocks 4/8/11 after nearest resize to 224. Hinge GAN ×0.03 from epoch 10. Palette STE 0 before epoch 15, then 0.15 to 0.30 at epoch 50. | Zero-based schedules. Replicate pads and architecture unchanged. CPU regression and ONNX tests only. |
+| Style | BASE SDXL 1.0 UNet LoRA 16/8. AdamW8bit, 1e-4 cosine, 5% warmup, min-SNR 5/7, offset 0.05, caption dropout 0.10. Disk latents. | `python -m ml.themes.train_lora` defaults to dry run. Checkpoints 450/600/750 require separate compute approval. |
+| Forge | SDXL-Lightning, trailing Euler 4 steps, CFG 0, FP32 tiled VAE, SDPA. IP-Adapter Plus ViT-H inverse masking. Portrait then hero-conditioned body, Canny 0.75/0.85 and fractions 0.80/0.85. | L4 first, T4 offload after adapters. Offline MediaPipe color slots, keyed alpha and three seeds. Head cosine ≥0.72/0.65, seam ≤0.03, skin and hair lightness error ≤0.08. |
 
-- Deduplicate by exact decoded pixel hashes and group by source identity before train, validation and test splits. Target 5,000 filtered pairs across portraits, objects and scenes. Track per-image source, rights, split, teacher, adapter, seed and hashes. Never train on registration photos. Pair `Y_clean` is produced by the existing deterministic v1 framing, native-grid collapse, Oklab palette projection and export gates.
-- Use [SDXL-Lightning](https://huggingface.co/ByteDance/SDXL-Lightning) (verified Open RAIL++-M required) with compatible T2I-Adapter, or [FLUX.1-schnell](https://huggingface.co/black-forest-labs/FLUX.1-schnell) (Apache-2.0) with separately verified compatible conditioning. Do not assume adapters interchange. Clean teacher output through native collapse and projection. Reject duplicates, structural drift and invariant failures. Use integer crops, flips and palette-safe shifts.
-- Optimize `10 Oklab-L1 + 2 LPIPS + 0.5 PatchGAN + 1.5 Sobel + 0.5 STE-Palette` with AdamW, initial LR 2e-4, cosine decay, batch 16, 50–100 epochs as starting targets (Data §4). No ImageNet-derived perceptual backbone. Require cleared LPIPS weights and training lineage or block M6.
-- Export opset ≥14, check with `onnx.checker.check_model`, compare held-out tensors against PyTorch and report size, drift, per-preset SSIM calibration and portrait LPIPS against v1. Require improvement on paired held-out portrait targets and all hard gates. No trained student is promoted on size alone.
+Set `recipe_root` relative to the smoke config to verify the local files listed in [pins](../ml/themes/pins.json). Without it preflight reports metadata only. The forge teacher config resolves recipe_root, dinov2_bundle and dinov2_manifest relative to its own directory. Use a reviewed portrait with a license sidecar. Keep generated images out of the exemplar bank until provenance and human review pass.
+
+Deduplicate by decoded pixel hash, group by identity before splitting and record source rights, teacher, adapter, seed and artifact hashes. Never reuse uploaded photos. Verify ONNX with the checker and held-out PyTorch comparisons, including palette accuracy, border drift and SSIM. Keep `STUDENT_PIN=None` pending separate promotion review. No GPU allocation or publication is implied by a dry run.
 
 ## Commercial license firewall
 
 The project allowlist is **MIT, Apache-2.0, BSD, CC0 and verified Open RAIL++-M**. For M6 source photos only, the CTO explicitly permits Open Images V7 images carrying an individually verified **CC-BY-2.0** license. Each such image must record its direct source URL, image ID, attribution and per-image license evidence; Open Images annotations are excluded. No other CC-BY-only data is allowed. Exclude unverified derivatives and bundled fonts outside this list. Original project assets require recorded rights and an allowed license before release.
 
+The ImageNet-21K Swin backbone disqualifies BiRefNet. The forge also rejects plus-face, FaceID, PhotoMaker, PuLID, InstantID, OpenPose, LPC, ConsiStory and StoryDiffusion.
+
 **Always banned** in training, examples, dependencies, weights and distribution, including derivatives: RMBG-1.4/2.0/3.0, AnimeGANv2/v3, WuZongWei6/Pixelization, FFHQ, CelebA, ImageNet and `nerijs/pixel-art-xl`.
 
 Review code, pretrained weights, ONNX conversions, adapters, training data, palettes and art separately. Record upstream URL, exact revision and digest, license evidence, notices, use restrictions and provenance before use. Missing clearance blocks that component. Preserve required notices and Open RAIL++-M use restrictions. A repository license alone cannot clear a checkpoint. Model names and sizes here are targets from Data. Check each artifact before approval.
 
-Review starting points include [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), [BiRefNet](https://github.com/ZhengPeng7/BiRefNet), [IS-Net](https://github.com/xuebinqin/DIS), [PixelOE](https://github.com/KohakuBlueleaf/PixelOE) and [NAFNet](https://github.com/megvii-research/NAFNet/blob/main/LICENSE).
+Review starting points include [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), [IS-Net](https://github.com/xuebinqin/DIS), [PixelOE](https://github.com/KohakuBlueleaf/PixelOE) and [NAFNet](https://github.com/megvii-research/NAFNet/blob/main/LICENSE).

@@ -1,27 +1,21 @@
-import { DirectionProvider } from '@base-ui/react/direction-provider';
-import { Tabs } from '@base-ui/react/tabs';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AvatarGallery } from './components/AvatarGallery';
 import { ConvertControls } from './components/ConvertControls';
 import { PhotoDropzone } from './components/PhotoDropzone';
 import { PixelStage } from './components/PixelStage';
-import { RegistrationReceipt } from './components/RegistrationReceipt';
 import { StudioHeader } from './components/StudioHeader';
 import {
   ApiClientError,
   convertImage,
   fetchHealth,
   fetchPalettes,
-  fetchPredefinedAvatars,
   getBundledPalettes,
   resolveInitialApiMode,
 } from './lib/api';
-import { cn } from './lib/cn';
 import { COPY } from './lib/i18n';
 import {
   clampMaxColorsForPalette,
   createDefaultParams,
-  isRestrictedPalette,
+  isValidGridSize,
   normalizeParamsForPreset,
   validateImageFile,
 } from './lib/presets';
@@ -31,25 +25,19 @@ import type {
   ConvertParams,
   ConvertResult,
   HealthResponse,
-  LocaleId,
   MatteBackdrop,
   PaletteEntry,
   PaletteId,
-  PredefinedAvatar,
   PresetId,
-  RegistrationPayload,
-  ZoomFactor,
+  ZoomMode,
 } from './lib/types';
 
 export interface AppProps {
   initialMode?: ApiMode;
-  onConfirmAvatar?: (payload: RegistrationPayload) => void;
 }
 
-export function App({ initialMode, onConfirmAvatar }: AppProps) {
-  const [locale, setLocale] = useState<LocaleId>('en');
+export function App({ initialMode }: AppProps) {
   const [apiMode, setApiMode] = useState<ApiMode>(() => initialMode ?? resolveInitialApiMode());
-  const [activeTab, setActiveTab] = useState<'convert' | 'gallery'>('convert');
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState(false);
@@ -58,13 +46,8 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
 
   const [palettes, setPalettes] = useState<PaletteEntry[]>(() => getBundledPalettes().palettes);
 
-  const [avatars, setAvatars] = useState<PredefinedAvatar[]>([]);
-  const [galleryLoading, setGalleryLoading] = useState(false);
-  const [galleryError, setGalleryError] = useState<ApiClientError | null>(null);
-  const [galleryTick, setGalleryTick] = useState(0);
-  const [selectedAvatarId, setSelectedAvatarId] = useState<string | null>(null);
-
   const [params, setParams] = useState<ConvertParams>(() => createDefaultParams('avatar'));
+  const [gridError, setGridError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [originalUrl, setOriginalUrl] = useState<string | null>(null);
   const [fileDimensions, setFileDimensions] = useState<{ width: number; height: number } | null>(
@@ -77,20 +60,14 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
   const [isConverting, setIsConverting] = useState(false);
   const [convertError, setConvertError] = useState<ApiClientError | null>(null);
 
-  const [zoom, setZoom] = useState<ZoomFactor>(4);
+  const [zoom, setZoom] = useState<ZoomMode>('fit');
   const [matte, setMatte] = useState<MatteBackdrop>('cream');
   const [badge, setBadge] = useState<BadgeTreatment>('parchment');
-  const [confirmed, setConfirmed] = useState<RegistrationPayload | null>(null);
 
   const requestIdRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
 
-  const copy = COPY[locale];
-
-  useEffect(() => {
-    document.documentElement.lang = copy.lang;
-    document.documentElement.dir = copy.dir;
-  }, [copy.dir, copy.lang]);
+  const copy = COPY;
 
   useEffect(() => {
     return () => {
@@ -134,42 +111,6 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
 
     return () => controller.abort();
   }, [apiMode, healthTick]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setGalleryLoading(true);
-    setGalleryError(null);
-    fetchPredefinedAvatars(apiMode, controller.signal)
-      .then((res) => {
-        setAvatars(res.avatars);
-        setSelectedAvatarId((prev) =>
-          prev && res.avatars.some((item) => item.id === prev)
-            ? prev
-            : (res.avatars[0]?.id ?? null),
-        );
-      })
-      .catch((err) => {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-        setAvatars([]);
-        setGalleryError(
-          err instanceof ApiClientError
-            ? err
-            : new ApiClientError({
-                code: 'catalog_unavailable',
-                message: err instanceof Error ? err.message : 'Gallery unavailable.',
-                field: null,
-                status: 500,
-              }),
-        );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setGalleryLoading(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, [apiMode, galleryTick]);
 
   const invalidateConversion = useCallback(() => {
     abortRef.current?.abort();
@@ -224,8 +165,9 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
 
   const handlePresetChange = (preset: PresetId) => {
     invalidateConversion();
-    setParams((prev) => normalizeParamsForPreset(preset, prev));
-    setZoom(preset === 'scene' ? 2 : 4);
+    setGridError(null);
+    setParams((prev) => normalizeParamsForPreset(preset, prev, palettes));
+    setZoom('fit');
   };
 
   const handleParamsChange = (patch: Partial<ConvertParams>) => {
@@ -234,17 +176,16 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
   };
 
   const handlePaletteChange = (paletteId: PaletteId) => {
-    if (isRestrictedPalette(paletteId)) return;
     invalidateConversion();
     setParams((prev) => ({
       ...prev,
       palette_id: paletteId,
-      max_colors: clampMaxColorsForPalette(prev.preset, paletteId, prev.max_colors),
+      max_colors: clampMaxColorsForPalette(prev.preset, paletteId, prev.max_colors, palettes),
     }));
   };
 
   const handleConvert = async () => {
-    if (!file) return;
+    if (!file || gridError || !isValidGridSize(params.grid_size)) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -280,172 +221,78 @@ export function App({ initialMode, onConfirmAvatar }: AppProps) {
     }
   };
 
-  const emitRegistration = (payload: RegistrationPayload) => {
-    setConfirmed(payload);
-    onConfirmAvatar?.(payload);
-    window.dispatchEvent(new CustomEvent('duokhata:avatar-selected', { detail: payload }));
-  };
-
-  const handleConfirmCustom = () => {
-    if (!result) return;
-    const { conversion } = result;
-    emitRegistration({
-      kind: 'custom',
-      preset: conversion.manifest.preset,
-      grid_size: conversion.manifest.grid_size,
-      palette_id: conversion.manifest.palette_id,
-      native_1x_png: conversion.native_1x_png,
-      manifest: conversion.manifest,
-      telemetry: conversion.telemetry,
-      badge,
-    });
-  };
-
-  const handleConfirmPredefined = (avatar: PredefinedAvatar) => {
-    emitRegistration({
-      kind: 'predefined',
-      avatar_id: avatar.id,
-      name: avatar.name,
-      grid_size: avatar.grid_size,
-      palette: avatar.palette,
-      asset_url: avatar.asset_url,
-      badge,
-    });
-  };
-
   return (
-    <DirectionProvider direction={copy.dir}>
-      <div
-        dir={copy.dir}
-        lang={copy.lang}
-        className="flex min-h-dvh flex-col bg-[var(--surface-cream)] text-[var(--ink-midnight)]"
-      >
-        <StudioHeader
-          copy={copy}
-          locale={locale}
-          onLocaleChange={setLocale}
-          apiMode={apiMode}
-          onApiModeChange={handleModeChange}
-          health={health}
-          healthError={healthError}
-          healthLoading={healthLoading}
-          onRetryHealth={() => setHealthTick((n) => n + 1)}
-        />
+    <div className="flex min-h-dvh flex-col bg-[var(--surface-cream)] text-[var(--ink-midnight)]">
+      <StudioHeader
+        copy={copy}
+        apiMode={apiMode}
+        onApiModeChange={handleModeChange}
+        health={health}
+        healthError={healthError}
+        healthLoading={healthLoading}
+        onRetryHealth={() => setHealthTick((n) => n + 1)}
+      />
 
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-6">
-          {confirmed && (
-            <RegistrationReceipt
-              copy={copy}
-              payload={confirmed}
-              onReset={() => setConfirmed(null)}
-            />
-          )}
-
-          <Tabs.Root
-            value={activeTab}
-            onValueChange={(value) => {
-              if (value === 'convert' || value === 'gallery') {
-                setActiveTab(value);
-              }
-            }}
-            className="flex flex-col gap-5"
-          >
-            <Tabs.List className="grid grid-cols-2 border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] sm:inline-grid sm:w-fit">
-              <Tabs.Tab
-                value="convert"
-                className={cn(
-                  'min-h-12 px-4 text-sm font-bold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
-                  activeTab === 'convert'
-                    ? 'bg-[var(--ink-midnight)] text-[var(--surface-cream)]'
-                    : 'text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
-                )}
-              >
-                {copy.tabConvert}
-              </Tabs.Tab>
-              <Tabs.Tab
-                value="gallery"
-                className={cn(
-                  'min-h-12 border-s-2 border-[var(--ink-midnight)] px-4 text-sm font-bold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
-                  activeTab === 'gallery'
-                    ? 'bg-[var(--ink-midnight)] text-[var(--surface-cream)]'
-                    : 'text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
-                )}
-              >
-                {copy.tabGallery}
-              </Tabs.Tab>
-            </Tabs.List>
-
-            <Tabs.Panel value="convert" className="outline-none">
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
-                <section
-                  aria-label="Conversion controls"
-                  className="space-y-4 border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] p-4 sm:p-5"
-                >
-                  <PhotoDropzone
-                    copy={copy}
-                    file={file}
-                    fileDimensions={fileDimensions}
-                    fileError={fileError}
-                    onSelectFile={handleSelectFile}
-                    onClearFile={handleClearFile}
-                  />
-                  <ConvertControls
-                    copy={copy}
-                    params={params}
-                    palettes={palettes}
-                    health={health}
-                    apiMode={apiMode}
-                    hasFile={Boolean(file)}
-                    isConverting={isConverting}
-                    onPresetChange={handlePresetChange}
-                    onParamsChange={handleParamsChange}
-                    onPaletteChange={handlePaletteChange}
-                    onConvert={handleConvert}
-                  />
-                </section>
-
-                <PixelStage
-                  copy={copy}
-                  apiMode={apiMode}
-                  originalUrl={originalUrl}
-                  result={result}
-                  invalidated={invalidated}
-                  isConverting={isConverting}
-                  error={convertError}
-                  zoom={zoom}
-                  matte={matte}
-                  badge={badge}
-                  onZoomChange={setZoom}
-                  onMatteChange={setMatte}
-                  onBadgeChange={setBadge}
-                  onRetry={handleConvert}
-                  onOpenGallery={() => setActiveTab('gallery')}
-                  onSwitchToMock={() => handleModeChange('mock')}
-                  onConfirmCustom={handleConfirmCustom}
-                />
-              </div>
-            </Tabs.Panel>
-
-            <Tabs.Panel value="gallery" className="outline-none">
-              <AvatarGallery
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-3 px-3 py-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+          <div className="min-w-0 space-y-3">
+            <section
+              aria-label="Source image upload"
+              className="border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] p-3 sm:p-4"
+            >
+              <PhotoDropzone
                 copy={copy}
-                apiMode={apiMode}
-                avatars={avatars}
-                loading={galleryLoading}
-                error={galleryError}
-                selectedId={selectedAvatarId}
-                badge={badge}
-                onSelectId={setSelectedAvatarId}
-                onBadgeChange={setBadge}
-                onRetry={() => setGalleryTick((n) => n + 1)}
-                onSwitchToConvert={() => setActiveTab('convert')}
-                onSwitchToMock={() => handleModeChange('mock')}
-                onConfirmPredefined={handleConfirmPredefined}
+                file={file}
+                fileDimensions={fileDimensions}
+                fileError={fileError}
+                onSelectFile={handleSelectFile}
+                onClearFile={handleClearFile}
               />
-            </Tabs.Panel>
-          </Tabs.Root>
-        </main>
-      </div>
-    </DirectionProvider>
+            </section>
+
+            <PixelStage
+              copy={copy}
+              apiMode={apiMode}
+              originalUrl={originalUrl}
+              fileDimensions={fileDimensions}
+              framing={params.framing}
+              result={result}
+              invalidated={invalidated}
+              isConverting={isConverting}
+              error={convertError}
+              zoom={zoom}
+              matte={matte}
+              badge={badge}
+              onZoomChange={setZoom}
+              onMatteChange={setMatte}
+              onBadgeChange={setBadge}
+              onRetry={handleConvert}
+              onSwitchToMock={() => handleModeChange('mock')}
+            />
+          </div>
+
+          <section
+            aria-label="Conversion controls"
+            className="border-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)] p-4"
+          >
+            <ConvertControls
+              copy={copy}
+              params={params}
+              palettes={palettes}
+              health={health}
+              apiMode={apiMode}
+              hasFile={Boolean(file)}
+              gridError={gridError}
+              isConverting={isConverting}
+              onPresetChange={handlePresetChange}
+              onParamsChange={handleParamsChange}
+              onPaletteChange={handlePaletteChange}
+              onGridErrorChange={setGridError}
+              onConvert={handleConvert}
+            />
+          </section>
+        </div>
+      </main>
+    </div>
   );
 }

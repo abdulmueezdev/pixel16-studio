@@ -1,11 +1,9 @@
 import { cn } from '../lib/cn';
 import type { CopyBundle } from '../lib/i18n';
-import type { ApiMode, HealthResponse, LocaleId } from '../lib/types';
+import type { ApiMode, HealthResponse } from '../lib/types';
 
 interface StudioHeaderProps {
   copy: CopyBundle;
-  locale: LocaleId;
-  onLocaleChange: (locale: LocaleId) => void;
   apiMode: ApiMode;
   onApiModeChange: (mode: ApiMode) => void;
   health: HealthResponse | null;
@@ -14,16 +12,8 @@ interface StudioHeaderProps {
   onRetryHealth: () => void;
 }
 
-const LOCALE_OPTIONS: { id: LocaleId; label: string; lang: string }[] = [
-  { id: 'en', label: 'EN', lang: 'en' },
-  { id: 'ur-Latn', label: 'Roman', lang: 'ur-Latn' },
-  { id: 'ur', label: 'اردو', lang: 'ur' },
-];
-
 export function StudioHeader({
   copy,
-  locale,
-  onLocaleChange,
   apiMode,
   onApiModeChange,
   health,
@@ -33,13 +23,13 @@ export function StudioHeader({
 }: StudioHeaderProps) {
   return (
     <header className="border-b-2 border-[var(--ink-midnight)] bg-[var(--surface-cream)]">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <div
-            className="flex size-11 shrink-0 items-center justify-center border-2 border-[var(--ink-midnight)] bg-[var(--ink-midnight)]"
+            className="flex size-9 shrink-0 items-center justify-center border-2 border-[var(--ink-midnight)] bg-[var(--ink-midnight)]"
             aria-hidden="true"
           >
-            <svg viewBox="0 0 16 16" className="pixel-art size-7" aria-hidden="true">
+            <svg viewBox="0 0 16 16" className="pixel-art size-6" aria-hidden="true">
               <rect x="7" y="1" width="2" height="2" fill="#F7F3EA" />
               <rect x="5" y="3" width="6" height="2" fill="#D58935" />
               <rect x="4" y="5" width="8" height="6" fill="#F7BF45" />
@@ -49,57 +39,30 @@ export function StudioHeader({
             </svg>
           </div>
           <div className="min-w-0">
-            <h1 className="text-balance text-xl font-bold leading-tight text-[var(--ink-midnight)] sm:text-2xl">
+            <h1 className="truncate text-balance text-lg font-bold leading-tight text-[var(--ink-midnight)] sm:text-xl">
               {copy.appTitle}
             </h1>
-            <p className="text-pretty text-sm text-[var(--ink-muted)]">
+            <p className="hidden text-pretty text-xs text-[var(--ink-muted)] sm:block">
               {copy.appSubtitle}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <div
-            className="inline-flex border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)]"
+            className="inline-flex gap-1.5"
             role="group"
-            aria-label="Language"
-          >
-            {LOCALE_OPTIONS.map((opt) => {
-              const active = locale === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  lang={opt.lang}
-                  aria-pressed={active}
-                  onClick={() => onLocaleChange(opt.id)}
-                  className={cn(
-                    'min-h-11 min-w-11 px-2.5 text-sm font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
-                    active
-                      ? 'bg-[var(--ink-midnight)] text-[var(--surface-cream)]'
-                      : 'text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
-                  )}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div
-            className="inline-flex border-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)]"
-            role="group"
-            aria-label="API mode"
+            aria-label="Service mode"
           >
             <button
               type="button"
               aria-pressed={apiMode === 'mock'}
               onClick={() => onApiModeChange('mock')}
               className={cn(
-                'min-h-11 px-3 text-sm font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
+                'min-h-11 min-w-11 border-2 border-[var(--ink-midnight)] px-3 text-sm font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
                 apiMode === 'mock'
                   ? 'bg-[var(--accent-gold)] text-[var(--ink-midnight)]'
-                  : 'text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
+                  : 'bg-[var(--surface-linen)] text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
               )}
             >
               {copy.modeMock}
@@ -109,10 +72,10 @@ export function StudioHeader({
               aria-pressed={apiMode === 'live'}
               onClick={() => onApiModeChange('live')}
               className={cn(
-                'min-h-11 px-3 text-sm font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
+                'min-h-11 min-w-11 border-2 border-[var(--ink-midnight)] px-3 text-sm font-semibold focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink-midnight)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-cream)]',
                 apiMode === 'live'
                   ? 'bg-[var(--ink-midnight)] text-[var(--surface-cream)]'
-                  : 'text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
+                  : 'bg-[var(--surface-linen)] text-[var(--ink-midnight)] hover:bg-[var(--accent-gold-soft)]',
               )}
             >
               {copy.modeLive}
@@ -143,7 +106,7 @@ export function StudioHeader({
           aria-live="polite"
           className="border-t-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] px-4 py-2 text-xs text-[var(--ink-muted)] sm:px-6"
         >
-          <div className="mx-auto w-full max-w-6xl">Checking /api/v1/health...</div>
+          <div className="mx-auto w-full max-w-6xl">{copy.healthChecking}</div>
         </div>
       )}
 
@@ -155,10 +118,7 @@ export function StudioHeader({
           <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="text-sm text-[var(--status-error)]">
               <strong className="font-bold">{copy.healthUnavailable}:</strong>{' '}
-              <span>{copy.offlineBanner}</span>{' '}
-              <span className="font-pixel-badge text-xs text-[var(--ink-muted)]">
-                ({healthError})
-              </span>
+              <span>{copy.offlineBanner}</span>
             </div>
             <div className="flex flex-wrap gap-2">
               <button
@@ -183,9 +143,9 @@ export function StudioHeader({
       {apiMode === 'live' && !healthLoading && !healthError && health && (
         <div
           role="status"
-          className="border-t-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] px-4 py-1.5 sm:px-6"
+          className="border-t-2 border-[var(--ink-midnight)] bg-[var(--surface-linen)] px-3 py-1 sm:px-6"
         >
-          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 text-xs font-semibold">
+          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-1.5 text-[11px] font-semibold sm:text-xs">
             <span
               data-testid="health-status"
               className="font-pixel-badge border-2 border-[var(--status-pass)] bg-[var(--status-pass)] px-2 py-0.5 font-bold text-[var(--surface-cream)]"

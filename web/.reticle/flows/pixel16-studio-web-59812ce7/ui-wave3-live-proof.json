@@ -1,0 +1,345 @@
+{
+  "version": 2,
+  "name": "ui-wave3-live-proof",
+  "projectId": "pixel16-studio-web-59812ce7",
+  "createdAt": 1798499000000,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Mock",
+        "within": [
+          "group"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/StudioHeader.tsx",
+        "line": 58
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "text",
+            "contains": "MOCK MODE"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "tablist"
+            },
+            "absent": true
+          }
+        ]
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Live",
+        "within": [
+          "group"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/App.tsx",
+        "line": 225
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "text",
+            "contains": "Service ready"
+          },
+          {
+            "kind": "text",
+            "contains": "Face crop: On"
+          },
+          {
+            "kind": "text",
+            "contains": "Cutout: On"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "palette-option-pixel16"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "palette-option-medieval"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "palette-option-darkfantasy"
+            }
+          },
+          {
+            "kind": "console",
+            "level": "error",
+            "absent": true
+          }
+        ]
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Choose PNG or JPEG",
+        "within": [
+          "region"
+        ]
+      },
+      "args": {
+        "path": "/home/alucard/projects/pixel16-studio-ui/web/tests/fixtures/live-portrait.png"
+      },
+      "action": "upload",
+      "source": {
+        "file": "src/components/PhotoDropzone.tsx",
+        "line": 56
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "text",
+            "contains": "Image ready."
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Convert to 16-Bit"
+            },
+            "state": "enabled"
+          }
+        ]
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "theme-option-medieval"
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/ConvertControls.tsx",
+        "line": 147
+      },
+      "expect": {
+        "kind": "element",
+        "query": {
+          "testid": "theme-option-medieval"
+        },
+        "state": "pressed"
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "scale-option-3"
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/ConvertControls.tsx",
+        "line": 349
+      },
+      "expect": {
+        "kind": "element",
+        "query": {
+          "testid": "scale-option-3"
+        },
+        "state": "pressed"
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "custom-grid-width"
+      },
+      "args": {
+        "value": "96"
+      },
+      "action": "fill",
+      "source": {
+        "file": "src/components/GridTilePicker.tsx",
+        "line": 246
+      },
+      "expect": {
+        "kind": "text",
+        "contains": "96×48 = 4,608"
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "custom-grid-height"
+      },
+      "args": {
+        "value": "64"
+      },
+      "action": "fill",
+      "source": {
+        "file": "src/components/GridTilePicker.tsx",
+        "line": 246
+      },
+      "expect": {
+        "kind": "text",
+        "contains": "96×64 = 6,144"
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Convert to 16-Bit",
+        "within": [
+          "region"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/StageOutputDetails.tsx",
+        "line": 142
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "urlContains": "/api/v1/convert",
+            "status": 200
+          },
+          {
+            "kind": "text",
+            "contains": "Zero-Mixel PASS"
+          },
+          {
+            "kind": "text",
+            "contains": "Binary Alpha PASS"
+          },
+          {
+            "kind": "text",
+            "contains": "3x Scaled PNG"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "avatar-circle-preview"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "telemetry-subject"
+            }
+          },
+          {
+            "kind": "console",
+            "level": "error",
+            "absent": true
+          }
+        ]
+      },
+      "timeoutMs": 30000,
+      "page": "/",
+      "writes": true
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Scene Banner",
+        "within": [
+          "group",
+          "region"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/PixelStage.tsx",
+        "line": 244
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "text",
+            "contains": "32 (24-32)"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "palette-option-pixel16"
+            },
+            "state": "pressed"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "framing-option-contain"
+            },
+            "state": "pressed"
+          },
+          {
+            "kind": "console",
+            "level": "error",
+            "absent": true
+          }
+        ]
+      },
+      "page": "/"
+    }
+  ],
+  "startPath": "/",
+  "startLang": "en",
+  "intent": "Wave 3 converter-only live proof: single view with no tab bar, v2.1.0 health and 4 palettes, Medieval Era theme + custom 96x64 + scale 3x HTTP 200 with Zero-Mixel/Binary Alpha PASS, circle preview, 3x export, subject chip, and Scene Banner Fit reset.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "author": {
+    "agent": "antigravity"
+  },
+  "intentId": "flow:ui-wave3-live-proof"
+}
