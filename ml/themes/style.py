@@ -13,9 +13,14 @@ GRIDS = {"bust": (64, 64), "body": (128, 256)}
 def prompt_for(theme, role, kind):
     pose = "front-facing bust" if kind == "bust" else "full-body figure"
     name = "dark fantasy" if theme == "darkfantasy" else "medieval"
+    palette = (
+        "deep crimson, obsidian, bone, tarnished silver, old gold accents"
+        if theme == "darkfantasy"
+        else "warm earthy ochre, terracotta, olive, leather, brass, dark plum outlines"
+    )
     return (
-        f"uniform light gray background, single centered {pose}, "
-        f"{name} {role}, flat 2D pixel art, crisp outline, cel shading"
+        f"{palette}, single centered {pose}, {name} {role}, "
+        "2D pixel art, cel shading, solid contrasting backdrop"
     )
 
 

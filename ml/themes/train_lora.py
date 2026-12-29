@@ -18,6 +18,11 @@ def recipe(theme):
     return json.loads((Path(__file__).parent / "lora" / f"{theme}.json").read_text())
 
 
+def _training_dtype(torch):
+    # Turing can report emulated BF16 support. Native BF16 starts at Ampere.
+    return torch.bfloat16 if torch.cuda.get_device_capability()[0] >= 8 else torch.float16
+
+
 def train(theme, bank, base, manifest, output, execute=False):
     cfg = recipe(theme)
     if bank.name == "training.json":
@@ -54,7 +59,7 @@ def train(theme, bank, base, manifest, output, execute=False):
     cache = output / "latents"
     cache.mkdir()
     torch.manual_seed(2026)
-    dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+    dtype = _training_dtype(torch)
     pipe = StableDiffusionXLPipeline.from_pretrained(
         str(base),
         local_files_only=True,

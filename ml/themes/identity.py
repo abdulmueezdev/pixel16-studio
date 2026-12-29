@@ -103,7 +103,7 @@ def centered_components(mask, stats):
     return keep[labels]
 
 
-def remove_key(image, theme, *, segment=None, stats=None):
+def remove_key(image, theme, *, segment=None, stats=None, bust=False):
     """Segment once. Only a degenerate model mask permits a border estimate."""
     if theme not in KEYS:
         raise ValueError("invalid theme")
@@ -118,6 +118,9 @@ def remove_key(image, theme, *, segment=None, stats=None):
     if stats["fallback"]:
         matte = border_fallback(rgb)
     matte = centered_components(matte, stats)
+    if bust:
+        # Restore enclosed clothing and face pixels before RGB cleanup.
+        matte = ndimage.binary_fill_holes(matte)
     stats["coverage"] = float(matte.mean())
     if not 0.05 <= stats["coverage"] <= 0.95:
         raise ValueError("foreground area")

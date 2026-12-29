@@ -89,7 +89,7 @@ def face_counter(paths):
 
 def curate(frame, theme, kind, stats, *, segment=None):
     """Keep shape heuristics for review without vetoing a valid cleaned matte."""
-    sprite = remove_key(frame, theme, segment=segment, stats=stats)
+    sprite = remove_key(frame, theme, segment=segment, stats=stats, bust=kind == "bust")
     x, y, right, bottom = sprite.getbbox()
     stats["ratio"] = (bottom - y) / (right - x)
     try:

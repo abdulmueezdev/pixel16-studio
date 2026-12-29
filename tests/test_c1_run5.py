@@ -8,7 +8,7 @@ from ml.c1_artifacts import downloads
 from ml.c1_scope import selected_stages
 from ml.forge import full_body, mannequin
 from ml.prepare_smoke_sources import canny_edges
-from ml.themes.exemplars import template
+from ml.themes.exemplars import curate, template
 from ml.themes.identity import KEYS, remove_key
 from ml.themes.style import GRIDS, prompt_for, snap, training_canvas
 
@@ -95,7 +95,12 @@ def test_c1_snap_idempotent_zero_mixel(kind):
 @pytest.mark.parametrize("theme", ["medieval", "darkfantasy"])
 def test_c1_style_prompt(theme):
     prompt = prompt_for(theme, "archer", "body")
-    assert prompt.startswith("uniform light gray background,")
+    lead = {
+        "medieval": "warm earthy ochre, terracotta, olive, leather, brass, dark plum outlines",
+        "darkfantasy": "deep crimson, obsidian, bone, tarnished silver, old gold accents",
+    }
+    assert prompt.startswith(lead[theme])
+    assert "gray" not in prompt and "solid contrasting backdrop" in prompt
     assert "magenta" not in prompt and "green" not in prompt
     assert "single centered full-body figure" in prompt and "archer" in prompt
     assert "no " not in prompt and "#" not in prompt
@@ -163,3 +168,32 @@ def test_c1_component_threshold(monkeypatch):
     assert np.array_equal(centered_components(mask, {}), mask)
     monkeypatch.setenv("C1_MIN_COMPONENT_FRAC", "0.8")
     assert profile()["C1_MIN_COMPONENT_FRAC"] == 0.20
+
+
+@pytest.mark.parametrize(
+    "capability, expected", [((7, 5), "fp16"), ((8, 0), "bf16"), ((8, 9), "bf16")]
+)
+def test_lora_native_precision(capability, expected):
+    from unittest.mock import Mock
+
+    from ml.themes.train_lora import _training_dtype
+
+    torch = Mock(spec=["cuda", "float16", "bfloat16"], float16="fp16", bfloat16="bf16")
+    torch.cuda = Mock(spec=["get_device_capability"])
+    torch.cuda.get_device_capability.return_value = capability
+    assert _training_dtype(torch) == expected
+
+
+def test_c1_restore_only_enclosed_bust_pixels():
+    frame = Image.new("RGB", (100, 100), "white")
+    frame.paste("#98122c", (15, 15, 85, 85))
+    mask = np.zeros((100, 100), dtype=bool)
+    mask[15:85, 15:85] = True
+    mask[40:60, 40:60] = False
+    mask[70:, 40:60] = False
+    for kind in ("bust", "body"):
+        sprite = curate(frame, "darkfantasy", kind, {}, segment=lambda rgb: mask)
+        assert sprite.getpixel((50, 75))[3] == 0
+        assert sprite.getpixel((50, 50)) == (
+            (152, 18, 44, 255) if kind == "bust" else (0, 0, 0, 0)
+        )

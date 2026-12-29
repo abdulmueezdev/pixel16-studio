@@ -334,7 +334,7 @@ def test_c1_fail_fast(tmp_path, monkeypatch, reason):
     monkeypatch.setenv("C1_RAW_PER_THEME", "82")
 
     def generate(*args, prompt, seed):
-        assert "uniform light gray background" in prompt and "#" not in prompt
+        assert "solid contrasting backdrop" in prompt and "#" not in prompt
         image = Image.new("RGB", (32, 32), "#E0E0E0")
         if reason == "blob_crop":
             image.paste("#141919", (11, 11, 21, 21))

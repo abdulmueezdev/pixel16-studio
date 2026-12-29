@@ -107,3 +107,52 @@ def test_c1_isnet_pin(tmp_path, monkeypatch):
         remote_weights.isnet_pin()
     with pytest.raises(ValueError, match="unapproved"):
         remote_weights._stream_verified(url, tmp_path / ISNET, "0" * 64, size)
+
+
+@pytest.mark.skipif(not (MODELS / ISNET).is_file(), reason="needs pinned CPU IS-Net")
+@pytest.mark.parametrize("theme", ["medieval", "darkfantasy"])
+@pytest.mark.parametrize("kind", ["bust", "body"])
+def test_c1_palette_cutout(theme, kind):
+    """Exercise the real matte and canvas with synthetic prompt-color fixtures."""
+    from PIL import ImageDraw
+
+    from ml.themes.style import prompt_for
+
+    colors = {
+        "ochre": "#ca8b28",
+        "terracotta": "#b8482d",
+        "olive": "#72702b",
+        "plum": "#37182c",
+        "crimson": "#98122c",
+        "gold": "#c59335",
+        "bone": "#e9d7ab",
+        "obsidian": "#221a32",
+    }
+    prompt = prompt_for(theme, "knight", kind)
+    helm, cloak, trim, ink = [color for name, color in colors.items() if name in prompt]
+    frame = Image.new("RGB", (256, 256), "white")
+    draw = ImageDraw.Draw(frame)
+    body = kind == "body"
+    neck = 96 if body else 145
+    waist = 172 if body else 221
+    if body:
+        for x in (88, 137):
+            draw.rectangle((x, 160, x + 31, 225), ink)
+    draw.rounded_rectangle((54, neck - 28, 202, waist), 24, cloak, outline=ink, width=6)
+    draw.rectangle((112, neck, 144, waist - 7), trim, outline=ink, width=3)
+    radius = 36 if body else 62
+    draw.ellipse((128 - radius, 25, 128 + radius, neck + 5), helm, outline=ink, width=6)
+    draw.rectangle((132 - radius, neck // 2, 124 + radius, neck // 2 + 12), ink)
+    stats = {}
+    sprite = curate(frame, theme, kind, stats)
+    assert not stats["fallback"]
+    assert np.asarray(sprite)[45 : waist - 5, 120:136, 3].all()
+    foreground = (np.asarray(frame) != 255).any(axis=-1)
+    retained = (np.asarray(sprite)[foreground, 3] == 255).mean()
+    print(theme, kind, f"IS-Net retained {retained:.2%}")
+    assert retained >= 0.95
+    canvas = np.asarray(training_canvas(snap(sprite, kind), theme))
+    subject = canvas[(canvas != 224).any(axis=-1)]
+    colorful = (np.ptp(subject, axis=1) > 40).mean()
+    print(theme, kind, f"colorful foreground {colorful:.1%}")
+    assert colorful > 0.5
