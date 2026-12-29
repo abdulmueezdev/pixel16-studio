@@ -1,4 +1,4 @@
-"""Native-grid C1 training art and opaque chroma composites."""
+"""Native-grid C1 training art and neutral training composites."""
 
 import numpy as np
 from PIL import Image, ImageOps
@@ -6,17 +6,15 @@ from PIL import Image, ImageOps
 from engine.color import ADAPTIVE, nearest, oklab, project
 from engine.export import verify
 from engine.spatial import collapse
-from ml.themes.identity import KEYS
 
 GRIDS = {"bust": (64, 64), "body": (128, 256)}
 
 
 def prompt_for(theme, role, kind):
-    field = {"medieval": "magenta", "darkfantasy": "green"}[theme]
     pose = "front-facing bust" if kind == "bust" else "full-body figure"
     name = "dark fantasy" if theme == "darkfantasy" else "medieval"
     return (
-        f"uniform flat solid bright {field} background, single centered {pose}, "
+        f"uniform light gray background, single centered {pose}, "
         f"{name} {role}, flat 2D pixel art, crisp outline, cel shading"
     )
 
@@ -63,7 +61,12 @@ def training_canvas(native, theme):
     scaled = native.resize((4 * w, 4 * h), Image.Resampling.NEAREST)
     table = [color[:3] for _, color in native.getcolors(33) or [] if color[3]]
     verify(np.asarray(native), np.asarray(scaled), table, 32, h, w, 4)
-    canvas = Image.new("RGB", (1024, 1024), KEYS[theme])
+    if (w, h) == GRIDS["bust"]:
+        # The export verifier supports 4x and 3x integer passes.
+        bust = scaled.resize((12 * w, 12 * h), Image.Resampling.NEAREST)
+        verify(np.asarray(scaled), np.asarray(bust), table, 32, 4 * h, 4 * w, 3)
+        scaled = bust
+    canvas = Image.new("RGB", (1024, 1024), "#E0E0E0")
     canvas.paste(
         scaled, ((1024 - scaled.width) // 2, (1024 - scaled.height) // 2), scaled
     )

@@ -39,10 +39,15 @@ def figure_height():
     )
 
 
+def min_component_fraction():
+    return max(0.10, min(0.20, float(os.getenv("C1_MIN_COMPONENT_FRAC", ".15"))))
+
+
 def profile():
     return {
         **scope(),
         "C1_STAGES": ",".join(selected_stages()),
         "C1_FIGURE_HEIGHT_FRAC": figure_height() / 1024,
+        "C1_MIN_COMPONENT_FRAC": min_component_fraction(),
         "C1_CHROMA_DE": 0.12,
     }

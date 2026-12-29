@@ -92,12 +92,11 @@ def test_c1_snap_idempotent_zero_mixel(kind):
     assert set(np.unique(np.asarray(native)[..., 3])) == {0, 255}
 
 
-@pytest.mark.parametrize(
-    ("theme", "field"), [("medieval", "magenta"), ("darkfantasy", "green")]
-)
-def test_c1_style_prompt(theme, field):
+@pytest.mark.parametrize("theme", ["medieval", "darkfantasy"])
+def test_c1_style_prompt(theme):
     prompt = prompt_for(theme, "archer", "body")
-    assert prompt.startswith(f"uniform flat solid bright {field} background,")
+    assert prompt.startswith("uniform light gray background,")
+    assert "magenta" not in prompt and "green" not in prompt
     assert "single centered full-body figure" in prompt and "archer" in prompt
     assert "no " not in prompt and "#" not in prompt
     import re
@@ -126,3 +125,41 @@ def test_c1_aborted_download_inventory():
         ],
     }
     assert set(downloads(report)) == {"medieval/raw/2026.png", "medieval/rejects.json"}
+
+
+@pytest.mark.parametrize("theme", ["medieval", "darkfantasy"])
+@pytest.mark.parametrize(("kind", "scale"), [("bust", 12), ("body", 4)])
+def test_c1_neutral_canvas_and_scale(theme, kind, scale):
+    native = Image.new("RGBA", GRIDS[kind], "#193049")
+    native.putpixel((7, 11), (106, 82, 43, 255))
+    canvas = training_canvas(native, theme)
+    gray = (224, 224, 224)
+    expected = Image.new("RGB", (1024, 1024), gray)
+    w, h = native.width * scale, native.height * scale
+    expected.paste(
+        native.convert("RGB").resize((w, h), Image.Resampling.NEAREST),
+        ((1024 - w) // 2, (1024 - h) // 2),
+    )
+    assert canvas.tobytes() == expected.tobytes()
+
+
+def test_c1_component_threshold(monkeypatch):
+    from ml.c1_scope import profile
+    from ml.themes.identity import centered_components
+
+    monkeypatch.delenv("C1_RAW_PER_THEME", raising=False)
+    monkeypatch.delenv("C1_MIN_COMPONENT_FRAC", raising=False)
+    assert profile()["C1_RAW_PER_THEME"] == 130
+    assert profile()["C1_MIN_COMPONENT_FRAC"] == 0.15
+    mask = np.zeros((100, 100), bool)
+    mask[20:70, 10:40] = True
+    mask[20:70, 60:88] = True
+    assert np.array_equal(centered_components(mask, {}), mask)
+    mask[20, 10] = False
+    with pytest.raises(ValueError, match="blob_crop"):
+        centered_components(mask, {})
+    monkeypatch.setenv("C1_MIN_COMPONENT_FRAC", "0.05")
+    assert profile()["C1_MIN_COMPONENT_FRAC"] == 0.10
+    assert np.array_equal(centered_components(mask, {}), mask)
+    monkeypatch.setenv("C1_MIN_COMPONENT_FRAC", "0.8")
+    assert profile()["C1_MIN_COMPONENT_FRAC"] == 0.20

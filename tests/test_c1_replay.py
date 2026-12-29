@@ -86,7 +86,7 @@ def test_c1_degenerate_fallback(coverage):
 
 def test_c1_disconnected_central_parts_retained():
     mask = np.zeros((100, 100))
-    mask[15:85, 20:40] = mask[15:85, 60:80] = 1
+    mask[10:90, 20:40] = mask[10:90, 60:80] = 1
     sprite = remove_key(
         Image.new("RGB", (100, 100)), "medieval", segment=lambda rgb: mask
     )

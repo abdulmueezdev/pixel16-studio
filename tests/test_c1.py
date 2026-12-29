@@ -83,7 +83,7 @@ def test_hardware_retry_only_on_503(monkeypatch, error):
 
 @pytest.mark.parametrize("theme", tuple(PALETTES))
 def test_batch_filters_and_contact(tmp_path, theme):
-    width = 30 if theme == "medieval" else 15
+    width = 30 if theme == "medieval" else 18
 
     def generate(source, edges, prompt, seed):
         image = Image.new("RGB", (100, 100), KEYS[theme])
@@ -177,7 +177,7 @@ def test_c1_sequence_and_caps(tmp_path, monkeypatch, fail_stage):
         # Synthetic pixels and embeddings exercise the real curation and bank writer.
         def generate(source, edges, prompt, seed):
             image = Image.new("RGB", (100, 100), KEYS[theme])
-            width = 30 if theme == "medieval" else 15
+            width = 30 if theme == "medieval" else 18
             if "front-facing bust" in prompt:
                 image.paste((seed, 95, 30), (14, 10, 86, 90))
                 return image
@@ -329,15 +329,16 @@ def test_adaptive_matte():
         assert min(x0, y0, 100 - x1, 100 - y1) >= 8
 
 
-def test_c1_fail_fast(tmp_path, monkeypatch):
+@pytest.mark.parametrize("reason", ["foreground area", "blob_crop"])
+def test_c1_fail_fast(tmp_path, monkeypatch, reason):
     monkeypatch.setenv("C1_RAW_PER_THEME", "82")
 
     def generate(*args, prompt, seed):
-        assert (
-            "uniform flat solid bright magenta background" in prompt
-            and "#" not in prompt
-        )
-        return Image.new("RGB", (32, 32), "pink")
+        assert "uniform light gray background" in prompt and "#" not in prompt
+        image = Image.new("RGB", (32, 32), "#E0E0E0")
+        if reason == "blob_crop":
+            image.paste("#141919", (11, 11, 21, 21))
+        return image
 
     plan = {
         "theme_id": "medieval",
@@ -356,9 +357,7 @@ def test_c1_fail_fast(tmp_path, monkeypatch):
             None,
         )
     assert len(list((out / "raw").glob("*.png"))) == 3
-    assert json.loads((out / "rejects.json").read_text())["rejected"] == {
-        "foreground area": 3
-    }
+    assert json.loads((out / "rejects.json").read_text())["rejected"] == {reason: 3}
     assert (out / "exemplar_contact_medieval.png").is_file()
 
 

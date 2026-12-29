@@ -10,6 +10,7 @@ from scipy import ndimage
 
 from engine.color import oklab
 from engine.weights import MODELS
+from ml.c1_scope import min_component_fraction
 from ml.prepare_smoke_sources import canny_edges
 
 SCALES = {
@@ -95,6 +96,10 @@ def centered_components(mask, stats):
             substantial & (overlaps < 0.10 * sizes) & (np.arange(count + 1) != primary)
         )
     stats["removed"] = int(count - keep.sum())
+    largest = int(sizes[keep].max(initial=0))
+    stats["largest_component_fraction"] = largest / mask.size
+    if largest and stats["largest_component_fraction"] < min_component_fraction():
+        raise ValueError("blob_crop")
     return keep[labels]
 
 
