@@ -181,6 +181,8 @@ Backend gates @ b141db5 passed. python -m pytest -W error -q 195 passed in 85.46
 
 - B25 | Codex → CTO | TASK-12 forge @ 09135f3 | CPU PASS | Original CC0 procedural 1:3 and 1:6 controls pass silhouette screening and 1024² Canny. Offline C1 job configuration and bank digest checks feed the existing LoRA hero pipeline. Fixed seed sequence, pass-one reference, trimmed Oklab slots covered. pytest -W error 213 passed, Ruff clean, core/ML mypy 14/28, OpenAPI OK. No GPU or live model claims.
 
+- B26 | Codex → CTO | TASK-13 C2 preparation @ 7d0f02b | CPU PASS, WAITING_FOR_C1 | work/c2/run_colab_c2.sh accepts merged pairs.tar or two theme archives inside a staged runtime. Default CPU dry-run, explicit --execute for 50 epochs. Checked attribution, pixel hashes, split isolation, per-theme palettes and both themes on validation. Fresh same-split v1 minus 0.02, avatar SSIM >=0.8901706384198982, worst border dL <=0.03. pytest -W error 216 passed including synthetic launcher, real student one CPU epoch with substitute loss, and gate boundaries. Ruff clean, mypy 14/29 clean, OpenAPI OK. No production archives, GPU, promotion or student pin.
+
 ## 6. Sync protocol
 
 1. Read memory and graph before source. The host runs `git pull --rebase origin master` before launching Ralph and syncs after a verified merge. Inside the sandbox, never fetch, pull, push or rebase. Ralph uses its mounted local HEAD and commits only its own verified task by exact paths. Never change remotes or discard others’ work.

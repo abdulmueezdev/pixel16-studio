@@ -41,6 +41,7 @@ class NAFBlock(nn.Module):
             raise ValueError("NAF hidden width must be even")
         self.norm1 = LayerNorm2d(channels)
         self.conv1 = nn.Conv2d(channels, hidden, 1)
+        self.pad = nn.ReplicationPad2d(1)
         self.dwconv = nn.Conv2d(hidden, hidden, 3, padding=0, groups=hidden)
         self.sca = nn.Conv2d(hidden // 2, hidden // 2, 1)
         self.conv3 = nn.Conv2d(hidden // 2, channels, 1)
@@ -56,7 +57,7 @@ class NAFBlock(nn.Module):
         return left * right
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        y = self.dwconv(F.pad(self.conv1(self.norm1(x)), (1, 1, 1, 1), mode="replicate"))
+        y = self.dwconv(self.pad(self.conv1(self.norm1(x))))
         y = self.simple_gate(y)
         y = y * self.sca(F.adaptive_avg_pool2d(y, 1))
         x = x + self.beta * self.conv3(y)
@@ -111,6 +112,7 @@ class NAFNetSmall(nn.Module):
         nn.init.normal_(self.theme_embedding.weight, std=0.02)
         with torch.no_grad():
             self.theme_embedding.weight[THEMES["none"]].zero_()
+        self.pad = nn.ReplicationPad2d(1)
         self.intro = nn.Conv2d(3, width, 3, padding=0)
         channels = [width * (2**level) for level in range(4)]
         self.encoder = nn.ModuleList(
@@ -218,7 +220,7 @@ class NAFNetSmall(nn.Module):
         theme_ids = self._theme_ids(theme_id, image.shape[0], image.device)
         theme_condition = self.theme_embedding(theme_ids)
         theme_condition = theme_condition.masked_fill((theme_ids == THEMES["none"])[:, None], 0)
-        x = self.intro(F.pad(image, (1, 1, 1, 1), mode="replicate"))
+        x = self.intro(self.pad(image))
         skips = []
         for level, block in enumerate(self.encoder):
             x = self.film[level](block(x), condition, theme_condition)
@@ -230,9 +232,9 @@ class NAFNetSmall(nn.Module):
             zip(self.upsample, self.up, self.decoder)
         ):
             level = len(self.up) - index - 1
-            x = up(F.pad(upsample(x), (1, 1, 1, 1), mode="replicate")) + skips[level]
+            x = up(self.pad(upsample(x))) + skips[level]
             x = self.film[level](block(x), condition, theme_condition)
-        delta = self.rgb_head(F.pad(self.output_norm(x), (1, 1, 1, 1), mode="replicate"))
+        delta = self.rgb_head(self.pad(self.output_norm(x)))
         result = torch.clamp(image + delta, 0.0, 1.0)
         return result[..., :original_h, :original_w]
 
