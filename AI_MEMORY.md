@@ -144,6 +144,35 @@ Format `ID | from → to | module | state | request or result | proof / ref`. Re
 
 - B20 | Codex → Antigravity | TASK-12 joint integration | LOCAL ONLY · latency gate red | c87c2a2 + 4fee012 includes Wave 3 B19. Contract 2.1.0 unchanged, A15 and A16 reflected in docs. 195 pytest -W error, Ruff, mypy core 14 / ML 22, OpenAPI and CPU metadata preflight passed. TypeScript, ESLint, build, Vitest 30/30 and Playwright 3/3 passed. Live 66 conversions and three-way palette parity passed. Avatar/icon/scene p95 8786.34/22.66/1263.84 ms, avatar and scene over budget. Graphify updated once, history scan clean. Stashes 958c098 and d602a41 superseded and retained, proof in .agent/logs/LOG.md. No GPU, promotion or push. Publish held pending user instruction.
 
+- B21 | Codex → CTO | TASK-13 D11 @ local master b141db5 | ENVIRONMENT · latency and RSS gates red | Both revisions thermal-throttled on AC. No evidence that the new framing or grade explains the smoke slowdown. No code changes, GPU, power setting changes or push.
+
+Intel Core i7-10610U, 8 logical CPUs. lscpu nominal 1800 MHz, range 400–4900 MHz, initial scaling 67%. CPU0 powersave / balance_performance, initial scaling_cur_freq 3299977 kHz. AC online 1, BAT0 Not charging. Initial thermal zones in °C by index, acpitz 0–6 [62, 25, 44, 45, 23, 46, 0], pch_cannonlake 61, INT3400 Thermal 20, SEN1 44.05, SEN2 45.05, B0D4 82.05, iwlwifi_1 33, x86_pkg_temp 82. Initial CPU0 package/core throttle counters 1372955/761971.
+
+Both runs used the same models and decoder, OPENBLAS_NUM_THREADS=1 and OMP_NUM_THREADS=1, isolated loopback servers, tests/api_smoke.py with 2 warmups and 20 serial measurements per preset. Matched all 66 request hashes and fields across trees. Rejected the first pair on ports 18731/18732 because another pytest began 28.68 s before B finished. A p95 5404.40/16.85/905.80 ms at 3076→1560 MHz, B 6957.62/22.43/1075.67 ms at 2300→1300 MHz. Waited for pytest exit and 90 s cooldown after cooling adjustment. No test process detected at repeat launch. Process checks were pre-run only. AC and governor stayed unchanged. Servers stopped and detached worktree removed.
+
+| Repeat | CPU0 MHz before → after | Median MHz avatar / icon / scene | Avatar p95 ms | Icon p95 ms | Scene p95 ms | Peak RSS KiB |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| A2 9df5a09 port 18733 | 1499 → 1604 | 895 / 1900 / 1370 | 6778.64 | 19.07 | 970.89 | 1357708 |
+| B2 b141db5 port 18734 | 1900 → 1800 | 800 / 1300 / 1601 | 6754.97 | 23.51 | 999.44 | 1384236 |
+| Gate | | | ≤2500 FAIL | ≤60 PASS | ≤600 FAIL | +26528 FAIL |
+
+CPU0 MHz medians use 0.5 s samples plus completion readings during measured requests. Avatar completion medians were 1100 MHz on both. Package reached 100°C on both. Package/core throttle counts increased 39692/20097 and 45417/25607 respectively. Sustained full frequency was unavailable. Avatar p95 changed −0.35%, scene +2.94% with lower scene median latency (783.20 → 668.83 ms). Icon ran at lower clocks on B. RSS growth is a separate unresolved gate.
+
+Exclusive perf_counter stage p95 in ms, nearest rank 19/20. Frame excludes inference and conversion. Project excludes grade. Export includes remaining conversion work such as SSIM, verification and PNGs. Stage quantiles do not sum to request p95.
+
+| Run | Decode | YuNet | IS-Net | Frame | Grade | Collapse | Project | Export |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A2 avatar | 8.068 | 85.926 | 6556.966 | 1.710 | 0.014 | 163.618 | 30.181 | 21.911 |
+| B2 avatar | 9.452 | 85.750 | 6567.418 | 1.735 | 0.013 | 143.706 | 25.982 | 22.892 |
+| A2 icon | 3.119 | 0 | 0 | 0.261 | 0.006 | 5.780 | 4.579 | 2.567 |
+| B2 icon | 3.498 | 0 | 0 | 0.325 | 0.005 | 7.960 | 6.508 | 4.117 |
+| A2 scene | 9.332 | 0 | 0 | 35.311 | 0.011 | 385.850 | 277.421 | 268.263 |
+| B2 scene | 8.794 | 0 | 0 | 38.144 | 0.012 | 382.519 | 275.239 | 293.555 |
+
+One YuNet and IS-Net call per avatar, neither on icon or scene. Smoke never entered the face recenter path or medieval Sobel mask. These timings apply to default smoke inputs only. The code-fix branch and its PNG comparison did not trigger. Raw local captures in work/d11/{A,B,A2,B2}.json.
+
+Backend gates @ b141db5 passed. python -m pytest -W error -q 195 passed in 85.46 s, Ruff clean, mypy core 14 and ML 22 files clean, openapi-spec-validator contracts/api_contract.json OK.
+
 ## 6. Sync protocol
 
 1. Read memory and graph before source. The host runs `git pull --rebase origin master` before launching Ralph and syncs after a verified merge. Inside the sandbox, never fetch, pull, push or rebase. Ralph uses its mounted local HEAD and commits only its own verified task by exact paths. Never change remotes or discard others’ work.
