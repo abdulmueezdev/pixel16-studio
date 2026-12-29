@@ -10,6 +10,7 @@ from pathlib import Path
 from PIL import Image
 
 from ml.teachers import sha256_file
+from ml.themes.clearance import screen
 
 THEMES = {"medieval", "darkfantasy"}
 CURATION_CHECKS = {
@@ -37,6 +38,7 @@ def _asset(root: Path, value: object) -> Path:
 
 def validate_sprite_record(record: dict, root: str | Path) -> dict:
     """Validate one sprite's source license, model evidence, review, and digest."""
+    screen(record)
     required = {
         "id", "file", "theme_id", "source_id", "source_url", "license_url",
         "attribution", "license", "sha256", "model", "model_source_url",

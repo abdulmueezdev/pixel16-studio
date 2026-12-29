@@ -30,7 +30,6 @@ from ml.gen_pairs import (
     validate_source_geometry,
     validate_source_row,
 )
-from ml.lpips_factory import write_cleanroom_lpips_bundle
 from ml.remote_weights import HF_PREFIX, validate_remote_manifest
 
 OI_CSV_URL = "https://storage.googleapis.com/openimages/2018_04/validation/validation-images-with-rotation.csv"
@@ -155,7 +154,7 @@ def canny_edges(image: Image.Image) -> Image.Image:
     if has_transparency:
         edges |= _canny_single(alpha, low_ratio=0.12, high_ratio=0.30)
     out = np.where(edges[..., None], 255, 0).astype(np.uint8)
-    return Image.fromarray(np.repeat(out, 3, axis=2), mode="RGB")
+    return Image.fromarray(np.repeat(out, 3, axis=2))
 
 
 def _crop_fit(image: Image.Image, target_w: int, target_h: int) -> Image.Image:
@@ -906,8 +905,6 @@ def prepare_smoke_bundle(
             "teacher_config": "manifests/teacher_config.json",
             "dinov2_bundle": "models/dinov2-small",
             "dinov2_manifest": "manifests/dinov2_small.manifest.json",
-            "lpips_bundle": "lpips/lpips_cleanroom.pt",
-            "lpips_manifest": "lpips/lpips_cleanroom.manifest.json",
             "min_pairs": 500,
             "max_pairs": 900,
             "max_attempts": 1200,
@@ -954,8 +951,6 @@ def prepare_smoke_bundle(
             "teacher_config": "manifests/teacher_config.json",
             "dinov2_bundle": "models/dinov2-small",
             "dinov2_manifest": "manifests/dinov2_small.manifest.json",
-            "lpips_bundle": "lpips/lpips_cleanroom.pt",
-            "lpips_manifest": "lpips/lpips_cleanroom.manifest.json",
             "min_pairs": 120,
             "max_pairs": 200,
             "max_attempts": 280,
@@ -992,8 +987,6 @@ def prepare_smoke_bundle(
             "teacher_config": "manifests/teacher_config.json",
             "dinov2_bundle": "models/dinov2-small",
             "dinov2_manifest": "manifests/dinov2_small.manifest.json",
-            "lpips_bundle": "lpips/lpips_cleanroom.pt",
-            "lpips_manifest": "lpips/lpips_cleanroom.manifest.json",
             "min_pairs": 30,
             "max_pairs": 50,
             "max_attempts": 75,
@@ -1015,7 +1008,6 @@ def prepare_smoke_bundle(
     (root / "sources.jsonl").write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in ordered))
     print(f"[{scale}] querying pinned Hugging Face commit trees (no large downloads) ...", flush=True)
     _build_hf_manifests(root, strength=strength, adapter_conditioning_scale=adapter_scale)
-    write_cleanroom_lpips_bundle(root / "lpips/lpips_cleanroom.pt", root / "lpips/lpips_cleanroom.manifest.json")
 
     config_text = json.dumps(config, indent=2, sort_keys=True) + "\n"
     (root / config_name).write_text(config_text)
@@ -1033,7 +1025,7 @@ def prepare_smoke_bundle(
             for key in ("image", "control_image"):
                 item = root / row[key]
                 archive.add(item, arcname=row[key])
-        for subdir in ("manifests", "lpips"):
+        for subdir in ("manifests",):
             for item in sorted((root / subdir).rglob("*")):
                 if item.is_file():
                     archive.add(item, arcname=item.relative_to(root).as_posix())

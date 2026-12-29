@@ -5,8 +5,34 @@
   "adapter": "canny-t2i-adapter",
   "base_exemplars": "CC0-1.0",
   "rank": 16,
-  "alpha": 16,
-  "target_modules": ["to_q", "to_k", "to_v", "to_out.0"],
+  "alpha": 8,
+  "target_modules": [
+    "to_q",
+    "to_k",
+    "to_v",
+    "to_out.0"
+  ],
   "prompt_style": "warm medieval chibi, original subject, readable pixel clusters",
-  "device_policy": "cpu-dry-run-only"
+  "device_policy": "cpu-dry-run-only",
+  "training_base": "stabilityai/stable-diffusion-xl-base-1.0",
+  "optimizer": "AdamW8bit",
+  "lr": 0.0001,
+  "schedule": "cosine",
+  "warmup": 0.05,
+  "min_snr": 5.0,
+  "noise_offset": 0.05,
+  "caption_dropout": 0.1,
+  "steps": 750,
+  "checkpoints": [
+    450,
+    600,
+    750
+  ],
+  "unet_only": true,
+  "cache_latents": "disk",
+  "hardware": [
+    "L4",
+    "T4"
+  ],
+  "trigger": "hrthpx"
 }

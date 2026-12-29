@@ -20,9 +20,10 @@ import torch
 from PIL import Image
 from torch.utils.data import Dataset
 
-from engine.color import brand, project
+from engine.color import brand, oklab, project
 from engine.spatial import SSIM_FLOORS, ssim
 from ml.losses import (
+    DinoPatchDistance,
     LPIPSFeatureDistance,
     PatchDiscriminator,
     distillation_loss,
@@ -30,6 +31,7 @@ from ml.losses import (
     straight_through_palette,
 )
 from ml.model import PRESETS, THEMES, NAFNetSmall
+from ml.themes.identity import border_delta
 
 ALLOWED_LICENSES = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0"}
 ALLOWED_LPIPS_FACTORIES: frozenset[str] = frozenset({
@@ -249,7 +251,7 @@ def _palette_accuracy(prediction: torch.Tensor, target: torch.Tensor, alpha: tor
 
 
 @torch.inference_mode()
-def evaluate(model, dataset: PairTarDataset, lpips, device: torch.device, palette: torch.Tensor):
+def evaluate(model, dataset: PairTarDataset, dino, device: torch.device, palette: torch.Tensor):
     if model is not None:
         model.eval()
     values: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
@@ -279,11 +281,13 @@ def evaluate(model, dataset: PairTarDataset, lpips, device: torch.device, palett
                 row["input"][:3], reference, row["preset"], row["theme_id"]
             )
             metric_tensor = torch.from_numpy(projected.astype(np.float32)).permute(2, 0, 1).unsqueeze(0).to(device)
-        lpips_score = float(lpips(metric_tensor, truth.float()).item())
+        lightness = oklab(metric_tensor[0].permute(1, 2, 0).cpu().numpy())[..., 0]
+        values[row["preset"]]["border_dL"].append(border_delta(lightness))
+        dino_score = float(dino(metric_tensor, truth.float()).item())
         palette_score = _palette_accuracy(metric_tensor, truth.float(), alpha, palette)
-        if not all(math.isfinite(score) for score in (lpips_score, ssim_score, palette_score)):
+        if not all(math.isfinite(score) for score in (dino_score, ssim_score, palette_score)):
             raise ValueError("Non-finite validation metric")
-        values[row["preset"]]["lpips"].append(lpips_score)
+        values[row["preset"]]["dino"].append(dino_score)
         values[row["preset"]]["ssim"].append(ssim_score)
         values[row["preset"]]["palette_accuracy"].append(palette_score)
     missing = set(PRESETS) - set(values)
@@ -292,13 +296,14 @@ def evaluate(model, dataset: PairTarDataset, lpips, device: torch.device, palett
     by_preset = {}
     for preset in PRESETS:
         scores = {name: float(np.mean(items)) for name, items in values[preset].items()}
+        scores["border_pass"] = max(values[preset]["border_dL"]) <= 0.03
         scores["ssim_floor"] = SSIM_FLOORS[preset]
         scores["structural_pass"] = scores["ssim"] >= SSIM_FLOORS[preset]
         by_preset[preset] = scores
     return {
         "by_preset": by_preset,
         "structural_gate_pass": all(scores["structural_pass"] for scores in by_preset.values()),
-        "lpips": float(np.mean([scores["lpips"] for scores in by_preset.values()])),
+        "dino": float(np.mean([scores["dino"] for scores in by_preset.values()])),
         "ssim": float(np.mean([scores["ssim"] for scores in by_preset.values()])),
         "palette_accuracy": float(np.mean([scores["palette_accuracy"] for scores in by_preset.values()])),
     }
@@ -343,7 +348,7 @@ def train(
     *,
     model: torch.nn.Module,
     discriminator: PatchDiscriminator,
-    lpips,
+    dino,
     device: torch.device,
     epochs: int,
     batch_size: int,
@@ -367,7 +372,7 @@ def train(
             raise ValueError(f"identity-group overlap between train and validation: {sorted(overlap)[:3]}")
         model.to(device)
         discriminator.to(device)
-        lpips.to(device)
+        dino.to(device)
         autocast, amp_dtype = _autocast(device)
         scaler = torch.amp.GradScaler(
             "cuda", enabled=device.type == "cuda" and amp_dtype is torch.float16
@@ -418,15 +423,16 @@ def train(
                         _, target_histogram = straight_through_palette(target_rgb.detach(), palette)
                     optimizer.zero_grad(set_to_none=True)
                     discriminator_optimizer.zero_grad(set_to_none=True)
-                    with autocast:
-                        prediction = (
-                            model(source_rgb, preset_batch)
-                            if all(theme == "none" for theme in theme_batch)
-                            else model(source_rgb, preset_batch, theme_batch)
-                        )
-                        d_loss = patchgan_discriminator_loss(discriminator, prediction, target_rgb)
-                    scaler.scale(d_loss).backward()
-                    scaler.step(discriminator_optimizer)
+                    if epoch-1 >= 10:
+                        with autocast:
+                            prediction = (
+                                model(source_rgb, preset_batch)
+                                if all(theme == "none" for theme in theme_batch)
+                                else model(source_rgb, preset_batch, theme_batch)
+                            )
+                            d_loss = patchgan_discriminator_loss(discriminator, prediction, target_rgb)
+                        scaler.scale(d_loss).backward()
+                        scaler.step(discriminator_optimizer)
                     optimizer.zero_grad(set_to_none=True)
                     for parameter in discriminator.parameters():
                         parameter.requires_grad_(False)
@@ -439,7 +445,7 @@ def train(
                         terms = distillation_loss(
                             prediction,
                             target_rgb,
-                            lpips=lpips,
+                            dino=dino, epoch=epoch-1,
                             discriminator=discriminator,
                             palette=palette,
                             target_histogram=target_histogram,
@@ -454,7 +460,7 @@ def train(
             print(f"[train] epoch={epoch}/{epochs} step={step}", flush=True)
             if epoch % 5 == 0 or epoch == epochs:
                 directory.mkdir(parents=True, exist_ok=True)
-                eval_metrics = evaluate(model, validation, lpips, device, palette)
+                eval_metrics = evaluate(model, validation, dino, device, palette)
                 avatar_m = eval_metrics["by_preset"]["avatar"]
                 scene_m = eval_metrics["by_preset"]["scene"]
                 photo_gate = bool(avatar_m["structural_pass"] and scene_m["structural_pass"])
@@ -464,7 +470,7 @@ def train(
                     float(avatar_m["palette_accuracy"])
                     + 0.5 * float(eval_metrics["palette_accuracy"])
                     + float(eval_metrics["ssim"])
-                    - 5.0 * float(eval_metrics["lpips"]),
+                    - 5.0 * float(eval_metrics["dino"]),
                 )
                 payload = {
                     "epoch": epoch,
@@ -486,15 +492,15 @@ def train(
                     torch.save(payload, directory / "student-best.pt")
                 print(
                     f"[train] epoch={epoch}/{epochs} step={step} "
-                    f"val_ssim={eval_metrics['ssim']:.4f} val_lpips={eval_metrics['lpips']:.5f} "
+                    f"val_ssim={eval_metrics['ssim']:.4f} val_dino={eval_metrics['dino']:.5f} "
                     f"val_pal={eval_metrics['palette_accuracy']:.4f} "
                     f"gate={eval_metrics['structural_gate_pass']} best_epoch={best_epoch}",
                     flush=True,
                 )
         if best_state is not None:
             model.load_state_dict({k: v.to(device) for k, v in best_state.items()})
-        metrics = best_metrics if best_metrics is not None else evaluate(model, validation, lpips, device, palette)
-        v1_reference = evaluate(None, validation, lpips, device, palette)
+        metrics = best_metrics if best_metrics is not None else evaluate(model, validation, dino, device, palette)
+        v1_reference = evaluate(None, validation, dino, device, palette)
     palette_gate = _palette_promotion_gate(metrics, v1_reference)
     print(
         "[promotion] palette_accuracy "
@@ -517,8 +523,8 @@ def train(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", required=True)
-    parser.add_argument("--lpips-bundle", required=True)
-    parser.add_argument("--lpips-manifest", required=True)
+    parser.add_argument("--dino-bundle", required=True)
+    parser.add_argument("--dino-manifest", required=True)
     parser.add_argument("--checkpoint-dir", required=True, help="Drive or mounted output directory")
     parser.add_argument("--epochs", type=int, default=50)
     parser.add_argument("--batch-size", type=int, default=16)
@@ -532,8 +538,10 @@ def main() -> None:
         checkpoint = torch.load(args.resume, map_location=device, weights_only=True)
         model.load_state_dict(checkpoint["model"])
         discriminator.load_state_dict(checkpoint["discriminator"])
-    lpips = load_lpips(args.lpips_bundle, args.lpips_manifest, device)
-    print(json.dumps(train(args.dataset, model=model, discriminator=discriminator, lpips=lpips,
+    from ml.gen_pairs import DINOv2IdentityFloor
+
+    dino = DinoPatchDistance(DINOv2IdentityFloor(args.dino_bundle, args.dino_manifest, str(device)).model)
+    print(json.dumps(train(args.dataset, model=model, discriminator=discriminator, dino=dino,
                            device=device, epochs=args.epochs, batch_size=args.batch_size,
                            checkpoint_dir=args.checkpoint_dir, resume_checkpoint=checkpoint), sort_keys=True))
 

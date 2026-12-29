@@ -16,7 +16,7 @@ from torch import nn
 from engine.color import brand
 from ml.export_onnx import export_model
 from ml.gen_pairs import _split_for, _verify_source, generate_pairs
-from ml.losses import LPIPSFeatureDistance, PatchDiscriminator, distillation_loss
+from ml.losses import DinoPatchDistance, PatchDiscriminator, distillation_loss, weights
 from ml.model import LayerNorm2d, NAFNetSmall, parameter_count
 from ml.preflight import preflight
 from ml.train_student import (
@@ -29,15 +29,29 @@ from ml.train_student import (
 )
 
 
-class TinyLPIPSFeatures(nn.Module):
+class TinyEncoder(nn.Module):
     def __init__(self):
         super().__init__()
-        self.first = nn.Conv2d(3, 8, 3, padding=1)
-        self.second = nn.Conv2d(8, 8, 3, padding=1)
+        self.projection = nn.Conv2d(3, 8, 14, stride=14)
 
-    def forward(self, image):
-        first = torch.relu(self.first(image))
-        return [first, torch.relu(self.second(torch.nn.functional.avg_pool2d(first, 2)))]
+    def forward(self, pixel_values, output_hidden_states):
+        from types import SimpleNamespace
+
+        assert pixel_values.shape[-2:] == (224, 224) and output_hidden_states
+        patches = self.projection(pixel_values).flatten(2).transpose(1, 2)
+        tokens = torch.cat([patches[:, :1] * 0, patches], 1)
+        return SimpleNamespace(hidden_states=[tokens * i for i in range(13)])
+
+
+def test_frozen_patch_schedule():
+    metric = DinoPatchDistance(TinyEncoder())
+    assert not metric.encoder.training and not any(p.requires_grad for p in metric.parameters())
+    a, b, c = metric.features(torch.rand(1, 3, 32, 32))
+    assert a.shape == (1, 256, 8)
+    torch.testing.assert_close(a / 5, b / 9)
+    torch.testing.assert_close(a / 5, c / 12)
+    assert weights(9)["patchgan"] == 0 and weights(10)["patchgan"] == .03
+    assert [weights(i)["palette"] for i in (14, 15, 50, 51)] == [0, .15, .3, .3]
 
 
 def test_nafnet_small_parameters_and_preset_shapes():
@@ -109,12 +123,12 @@ def test_all_five_loss_terms_backpropagate_finite_gradients():
     prediction = torch.rand(2, 3, 24, 24, requires_grad=True)
     target = torch.rand(2, 3, 24, 24)
     palette = torch.from_numpy(brand().copy()).float() / 255
-    lpips = LPIPSFeatureDistance(TinyLPIPSFeatures(), [torch.ones(8), torch.ones(8)])
+    dino = DinoPatchDistance(TinyEncoder())
     discriminator = PatchDiscriminator(channels=8)
-    terms = distillation_loss(prediction, target, lpips=lpips, discriminator=discriminator,
+    terms = distillation_loss(prediction, target, epoch=50, dino=dino, discriminator=discriminator,
                               palette=palette)
-    assert set(terms) == {"oklab", "lpips", "patchgan", "sobel", "palette", "total"}
-    for name in ("oklab", "lpips", "patchgan", "sobel", "palette"):
+    assert set(terms) == {"oklab", "dino", "patchgan", "ssim", "palette", "total"}
+    for name in ("oklab", "dino", "patchgan", "ssim", "palette"):
         prediction.grad = None
         terms[name].backward(retain_graph=True)
         assert prediction.grad is not None and torch.isfinite(prediction.grad).all(), name
@@ -127,13 +141,13 @@ def test_cpu_one_step_and_fp16_onnx_runtime_parity(tmp_path):
     torch.manual_seed(7)
     model = NAFNetSmall()
     discriminator = PatchDiscriminator(channels=8)
-    lpips = LPIPSFeatureDistance(TinyLPIPSFeatures(), [torch.ones(8), torch.ones(8)])
+    dino = DinoPatchDistance(TinyEncoder())
     palette = torch.from_numpy(brand().copy()).float() / 255
     inputs = torch.rand(1, 3, 16, 24)
     target = torch.rand_like(inputs)
     optimizer = torch.optim.AdamW(model.parameters(), lr=2e-4)
     optimizer.zero_grad(set_to_none=True)
-    loss = distillation_loss(model(inputs, "avatar"), target, lpips=lpips,
+    loss = distillation_loss(model(inputs, "avatar"), target, epoch=50, dino=dino,
                              discriminator=discriminator, palette=palette)["total"]
     loss.backward()
     assert all(parameter.grad is None or torch.isfinite(parameter.grad).all()
@@ -369,12 +383,12 @@ def test_training_loop_reports_real_v1_baseline_and_parity(tmp_path):
             return torch.sigmoid(self.rgb(image))
 
     archive = _write_archive(tmp_path)
-    lpips = LPIPSFeatureDistance(TinyLPIPSFeatures(), [torch.ones(8), torch.ones(8)])
+    dino = DinoPatchDistance(TinyEncoder())
     report = train(
         archive,
         model=TinyStudent(),
         discriminator=PatchDiscriminator(channels=8),
-        lpips=lpips,
+        dino=dino,
         device=torch.device("cpu"),
         epochs=5,
         batch_size=1,
@@ -385,13 +399,13 @@ def test_training_loop_reports_real_v1_baseline_and_parity(tmp_path):
     assert (tmp_path / "checkpoints/student-best.pt").is_file()
     assert set(report["validation"]["by_preset"]) == {"avatar", "icon", "scene"}
     assert set(report["validation"]["by_preset"]["avatar"]) == {
-        "lpips", "ssim", "palette_accuracy", "ssim_floor", "structural_pass"
+        "dino", "ssim", "palette_accuracy", "ssim_floor", "structural_pass", "border_dL", "border_pass"
     }
     v1_ref = report["v1_reference"]
     gate = report["promotion_gate"]
     assert gate["minimum_palette_accuracy"] == v1_ref["palette_accuracy"] - 0.02
     assert gate["pass"] == (report["validation"]["palette_accuracy"] >= gate["minimum_palette_accuracy"])
-    assert v1_ref["lpips"] > 0.0
+    assert v1_ref["dino"] > 0.0
     assert v1_ref["palette_accuracy"] < 1.0
     assert -1.0 <= v1_ref["ssim"] <= 1.0
     assert np.isfinite(v1_ref["ssim"])
@@ -418,10 +432,10 @@ def test_sparse_ssim_and_nonfinite_rejection(tmp_path):
             return torch.full_like(image, float("nan"))
 
     archive = _write_archive(tmp_path, name="nan.tar")
-    lpips = LPIPSFeatureDistance(TinyLPIPSFeatures(), [torch.ones(8), torch.ones(8)])
+    dino = DinoPatchDistance(TinyEncoder())
     palette = torch.from_numpy(brand().copy()).float() / 255
     with PairTarDataset(archive, "validation") as val, pytest.raises(ValueError, match="Non-finite"):
-        evaluate(NaNStudent(), val, lpips, torch.device("cpu"), palette)
+        evaluate(NaNStudent(), val, dino, torch.device("cpu"), palette)
 
 
 def test_pair_tar_dataset_indexes_once_and_reuses_handle(tmp_path, monkeypatch):

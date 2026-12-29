@@ -1,8 +1,4 @@
-"""Five-term pixel-art distillation objective; perceptual features are injected.
-
-No pretrained feature weights are bundled here. Production training must provide a
-license-reviewed LPIPS feature module and manifest. Tests use a tiny test-only module.
-"""
+"""Theme student objective with a frozen, locally verified feature encoder."""
 
 from __future__ import annotations
 
@@ -12,7 +8,57 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-LOSS_WEIGHTS = {"oklab": 12.0, "lpips": 2.0, "patchgan": 0.25, "sobel": 1.5, "palette": 2.0}
+
+class DinoPatchDistance(nn.Module):
+    """Mean patch L1 at zero-based transformer blocks 4, 8 and 11."""
+
+    def __init__(self, encoder: nn.Module):
+        super().__init__()
+        self.encoder = encoder.eval().requires_grad_(False)
+
+    def features(self, rgb):
+        x = F.interpolate(rgb.float(), size=(224, 224), mode="nearest")
+        x = (
+            x - x.new_tensor([0.485, 0.456, 0.406])[None, :, None, None]
+        ) / x.new_tensor([0.229, 0.224, 0.225])[None, :, None, None]
+        states = self.encoder(pixel_values=x, output_hidden_states=True).hidden_states
+        # State zero is the embedding. Remove CLS before comparing patches.
+        return [states[i + 1][:, 1:].float() for i in (4, 8, 11)]
+
+    def forward(self, prediction, target):
+        with torch.no_grad():
+            reference = self.features(target)
+        return torch.stack(
+            [F.l1_loss(a, b) for a, b in zip(self.features(prediction), reference)]
+        ).mean()
+
+
+def weights(epoch):
+    palette = 0.0 if epoch < 15 else 0.15 + 0.15 * min(epoch - 15, 35) / 35
+    return {
+        "oklab": 1.0,
+        "ssim": 0.20,
+        "dino": 0.30,
+        "palette": palette,
+        "patchgan": 0.03 if epoch >= 10 else 0.0,
+    }
+
+
+def lab_ssim_loss(x, y):
+    def mean(z):
+        return F.avg_pool2d(z, 7, 1, 3, count_include_pad=False)
+
+    x, y = x.float(), y.float()
+    a, b = mean(x), mean(y)
+    covariance = mean(x * y) - a * b
+    variance = (mean(x * x + y * y) - a * a - b * b).clamp_min(0)
+    return (
+        1
+        - (
+            ((2 * a * b + 1e-4) / (a * a + b * b + 1e-4))
+            * ((2 * covariance + 9e-4) / (variance + 9e-4))
+        ).mean()
+    )
 
 
 def _srgb_to_linear(x: torch.Tensor) -> torch.Tensor:
@@ -27,17 +73,27 @@ def rgb_to_oklab(rgb: torch.Tensor) -> torch.Tensor:
     if rgb.dtype == torch.float16:
         rgb = rgb.float()
     linear = _srgb_to_linear(rgb).permute(0, 2, 3, 1)
-    lms = linear @ linear.new_tensor(
-        [[0.4122214708, 0.5363325363, 0.0514459929],
-         [0.2119034982, 0.6806995451, 0.1073969566],
-         [0.0883024619, 0.2817188376, 0.6299787005]]
-    ).T
+    lms = (
+        linear
+        @ linear.new_tensor(
+            [
+                [0.4122214708, 0.5363325363, 0.0514459929],
+                [0.2119034982, 0.6806995451, 0.1073969566],
+                [0.0883024619, 0.2817188376, 0.6299787005],
+            ]
+        ).T
+    )
     lms = lms.clamp_min(1e-8).pow(1 / 3)
-    lab = lms @ linear.new_tensor(
-        [[0.2104542553, 0.7936177850, -0.0040720468],
-         [1.9779984951, -2.4285922050, 0.4505937099],
-         [0.0259040371, 0.7827717662, -0.8086757660]]
-    ).T
+    lab = (
+        lms
+        @ linear.new_tensor(
+            [
+                [0.2104542553, 0.7936177850, -0.0040720468],
+                [1.9779984951, -2.4285922050, 0.4505937099],
+                [0.0259040371, 0.7827717662, -0.8086757660],
+            ]
+        ).T
+    )
     return lab.permute(0, 3, 1, 2)
 
 
@@ -52,10 +108,14 @@ class LPIPSFeatureDistance(nn.Module):
     It is frozen by this wrapper. The bundle's provenance is checked by the CLI.
     """
 
-    def __init__(self, feature_net: nn.Module, channel_weights: Sequence[torch.Tensor]) -> None:
+    def __init__(
+        self, feature_net: nn.Module, channel_weights: Sequence[torch.Tensor]
+    ) -> None:
         super().__init__()
         if feature_net is None or not channel_weights:
-            raise ValueError("a cleared LPIPS feature and learned calibration bundle are required")
+            raise ValueError(
+                "a cleared LPIPS feature and learned calibration bundle are required"
+            )
         self.feature_net = feature_net.eval()
         for parameter in self.feature_net.parameters():
             parameter.requires_grad_(False)
@@ -66,18 +126,26 @@ class LPIPSFeatureDistance(nn.Module):
 
     @staticmethod
     def _normalize(features: torch.Tensor) -> torch.Tensor:
-        return features / torch.sqrt(torch.sum(features * features, dim=1, keepdim=True) + 1e-10)
+        return features / torch.sqrt(
+            torch.sum(features * features, dim=1, keepdim=True) + 1e-10
+        )
 
     def forward(self, prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
         pred_features = self.feature_net(prediction)
         with torch.no_grad():
             target_features = self.feature_net(target)
-        if not isinstance(pred_features, (tuple, list)) or len(pred_features) != len(target_features):
+        if not isinstance(pred_features, (tuple, list)) or len(pred_features) != len(
+            target_features
+        ):
             raise ValueError("LPIPS feature net must return matching feature sequences")
         losses = []
         if len(pred_features) != len(self.channel_weights):
-            raise ValueError("LPIPS feature count and learned calibration weights differ")
-        for pred, truth, weights in zip(pred_features, target_features, self.channel_weights):
+            raise ValueError(
+                "LPIPS feature count and learned calibration weights differ"
+            )
+        for pred, truth, weights in zip(
+            pred_features, target_features, self.channel_weights
+        ):
             if pred.shape != truth.shape or pred.ndim != 4:
                 raise ValueError("LPIPS feature maps must be matching BCHW tensors")
             if weights.numel() != pred.shape[1]:
@@ -93,11 +161,14 @@ class PatchDiscriminator(nn.Module):
     def __init__(self, channels: int = 32) -> None:
         super().__init__()
         self.net = nn.Sequential(
-            nn.Conv2d(3, channels, 4, 2, 1), nn.LeakyReLU(0.2, inplace=False),
+            nn.Conv2d(3, channels, 4, 2, 1),
+            nn.LeakyReLU(0.2, inplace=False),
             nn.Conv2d(channels, channels * 2, 4, 2, 1, bias=False),
-            nn.GroupNorm(4, channels * 2), nn.LeakyReLU(0.2, inplace=False),
+            nn.GroupNorm(4, channels * 2),
+            nn.LeakyReLU(0.2, inplace=False),
             nn.Conv2d(channels * 2, channels * 4, 4, 2, 1, bias=False),
-            nn.GroupNorm(8, channels * 4), nn.LeakyReLU(0.2, inplace=False),
+            nn.GroupNorm(8, channels * 4),
+            nn.LeakyReLU(0.2, inplace=False),
             nn.Conv2d(channels * 4, 1, 3, 1, 1),
         )
 
@@ -105,8 +176,10 @@ class PatchDiscriminator(nn.Module):
         return self.net(image)
 
 
-def patchgan_generator_loss(discriminator: nn.Module, prediction: torch.Tensor) -> torch.Tensor:
-    return F.softplus(-discriminator(prediction)).mean()
+def patchgan_generator_loss(
+    discriminator: nn.Module, prediction: torch.Tensor
+) -> torch.Tensor:
+    return -discriminator(prediction).mean()
 
 
 def patchgan_discriminator_loss(
@@ -114,18 +187,7 @@ def patchgan_discriminator_loss(
 ) -> torch.Tensor:
     fake = discriminator(prediction.detach())
     real = discriminator(target)
-    return (F.softplus(fake).mean() + F.softplus(-real).mean()) * 0.5
-
-
-def sobel_l1(prediction: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-    luminance = prediction.new_tensor([0.2126, 0.7152, 0.0722]).view(1, 3, 1, 1)
-    pred = (prediction * luminance).sum(1, keepdim=True)
-    truth = (target * luminance).sum(1, keepdim=True)
-    kx = prediction.new_tensor([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]]).view(1, 1, 3, 3) / 8
-    ky = kx.transpose(-1, -2)
-    return (F.conv2d(pred, kx, padding=1) - F.conv2d(truth, kx, padding=1)).abs().mean() + (
-        F.conv2d(pred, ky, padding=1) - F.conv2d(truth, ky, padding=1)
-    ).abs().mean()
+    return (F.relu(1 + fake).mean() + F.relu(1 - real).mean()) * 0.5
 
 
 def straight_through_palette(
@@ -173,18 +235,27 @@ def distillation_loss(
     prediction: torch.Tensor,
     target: torch.Tensor,
     *,
-    lpips: Callable[[torch.Tensor, torch.Tensor], torch.Tensor],
+    epoch: int,
+    dino: Callable[[torch.Tensor, torch.Tensor], torch.Tensor],
     discriminator: nn.Module,
     palette: torch.Tensor,
     target_histogram: torch.Tensor | None = None,
 ) -> dict[str, torch.Tensor]:
-    """Return five raw terms and the fixed-weight total objective."""
+    coefficients = weights(epoch)
+    x, y = rgb_to_oklab(prediction), rgb_to_oklab(target)
+    zero = prediction.new_zeros(())
     terms = {
-        "oklab": oklab_l1(prediction, target),
-        "lpips": lpips(prediction, target),
-        "patchgan": patchgan_generator_loss(discriminator, prediction),
-        "sobel": sobel_l1(prediction, target),
-        "palette": palette_ste_loss(prediction, target, palette, target_histogram),
+        "oklab": ((x - y).square() + 1e-6).sqrt().mean(),
+        "ssim": lab_ssim_loss(x, y),
+        "dino": dino(prediction, target),
+        "patchgan": patchgan_generator_loss(discriminator, prediction)
+        if coefficients["patchgan"]
+        else zero,
+        "palette": palette_ste_loss(prediction, target, palette, target_histogram)
+        if coefficients["palette"]
+        else zero,
     }
-    terms["total"] = sum((weight * terms[name] for name, weight in LOSS_WEIGHTS.items()), prediction.new_zeros(()))
+    terms["total"] = sum(
+        (weight * terms[name] for name, weight in coefficients.items()), zero
+    )
     return terms

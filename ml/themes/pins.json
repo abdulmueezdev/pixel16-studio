@@ -1,0 +1,77 @@
+{
+  "approved": {
+    "openclip": {
+      "url": "https://huggingface.co/laion/CLIP-ViT-H-14-laion2B-s32B-b79K/resolve/1c2b8495b28150b8a4922ee1c8edee224c284c0c/model.safetensors",
+      "sha256": "036e6e2bd49697511f4f8b8cb5ee465f93025f7a69a145eadeb9a881ace9b18d",
+      "bytes": 3944552236,
+      "license": "MIT",
+      "path": "openclip/model.safetensors"
+    },
+    "ip_adapter": {
+      "url": "https://huggingface.co/h94/IP-Adapter/resolve/018e402774aeeddd60609b4ecdb7e298259dc729/sdxl_models/ip-adapter-plus_sdxl_vit-h.safetensors",
+      "sha256": "3f5062b8400c94b7159665b21ba5c62acdcd7682262743d7f2aefedef00e6581",
+      "bytes": 847517512,
+      "license": "Apache-2.0",
+      "path": "sdxl_models/ip-adapter-plus_sdxl_vit-h.safetensors"
+    },
+    "face": {
+      "url": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+      "path": "face_landmarker.task",
+      "bytes": 3758596,
+      "sha256": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+      "license": "Apache-2.0"
+    },
+    "hair": {
+      "url": "https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite",
+      "path": "hair_segmenter.tflite",
+      "bytes": 781618,
+      "sha256": "2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84",
+      "license": "Apache-2.0"
+    },
+    "selfie": {
+      "url": "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite",
+      "path": "selfie_segmenter.tflite",
+      "bytes": 249537,
+      "sha256": "191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b",
+      "license": "Apache-2.0"
+    }
+  },
+  "denied": {
+    "aa09c22b49ef63474dcde12f26a35b8b8e9b755b716a553aa29e8dbe8d21e0c9": "h94/IP-Adapter/models/ip-adapter-plus-face_sd15.bin",
+    "1c9edc21af6f737dc1d6e0e734190e976cfacf802d6b024b77aa3be922f7569b": "h94/IP-Adapter/models/ip-adapter-plus-face_sd15.safetensors",
+    "50e886d82940b3c5873d80c2b06d8a4b0d0fccec70bc44fd53f16ac3cfd7fc36": "h94/IP-Adapter/sdxl_models/ip-adapter-plus-face_sdxl_vit-h.bin",
+    "677ad8860204f7d0bfba12d29e6c31ded9beefdf3e4bbd102518357d31a292c1": "h94/IP-Adapter/sdxl_models/ip-adapter-plus-face_sdxl_vit-h.safetensors",
+    "5d369c3e49defca663dc50b28b1bb621834d319500b28de6a8de6a6eb319a2de": "h94/IP-Adapter-FaceID/faceid_plusv2.jpg",
+    "6bc4ecb5e0f46a3206ec20a01973b0651c419b964c5b076c7e2d7253eec9aa00": "h94/IP-Adapter-FaceID/faceid_portrait_sd15.jpg",
+    "252fb53e0d018489d9e7f9b9e2001a52ff700e491894011ada7cfb471e0fadf2": "h94/IP-Adapter-FaceID/ip-adapter-faceid-plus_sd15.bin",
+    "3f00341d11e5e7b5aadf63cbdead09ef82eb28669156161cf1bfc2105d4ff1cd": "h94/IP-Adapter-FaceID/ip-adapter-faceid-plus_sd15_lora.safetensors",
+    "26d0d86a1d60d6cc811d3b8862178b461e1eeb651e6fe2b72ba17aa95411e313": "h94/IP-Adapter-FaceID/ip-adapter-faceid-plusv2_sd15.bin",
+    "8abff87a15a049f3e0186c2e82c1c8e77783baf2cfb63f34c412656052eb57b0": "h94/IP-Adapter-FaceID/ip-adapter-faceid-plusv2_sd15_lora.safetensors",
+    "c6945d82b543700cc3ccbb98d363b837e9c596281607857c74b713a876daf5fb": "h94/IP-Adapter-FaceID/ip-adapter-faceid-plusv2_sdxl.bin",
+    "f24b4bb2dad6638a09c00f151cde84991baf374409385bcbab53c1871a30cb7b": "h94/IP-Adapter-FaceID/ip-adapter-faceid-plusv2_sdxl_lora.safetensors",
+    "a48cb4f89ed18e02c6000f65aa9efec452e87eaed4a1bc9fcf4a460c8d0e3bc6": "h94/IP-Adapter-FaceID/ip-adapter-faceid-portrait-v11_sd15.bin",
+    "68570f3c14fe125b00d4abf416af33d8b13bb496f4e55af2eb5d0a6017ee99a4": "h94/IP-Adapter-FaceID/ip-adapter-faceid-portrait_sd15.bin",
+    "5631ce7824cdafd2db37c5e85b985730a95ff59c5b4fc80c2b79b0bee5711512": "h94/IP-Adapter-FaceID/ip-adapter-faceid-portrait_sdxl.bin",
+    "220bb86e205393a3d0411631cb473caddbf35fd371be2905ca9008818170db55": "h94/IP-Adapter-FaceID/ip-adapter-faceid-portrait_sdxl_unnorm.bin",
+    "cd4aa6c124459cfe5a9307f298fcf7580fd6caca5ee82baa3b68ca3beb346847": "h94/IP-Adapter-FaceID/ip-adapter-faceid.jpg",
+    "201344e22e6f55849cf07ca7a6e53d8c3b001327c66cb9710d69fd5da48a8da7": "h94/IP-Adapter-FaceID/ip-adapter-faceid_sd15.bin",
+    "70699f0dbfadd47de1f81d263cf4c86bd4b7271d841304af9b340b3a7f38e86a": "h94/IP-Adapter-FaceID/ip-adapter-faceid_sd15_lora.safetensors",
+    "f455fed24e207c878ec1e0466b34a969d37bab857c5faa4e8d259a0b4ff63d7e": "h94/IP-Adapter-FaceID/ip-adapter-faceid_sdxl.bin",
+    "4fcf93d6e8dc8dd18f5f9e51c8306f369486ed0aa0780ade9961308aff7f0d64": "h94/IP-Adapter-FaceID/ip-adapter-faceid_sdxl_lora.safetensors",
+    "598c4982ab85aa9b38fbb8cff218ad096ffc6bf6bf01cb192f86be9751c81eef": "h94/IP-Adapter-FaceID/sdxl_faceid.jpg",
+    "c8127be9f174101ebdafee9964d856b49b634435cf6daa396d3f593cf0bbbb05": "InstantX/InstantID/ControlNetModel/diffusion_pytorch_model.safetensors",
+    "b02e16d938c007409c19783d494737230fe7eb890ac60b08267f0f46b9f17f6e": "InstantX/InstantID/examples/0.png",
+    "f20e80f08c8efd2ac74ed93070851bea677489643dee8a28912fcd06b56348d2": "InstantX/InstantID/examples/1.png",
+    "59fd297f4b20fcbc51fb100e40bed33a5d27e2b7351576d12f03d34c7608eb88": "InstantX/InstantID/examples/applications.png",
+    "02b3618e36d803784166660520098089a81388e61a93ef8002aa79a5b1c546e1": "InstantX/InstantID/ip-adapter.bin",
+    "529d503fa378bfb3a74e3384ab2064d7269d59f0638324555d22067c31e275bc": "TencentARC/PhotoMaker/photomaker-v1.bin",
+    "14e3c257ae88643412db0f6d239f55132cd5487107ed33944c54339284cbe1e6": "guozinan/PuLID/pulid_flux_v0.9.0.safetensors",
+    "92c41c3af322b02e58e1b32842e4601e08c8f16ec1fe80089dbe957df510f51d": "guozinan/PuLID/pulid_flux_v0.9.1.safetensors",
+    "4cb8ceec1078e0165399b88332ab3c5971619111b8e1730e6bae64144aabae41": "guozinan/PuLID/pulid_v1.1.safetensors",
+    "245d05d8f11cd030d52562282332f912a2d5001b111873a40214163f33ab3f5d": "guozinan/PuLID/pulid_v1.bin",
+    "40c80b93aea10c31de2d282adbe8bbb945611a037ca36e0cd55d3ee7d59fedce": "lllyasviel/control_v11p_sd15_openpose/diffusion_pytorch_model.bin",
+    "65c13c04dc49231f7044373e3f0dbd2f44b01a445c8577ea919cd5ff5fac29a6": "lllyasviel/control_v11p_sd15_openpose/diffusion_pytorch_model.fp16.bin",
+    "b25b1125e870275550b2a7de289056cb3c236c01c293bd5ba883657b1c006e3e": "lllyasviel/control_v11p_sd15_openpose/diffusion_pytorch_model.fp16.safetensors",
+    "46b10abb28f3750aba7eea208e188539f7945d9256de9a248cbb9902f2276988": "lllyasviel/control_v11p_sd15_openpose/diffusion_pytorch_model.safetensors"
+  }
+}

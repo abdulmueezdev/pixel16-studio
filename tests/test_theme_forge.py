@@ -33,7 +33,7 @@ def _record(root: Path, *, source_id: str = "cc0-mannequin") -> dict:
     }
 
 
-def test_exemplar_bank_and_gallery_export_are_provenance_gated(tmp_path):
+def test_exemplar_bank_and_sprite_export_are_provenance_gated(tmp_path):
     record = _record(tmp_path)
     source_manifest = tmp_path / "sources.jsonl"
     source_manifest.write_text(json.dumps(record) + "\n")
@@ -50,15 +50,17 @@ def test_exemplar_bank_and_gallery_export_are_provenance_gated(tmp_path):
     )
     candidate.write_bytes(b"unreviewed replacement")
     with pytest.raises(ValueError, match="candidate digest"):
-        forge_candidate(candidate, bank.parent / "medieval-scout.json", theme_id="medieval")
-    gallery_item = json.loads((output / "gallery-item.json").read_text())
+        forge_candidate(
+            candidate, bank.parent / "medieval-scout.json", theme_id="medieval"
+        )
+    sprite_item = json.loads((output / "sprite-item.json").read_text())
     assert report["status"] == "EXPORT_GATES_PASS"
-    assert gallery_item == {
+    assert sprite_item == {
         "id": "medieval-scout",
         "name": "Medieval Scout",
         "grid_size": "32x32",
         "palette": "Pixel16-Medieval-32",
-        "asset_url": "/assets/predefined-avatars/medieval-scout.png",
+        "file": "medieval-scout.png",
     }
     with Image.open(output / "medieval-scout.png") as sprite:
         assert sprite.size == (32, 32)
@@ -67,7 +69,9 @@ def test_exemplar_bank_and_gallery_export_are_provenance_gated(tmp_path):
 
 def test_exemplar_bank_rejects_game_asset_provenance(tmp_path):
     source_manifest = tmp_path / "sources.jsonl"
-    source_manifest.write_text(json.dumps(_record(tmp_path, source_id="Eastward sprite")) + "\n")
+    source_manifest.write_text(
+        json.dumps(_record(tmp_path, source_id="Eastward sprite")) + "\n"
+    )
     with pytest.raises(ValueError, match="prohibited game or training source"):
         build_exemplar_bank(source_manifest, tmp_path / "bank")
 
@@ -81,3 +85,83 @@ def test_forge_generation_plan_is_original_and_cpu_only(theme_id):
     plan = validate_generation_plan(theme_id, template, config)
     assert plan["theme_id"] == theme_id
     assert plan["lora_config"]["device_policy"] == "cpu-dry-run-only"
+
+
+def test_recipe_clearance(tmp_path):
+    from ml.themes.clearance import PINS, screen, verify_pins
+
+    assert not verify_pins()
+    with pytest.raises(ValueError, match="missing"):
+        verify_pins(tmp_path)
+    for banned in [
+        "plus-face",
+        "FaceID",
+        "PhotoMaker",
+        "PuLID",
+        "InstantID",
+        "OpenPose",
+        "LPC",
+        "ConsiStory",
+        "StoryDiffusion",
+        *PINS["denied"],
+    ]:
+        with pytest.raises(ValueError, match="prohibited"):
+            screen({"alias": [banned]})
+
+
+def test_hero_selection_and_cleanup():
+    from ml.themes.hero import SCALES, best
+    from ml.themes.identity import audit, remove_key
+
+    raw = Image.new("RGB", (16, 16), "#FF00FF")
+    raw.paste("#654321", (2, 2, 14, 14))
+    raw.putpixel((7, 7), (255, 0, 255))
+    raw.putpixel((2, 3), (180, 45, 100))
+    clean = remove_key(raw, "medieval")
+    assert clean.getpixel((0, 0)) == (0, 0, 0, 0)
+    assert clean.getpixel((7, 7)) == (255, 0, 255, 255)
+    assert clean.getpixel((2, 3)) == clean.getpixel((3, 3))
+    colors = {"skin": [0.5], "hair": [0.25]}
+    assert not audit(clean, colors, dict(colors, hair=[0.34]))["pass"]
+    for stage, floor in [("portrait", 0.72), ("body", 0.65)]:
+        assert SCALES[stage]["up"]["block_0"][1] == 0
+        scores = iter([floor - 0.01, floor + 0.03, floor])
+        _, report = best(
+            stage,
+            lambda n: raw,
+            lambda img: (img, colors, None),
+            lambda a, b, scores=scores: next(scores),
+            raw,
+            colors,
+            "medieval",
+            7,
+        )
+        assert report["chosen"] == 8
+        assert [r["pass"] for r in report["attempts"]] == [False, True, True]
+
+
+def test_lora_dry_run(tmp_path):
+    from ml.themes.train_lora import train
+
+    manifest = tmp_path / "rows.jsonl"
+    manifest.write_text(json.dumps(_record(tmp_path)))
+    bank = build_exemplar_bank(manifest, tmp_path / "bank")
+    base = tmp_path / "base"
+    base.mkdir()
+    (base / "test").write_bytes(b"test")
+    proof = tmp_path / "license.json"
+    proof.write_text(
+        json.dumps(
+            {
+                "license": "CreativeML Open RAIL++-M",
+                "use_restrictions_included": True,
+                "repo_id": "stabilityai/stable-diffusion-xl-base-1.0",
+                "files": [
+                    {"path": "test", "sha256": hashlib.sha256(b"test").hexdigest()}
+                ],
+            }
+        )
+    )
+    report = train("medieval", bank, base, proof, tmp_path / "output")
+    assert not report["gpu_allocated"] and not (tmp_path / "output").exists()
+    assert report["config"]["checkpoints"] == [450, 600, 750]

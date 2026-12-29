@@ -8,6 +8,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from ml.themes.clearance import screen
+
 
 def sha256_file(path: str | Path) -> str:
     digest = hashlib.sha256()
@@ -24,6 +26,7 @@ def verify_artifact_manifest(path: str | Path, expected_license: str) -> dict:
     if not path.is_file() or not manifest_path.is_file():
         raise ValueError(f"missing local artifact or license manifest: {path}")
     manifest = json.loads(manifest_path.read_text())
+    screen(manifest)
     required = {"artifact", "source_url", "revision", "sha256", "license"}
     if not required.issubset(manifest) or manifest["license"] != expected_license:
         raise ValueError(f"unapproved license metadata for {path}")
@@ -39,6 +42,7 @@ def verify_artifact_manifest(path: str | Path, expected_license: str) -> dict:
 def verify_directory_manifest(directory: str | Path, manifest_path: str | Path, expected_license: str) -> dict:
     directory = Path(directory).resolve()
     manifest = json.loads(Path(manifest_path).read_text())
+    screen(manifest)
     files = manifest.get("files")
     if manifest.get("license") != expected_license or not isinstance(files, list) or not files:
         raise ValueError(f"invalid provenance manifest for local model directory: {directory}")
@@ -77,6 +81,7 @@ class SDXLLightningAdapterTeacher:
         adapter_kind: str,
         dtype: str = "float16",
         device: str = "cuda",
+        defer_placement: bool = False,
         strength: float = 0.40,
         adapter_conditioning_scale: float = 0.80,
     ) -> None:
@@ -124,7 +129,7 @@ class SDXLLightningAdapterTeacher:
         unet = UNet2DConditionModel.from_config(base_unet_config)
         # Load UNet weights on CPU before casting to avoid transient GPU VRAM spikes.
         unet.load_state_dict(load_file(str(unet_checkpoint), device="cpu"), strict=True)
-        unet = unet.to(device=device, dtype=torch_dtype)
+        unet = unet.to(dtype=torch_dtype)
         self.pipeline = StableDiffusionXLAdapterPipeline.from_pretrained(
             str(base_dir),
             unet=unet,
@@ -132,10 +137,17 @@ class SDXLLightningAdapterTeacher:
             torch_dtype=torch_dtype,
             variant=base_variant,
             local_files_only=True,
-        ).to(device)
-        # Upcast SDXL VAE under fp16 (T4 fallback) to prevent black/NaN decodes.
-        if dtype == "float16":
-            self.pipeline.vae.to(dtype=torch.float32)
+        )
+        from diffusers.models.attention_processor import AttnProcessor2_0
+
+        self.pipeline.unet.set_attn_processor(AttnProcessor2_0())
+        self.pipeline.vae.to(dtype=torch.float32)
+        self.pipeline.vae.enable_tiling()
+        if not defer_placement:
+            if device.startswith("cuda") and torch.cuda.get_device_capability()[0] < 8:
+                self.pipeline.enable_model_cpu_offload()
+            else:
+                self.pipeline.to(device)
         self.pipeline.scheduler = EulerDiscreteScheduler.from_config(
             self.pipeline.scheduler.config, timestep_spacing="trailing"
         )
@@ -230,9 +242,11 @@ class SDXLLightningAdapterTeacher:
                 guidance_scale=0.0,
                 adapter_conditioning_scale=self.adapter_conditioning_scale,
                 generator=generator,
+                output_type="latent",
                 height=source.height,
                 width=source.width,
-            ).images[0]
+            ).images
+            image = decode_latents(self.pipeline, image)
         if image.size != source.size:
             raise ValueError(
                 f"teacher output size {image.size} does not match expected {source.size}"
@@ -240,7 +254,18 @@ class SDXLLightningAdapterTeacher:
         return image.convert("RGBA")
 
 
-def load_teacher(config: dict, root: str | Path | None = None) -> SDXLLightningAdapterTeacher:
+def decode_latents(pipe, latents):
+    """Keep the official decoder and its inputs in FP32 for both teacher precisions."""
+    import torch
+
+    with torch.inference_mode():
+        decoded = pipe.vae.decode(latents.float() / pipe.vae.config.scaling_factor).sample
+        if not torch.isfinite(decoded).all():
+            raise ValueError("non-finite teacher output")
+        return pipe.image_processor.postprocess(decoded, output_type="pil")[0]
+
+
+def load_teacher(config: dict, root: str | Path | None = None, *, defer_placement=False) -> SDXLLightningAdapterTeacher:
     """Create the supported local teacher from a JSON config object."""
     if config.get("kind") != "sdxl-lightning-4step-t2i-adapter":
         raise ValueError("unsupported teacher kind")
@@ -258,6 +283,7 @@ def load_teacher(config: dict, root: str | Path | None = None) -> SDXLLightningA
         adapter_license_manifest=local_path("adapter_license_manifest"),
         adapter_kind=config["adapter_kind"],
         dtype=config.get("dtype", "float16"),
+        defer_placement=defer_placement,
         device=config.get("device", "cuda"),
         strength=float(config.get("strength", 0.40)),
         adapter_conditioning_scale=float(config.get("adapter_conditioning_scale", 0.80)),

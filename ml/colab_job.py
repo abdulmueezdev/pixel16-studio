@@ -109,11 +109,11 @@ def main() -> None:
 
     from ml.export_onnx import export_model
     from ml.gen_pairs import DINOv2IdentityFloor, generate_pairs
-    from ml.losses import PatchDiscriminator
+    from ml.losses import DinoPatchDistance, PatchDiscriminator
     from ml.model import NAFNetSmall
     from ml.remote_weights import ensure_job_weights
     from ml.teachers import load_teacher
-    from ml.train_student import load_lpips, train, verify_lpips_bundle
+    from ml.train_student import train
 
     config_path = Path("/content/m6/config.json")
     config = json.loads(config_path.read_text())
@@ -124,7 +124,6 @@ def main() -> None:
 
     print("[colab] stage 1/5: verifying/downloading pinned weights", flush=True)
     ensure_job_weights(config, config_path.parent)
-    verify_lpips_bundle(local_path(config["lpips_bundle"]), local_path(config["lpips_manifest"]))
     teacher_config_path = local_path(config["teacher_config"])
     teacher_config = json.loads(teacher_config_path.read_text())
     if (
@@ -154,6 +153,7 @@ def main() -> None:
         seed=config.get("seed", 2026),
     )
     print(f"[colab] pairs done: {json.dumps(pair_report, sort_keys=True)}", flush=True)
+    dino = DinoPatchDistance(identity.model)
     del teacher, identity
     gc.collect()
     if torch.cuda.is_available():
@@ -167,13 +167,12 @@ def main() -> None:
         resume_checkpoint = torch.load(local_path(config["resume"]), map_location=device, weights_only=True)
         model.load_state_dict(resume_checkpoint["model"])
         discriminator.load_state_dict(resume_checkpoint["discriminator"])
-    lpips = load_lpips(local_path(config["lpips_bundle"]), local_path(config["lpips_manifest"]), device)
     batch_size = int(config.get("batch_size", 16))
     if torch.cuda.is_available() and torch.cuda.get_device_capability(0)[0] < 8:
         batch_size = min(batch_size, int(config.get("t4_batch_size", 8)))
     print(f"[colab] stage 3/5: training NAFNet-Small student (batch_size={batch_size})", flush=True)
     training_report = train(
-        dataset, model=model, discriminator=discriminator, lpips=lpips,
+        dataset, model=model, discriminator=discriminator, dino=dino,
         device=device, epochs=config.get("epochs", 50), batch_size=batch_size,
         checkpoint_dir=local_path(config["checkpoint_dir"]), seed=config.get("seed", 2026),
         resume_checkpoint=resume_checkpoint,
