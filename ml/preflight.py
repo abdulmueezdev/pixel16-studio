@@ -229,7 +229,7 @@ def preflight(config_path: str | Path) -> dict:
         exemplar_count = len(sprites)
     details = {}
     if c1:
-        from ml.c1_scope import scope
+        from ml.c1_scope import profile
         from ml.themes.exemplars import TEMPLATES, template
         from ml.themes.train_lora import recipe
 
@@ -242,7 +242,7 @@ def preflight(config_path: str | Path) -> dict:
             ):
                 raise ValueError("missing C1 mannequin or incorrect LoRA plan")
         details = {
-            "phase": "C1", "scope": scope(),
+            "phase": "C1", "scope": profile(),
             "eligible_portraits": len(avatars),
             "target_per_theme": config["max_pairs"],
         }

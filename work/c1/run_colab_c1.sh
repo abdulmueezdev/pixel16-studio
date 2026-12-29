@@ -12,9 +12,14 @@ STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 git ls-files -z -- ml engine assets/palettes | tar -cf "$STAGE/pixel16-source.tar" --null -T -
 tar -rf "$STAGE/pixel16-source.tar" work/c1/{c1_config.json,run_c1_remote.py}
-"$PYTHON" -c 'import json; from ml.c1_scope import scope; print(json.dumps(scope()))' >"$STAGE/scope.json"
+"$PYTHON" -c 'import json; from ml.c1_scope import profile; print(json.dumps(profile()))' >"$STAGE/scope.json"
 tar -rf "$STAGE/pixel16-source.tar" -C "$STAGE" scope.json
 INPUT=work/prod/sources.tar
+if [[ $( "$PYTHON" -c 'from ml.c1_scope import selected_stages; print(selected_stages()[0])' ) != exemplars ]]; then
+  cp "$INPUT" "$STAGE/inputs.tar"
+  INPUT="$STAGE/inputs.tar"
+  "$PYTHON" -m ml.c1_artifacts "$INPUT" "${C1_RESUME_DIR:?Set the previous C1 artifact directory}"
+fi
 if [[ "$MODE" == --dry-run ]]; then
   export CUDA_VISIBLE_DEVICES="" C1_INPUT_ROOT="$STAGE/m6" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
   "$PYTHON" - "$STAGE" "$INPUT" <<'PY'
@@ -28,7 +33,7 @@ if not (stage / "m6/config.json").is_file():
     raise SystemExit("missing staged config.json")
 PY
   mkdir "$STAGE/project/tests"
-  cp tests/{test_c1,test_ml_pipeline,test_theme_forge}.py "$STAGE/project/tests/"
+  cp tests/{test_c1,test_c1_run5,test_ml_pipeline,test_theme_forge}.py "$STAGE/project/tests/"
   cd "$STAGE/project"
   "$PYTHON" - "$STAGE/m6" <<'PY'
 import sys
@@ -36,7 +41,8 @@ from pathlib import Path
 from work.c1.run_c1_remote import worker
 worker(Path.cwd(), Path(sys.argv[1]), "T4", execute=False)
 PY
-  unset C1_RAW_PER_THEME C1_PAIRS_PER_THEME C1_LORA_STEPS
+  export C1_REHEARSAL_STAGES="${C1_STAGES:-exemplars,lora,pairs}"
+  unset C1_STAGES C1_RAW_PER_THEME C1_PAIRS_PER_THEME C1_LORA_STEPS
   "$PYTHON" -m pytest -W error -q tests -k 'c1 or hero or batch or hardware or lora'
   echo "[c1] CPU rehearsal passed with synthetic model outputs"
   exit 0
@@ -185,7 +191,7 @@ download_safe() {
   local remote="$1"
   local local_path="$2"
   mkdir -p "$(dirname "$local_path")"
-  if colab download -s "$SESSION" "$remote" "$local_path"; then
+  if timeout -k 5 180 colab download -s "$SESSION" "$remote" "$local_path"; then
     echo "[c1-dl] downloaded $remote -> $local_path ($(stat -c%s "$local_path") B)"
     return 0
   fi
@@ -227,7 +233,7 @@ PY
     bn=$(basename "$rp")
     local part_ok=0
     for attempt in 1 2 3; do
-      if colab download -s "$SESSION" "$rp" "$stage_dir/$bn"; then
+      if timeout -k 5 180 colab download -s "$SESSION" "$rp" "$stage_dir/$bn"; then
         part_ok=1
         break
       fi
@@ -294,28 +300,29 @@ stop_watchdog
 echo "[c1] remote job exited with code=$JOB_RC"
 
 echo "[c1] downloading artifacts before cleanup..."
-download_safe /content/m6/c1/report.json work/c1/report.json || JOB_RC=1
-SEED=$("$PYTHON" -c 'import json; print(json.load(open("work/c1/c1_config.json"))["seed"])')
-STEPS=$("$PYTHON" -c 'from ml.c1_scope import checkpoints; print(*checkpoints())')
-for theme in medieval darkfantasy; do
-  for file in rejects.json raw/"$SEED".png raw/"$((SEED+1))".png raw/"$((SEED+2))".png; do
-    download_safe "/content/m6/c1/$theme/$file" "work/c1/artifacts/$SESSION/$theme/$file" || JOB_RC=1
-  done
-done
-download_safe /content/m6/c1/medieval/exemplar_contact_medieval.png work/c1/exemplar_contact_medieval.png || JOB_RC=1
-download_safe /content/m6/c1/darkfantasy/exemplar_contact_darkfantasy.png work/c1/exemplar_contact_darkfantasy.png || JOB_RC=1
-download_safe /content/m6/c1/medieval/training.json work/c1/medieval_training.json || JOB_RC=1
-download_safe /content/m6/c1/darkfantasy/training.json work/c1/darkfantasy_training.json || JOB_RC=1
-for theme in medieval darkfantasy; do
-  download_safe "/content/m6/c1/${theme}/lora/${theme}.safetensors" "work/c1/loras/${theme}.safetensors" || JOB_RC=1
-  download_safe "/content/m6/c1/${theme}/lora/${theme}.safetensors.license.json" "work/c1/loras/${theme}.safetensors.license.json" || JOB_RC=1
-  for step in $STEPS; do
-    download_safe "/content/m6/c1/${theme}/lora/${theme}-${step}.safetensors" "work/c1/loras/${theme}-${step}.safetensors" || JOB_RC=1
-    download_safe "/content/m6/c1/${theme}/lora/${theme}-${step}.safetensors.license.json" "work/c1/loras/${theme}-${step}.safetensors.license.json" || JOB_RC=1
-  done
-done
-download_safe /content/m6/c1/medieval.tar work/c1/medieval.tar || JOB_RC=1
-download_safe /content/m6/c1/darkfantasy.tar work/c1/darkfantasy.tar || JOB_RC=1
+ARTIFACTS="work/c1/artifacts/$SESSION"
+if download_safe /content/m6/c1/report.json "$ARTIFACTS/report.json"; then
+  "$PYTHON" -m ml.c1_artifacts "$ARTIFACTS/report.json" > "$STAGE/downloads"
+  while IFS= read -r file; do
+    if download_safe "/content/m6/c1/$file" "$ARTIFACTS/$file"; then
+      case "$file" in
+        medieval.tar|darkfantasy.tar) cp "$ARTIFACTS/$file" "work/c1/$file" ;;
+      esac
+    else
+      JOB_RC=1
+    fi
+  done < "$STAGE/downloads"
+  if [[ -n "${C1_RESUME_DIR:-}" ]]; then
+    for theme in medieval darkfantasy; do
+      if [[ ! -f "$ARTIFACTS/$theme/bank.tar" && -f "$C1_RESUME_DIR/$theme/bank.tar" ]]; then
+        mkdir -p "$ARTIFACTS/$theme"
+        cp "$C1_RESUME_DIR/$theme/bank.tar" "$ARTIFACTS/$theme/bank.tar"
+      fi
+    done
+  fi
+else
+  JOB_RC=1
+fi
 
 echo "[c1] GPU_USED=$GPU_USED JOB_RC=$JOB_RC"
 exit "$JOB_RC"

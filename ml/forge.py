@@ -11,9 +11,10 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from engine.export import convert
+from ml.c1_scope import figure_height
 from ml.gen_pairs import PALETTES, DINOv2IdentityFloor
 from ml.prepare_smoke_sources import canny_edges
 from ml.teachers import load_teacher, sha256_file, verify_artifact_manifest
@@ -64,7 +65,16 @@ def exemplar_batch(theme, teacher, identity, paths, output, seed):
         theme, bundled_template(theme), ROOT / "lora" / f"{theme}.json"
     )
     with face_counter(paths) as count:
-        return batch(plan, mannequin(plan), teacher, identity, output, seed, count)
+        return batch(
+            plan,
+            mannequin(plan),
+            teacher,
+            identity,
+            output,
+            seed,
+            count,
+            bust=mannequin(plan, bust=True),
+        )
 
 
 def validate_generation_plan(theme_id: str, mannequin: str | Path, lora_config: str | Path) -> dict:
@@ -148,17 +158,42 @@ def forge_candidate(
     return report
 
 
-def mannequin(plan: dict) -> Image.Image:
-    """Fit a bundled original silhouette on the teacher's square control canvas."""
+def full_body(theme: str) -> Image.Image:
+    return mannequin({"template": bundled_template(theme)})
+
+
+def mannequin(plan: dict, *, bust=False) -> Image.Image:
+    """Center the actual foreground, independent of template whitespace."""
     import cairosvg
 
     path = Path(plan["template"]).resolve()
-    if path.parent != (ROOT / "templates").resolve():
+    if path not in [bundled_template(theme).resolve() for theme in PALETTES]:
         raise ValueError("only bundled mannequin templates are allowed")
-    data = cairosvg.svg2png(bytestring=path.read_bytes(), output_height=960)
+    height = figure_height()
+    if bust:
+        sprite = Image.new("RGBA", (height, height))
+        draw = ImageDraw.Draw(sprite)
+        draw.ellipse((height // 6, 0, 5 * height // 6, 3 * height // 4), "#382e2b")
+        draw.polygon(
+            [
+                (0, height - 1),
+                (0, 4 * height // 5),
+                (height // 2, 3 * height // 5),
+                (height - 1, 4 * height // 5),
+                (height - 1, height - 1),
+            ],
+            "#382e2b",
+        )
+    else:
+        data = cairosvg.svg2png(bytestring=path.read_bytes(), output_height=1024)
+        with Image.open(io.BytesIO(data)) as svg:
+            sprite = svg.crop(svg.getbbox())
+        ratio = 3 if path == bundled_template("medieval").resolve() else 6
+        sprite = sprite.resize(
+            (round(height / ratio), height), Image.Resampling.NEAREST
+        )
     canvas = Image.new("RGBA", (1024, 1024))
-    with Image.open(io.BytesIO(data)) as sprite:
-        canvas.paste(sprite, ((1024 - sprite.width) // 2, 32))
+    canvas.paste(sprite, ((1024 - sprite.width) // 2, (1024 - height) // 2))
     return canvas
 
 
@@ -245,7 +280,8 @@ def main() -> None:
     if args.batch and (not args.teacher or args.lora):
         parser.error("--batch requires --teacher without --lora")
     if args.teacher and not args.lora:
-        from ml.themes.identity import BACKDROPS, remove_key
+        from ml.themes.identity import remove_key
+        from ml.themes.style import prompt_for
 
         if not args.write or args.portrait:
             parser.error("exemplar generation requires --write and a bundled mannequin")
@@ -269,7 +305,7 @@ def main() -> None:
             )
             return
         src = mannequin(plan)
-        prompt = f"{plan['lora_config']['prompt_style']}, full body, isolated on a solid flat {BACKDROPS[args.theme]} backdrop"
+        prompt = prompt_for(args.theme,"scout","body")
         raw = teacher.generate(src, canny_edges(src), prompt=prompt, seed=args.seed)
         sprite = remove_key(raw, args.theme)
         args.write.mkdir(parents=True,exist_ok=False)

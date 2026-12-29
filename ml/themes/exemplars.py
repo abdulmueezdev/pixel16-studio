@@ -13,7 +13,8 @@ from ml.c1_scope import scope
 from ml.prepare_smoke_sources import LIGHTNING_REV, canny_edges
 from ml.teachers import sha256_file
 from ml.themes.clearance import screen
-from ml.themes.identity import BACKDROPS, remove_key
+from ml.themes.identity import remove_key
+from ml.themes.style import GRIDS, prompt_for, snap, training_canvas
 
 TEMPLATES = {"medieval": "medieval-chibi.svg", "darkfantasy": "darkfantasy-tall.svg"}
 
@@ -22,7 +23,7 @@ def template(theme):
     return Path(__file__).parent / "templates" / TEMPLATES[theme]
 
 
-def silhouette(sprite, theme):
+def silhouette(sprite, theme, kind="body"):
     """Reject broken backdrops, implausible bounds and excess head/limb branches."""
     alpha = np.asarray(sprite.getchannel("A")) > 0
     if (
@@ -39,6 +40,10 @@ def silhouette(sprite, theme):
     y, x = ndimage.find_objects(mask.astype(np.uint8))[0]
     mask = mask[y, x]
     h, w = mask.shape
+    if kind == "bust":
+        if h < 0.55 * sprite.height or not 0.7 <= h / w <= 1.7:
+            raise ValueError("bust proportion")
+        return h / w
     ratio = 3 if theme == "medieval" else 6
     if h < 0.55 * sprite.height or abs(h / w / ratio - 1) > 0.35:
         raise ValueError("proportion")
@@ -82,7 +87,7 @@ def face_counter(paths):
         yield count
 
 
-def batch(plan, source, teacher, identity, output, seed, face_count):
+def batch(plan, source, teacher, identity, output, seed, face_count, *, bust=None):
     """Generate distinct seeds, save original frames and select at most 80."""
     theme = plan["theme_id"]
     if Path(plan["template"]).resolve() != template(theme).resolve():
@@ -90,7 +95,9 @@ def batch(plan, source, teacher, identity, output, seed, face_count):
     output.mkdir(parents=True, exist_ok=False)
     raw = output / "raw"
     raw.mkdir()
-    edges = canny_edges(source)
+    controls = [(source, canny_edges(source), "body")]
+    if bust is not None:
+        controls.append((bust, canny_edges(bust), "bust"))
     rows: list[dict] = []
     rejected: dict[str, str] = {}
     features: list[np.ndarray] = []
@@ -119,15 +126,16 @@ def batch(plan, source, teacher, identity, output, seed, face_count):
                 "pilot",
                 "archer",
             )[index % 10]
-            prompt = f"{plan['lora_config']['prompt_style']}, {role}, single front-facing figure, one head, two arms and legs, feet visible, isolated on a solid flat {BACKDROPS[theme]} backdrop"
-            frame = teacher.generate(source, edges, prompt=prompt, seed=n)
+            pose, edges, kind = controls[index % len(controls)]
+            prompt = prompt_for(theme, role, kind)
+            frame = teacher.generate(pose, edges, prompt=prompt, seed=n)
             frame.save(raw / f"{n}.png")
             generated += 1
             if len(rows) == 80:
                 continue
             try:
                 sprite = remove_key(frame, theme)
-                ratio = silhouette(sprite, theme)
+                ratio = silhouette(sprite, theme, kind)
                 if face_count(sprite) > 1:
                     raise ValueError("Janus")
                 crop = sprite.crop(sprite.getbbox())
@@ -139,15 +147,17 @@ def batch(plan, source, teacher, identity, output, seed, face_count):
                 similarity = max((float(f @ feature) for f in features), default=0.0)
                 if similarity > 0.92:
                     raise ValueError("duplicate")
+                native = snap(sprite, kind)
+                canvas = training_canvas(native, theme)
             except ValueError as exc:
                 rejected[str(n)] = str(exc)
                 continue
             features.append(feature)
             name = f"{theme}-{index:03d}"
             path = output / f"{name}.png"
-            sprite.save(path)
-            tile = ImageOps.pad(crop, (160, 160), method=Image.Resampling.NEAREST)
-            sheet.paste(tile, (len(rows) % 10 * 160, len(rows) // 10 * 160), tile)
+            canvas.save(path)
+            tile = ImageOps.pad(canvas, (160, 160), method=Image.Resampling.NEAREST)
+            sheet.paste(tile, (len(rows) % 10 * 160, len(rows) // 10 * 160))
             rows.append(
                 {
                     "id": name,
@@ -156,6 +166,8 @@ def batch(plan, source, teacher, identity, output, seed, face_count):
                     "theme_id": theme,
                     "seed": n,
                     "caption": prompt,
+                    "kind": kind,
+                    "native_grid": list(GRIDS[kind]),
                     "ratio": ratio,
                     "max_cosine": similarity,
                 }

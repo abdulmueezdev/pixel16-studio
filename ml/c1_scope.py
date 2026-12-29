@@ -19,3 +19,34 @@ def scope():
 def checkpoints():
     steps = scope()["C1_LORA_STEPS"]
     return [round(steps * fraction / 5) for fraction in (3, 4, 5)]
+
+
+STAGES = ("exemplars", "lora", "pairs")
+
+
+def selected_stages():
+    names = tuple(
+        part.strip() for part in os.getenv("C1_STAGES", ",".join(STAGES)).split(",")
+    )
+    if names not in (STAGES, STAGES[:2], STAGES[1:], *((name,) for name in STAGES)):
+        raise ValueError("C1_STAGES must list consecutive stages in pipeline order")
+    return names
+
+
+def figure_height():
+    return round(
+        1024 * max(0.70, min(0.85, float(os.getenv("C1_FIGURE_HEIGHT_FRAC", ".78"))))
+    )
+
+
+def chroma_limit():
+    return max(0.08, min(0.18, float(os.getenv("C1_CHROMA_DE", ".12"))))
+
+
+def profile():
+    return {
+        **scope(),
+        "C1_STAGES": ",".join(selected_stages()),
+        "C1_FIGURE_HEIGHT_FRAC": figure_height() / 1024,
+        "C1_CHROMA_DE": chroma_limit(),
+    }

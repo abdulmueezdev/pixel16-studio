@@ -119,7 +119,7 @@ def test_hero_selection_and_cleanup():
     raw.putpixel((2, 3), (180, 45, 100))
     clean = remove_key(raw, "medieval")
     assert clean.getpixel((0, 0)) == (0, 0, 0, 0)
-    assert clean.getpixel((7, 7)) == (255, 0, 255, 255)
+    assert clean.getpixel((7, 7)) == (101, 67, 33, 255)
     assert clean.getpixel((2, 3)) == clean.getpixel((3, 3))
     colors = {"skin": [0.5], "hair": [0.25]}
     assert not audit(clean, colors, dict(colors, hair=[0.34]))["pass"]

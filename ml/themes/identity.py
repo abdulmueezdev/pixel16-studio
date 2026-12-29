@@ -1,5 +1,6 @@
 """Local MediaPipe masks, prompt colors and sprite audits."""
 
+from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -7,6 +8,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 
 from engine.color import oklab
+from ml.c1_scope import chroma_limit
 from ml.prepare_smoke_sources import canny_edges
 
 SCALES = {
@@ -28,8 +30,29 @@ KEYS = {"medieval": "#FF00FF", "darkfantasy": "#00FF88"}
 BACKDROPS = {"medieval": "bright magenta", "darkfantasy": "bright green"}
 
 
+def purge_chroma(rgb, matte, distance):
+    """Propagate the nearest clean RGB through the matte in four-connected layers."""
+    dirty = matte & (distance < chroma_limit())
+    if not dirty.any():
+        return
+    if dirty.sum() > 0.06 * matte.sum():
+        raise ValueError("chroma_contamination")
+    frontier = deque(
+        zip(*np.nonzero(matte & ~dirty & ndimage.binary_dilation(dirty)), strict=True)
+    )
+    while frontier:
+        y, x = frontier.popleft()
+        for j, i in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+            if dirty[j, i]:
+                rgb[j, i] = rgb[y, x]
+                dirty[j, i] = False
+                frontier.append((j, i))
+    if dirty.any():
+        raise ValueError("chroma_contamination")
+
+
 def remove_key(image, theme, tolerance=0.12):
-    """Remove the dominant border-connected matte, retaining enclosed colors."""
+    """Remove the dominant border-connected matte, purging enclosed backdrop spill."""
     if theme not in BACKDROPS or not 0.08 <= tolerance <= 0.15:
         raise ValueError("invalid matte parameters")
     rgb = np.array(image.convert("RGB"))
@@ -51,6 +74,7 @@ def remove_key(image, theme, tolerance=0.12):
         for axis, size in zip((y, x), bg.shape, strict=True)
     ):
         raise ValueError("outside safe box")
+    purge_chroma(rgb, ~bg, distance)
     interior = ndimage.binary_erosion(~bg)
     if not interior.any():
         raise ValueError("empty interior")

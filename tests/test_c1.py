@@ -112,6 +112,7 @@ def test_batch_filters_and_contact(tmp_path, theme):
         lambda sprite: 2 if sprite.getpixel((43, 20))[0] == 2 else 1,
     )
     assert len(training_rows(bank)) == 80
+    assert all(row["native_grid"] == [128, 256] for row in training_rows(bank))
     assert json.loads(bank.read_text())["rejected"] == {"1": "duplicate", "2": "Janus"}
     assert len(list((bank.parent / "raw").glob("*.png"))) == 130
     with Image.open(bank.parent / f"exemplar_contact_{theme}.png") as image:
@@ -166,6 +167,9 @@ def test_c1_sequence_and_caps(tmp_path, monkeypatch, fail_stage):
         def generate(source, edges, prompt, seed):
             image = Image.new("RGB", (100, 100), KEYS[theme])
             width = 30 if theme == "medieval" else 15
+            if "front-facing bust" in prompt:
+                image.paste((seed, 95, 30), (14, 10, 86, 90))
+                return image
             ImageDraw.Draw(image).rectangle(
                 (40, 8, 39 + width, 91), fill=(seed, 95, 30)
             )
@@ -222,11 +226,28 @@ def test_c1_sequence_and_caps(tmp_path, monkeypatch, fail_stage):
         assert data["status"] == "failed" and "error" in data["stages"][-1]
         assert calls[-1] == (fail_stage, "medieval")
         return
+    import os
+
+    rehearsal = os.getenv("C1_REHEARSAL_STAGES", "exemplars,lora,pairs")
+    split = rehearsal == "exemplars,lora"
+    if split:
+        monkeypatch.setenv("C1_STAGES", rehearsal)
     actual = c1_job.run(None, "T4")
     assert actual == json.loads(report.read_text()) and actual["status"] == "complete"
-    assert calls == [
-        (step, theme) for step in ("bank", "train", "pairs") for theme in PALETTES
-    ]
+    expected = ("bank", "train") if split else ("bank", "train", "pairs")
+    assert calls == [(step, theme) for step in expected for theme in PALETTES]
+    if split:
+        assert not any(
+            name.endswith("pairs")
+            for name in (stage["name"] for stage in actual["stages"])
+        )
+    # Reuse the complete bank and adapters as if transferred from a prior session.
+    (tmp_path / "c1").rename(tmp_path / "resume")
+    monkeypatch.setenv("C1_STAGES", "pairs")
+    calls.clear()
+    resumed = c1_job.run(None, "T4")
+    assert calls == [("pairs", theme) for theme in PALETTES]
+    assert set(resumed["artifacts"]) == {"medieval.tar", "darkfantasy.tar"}
 
 
 def test_hero_body_conditioning_and_deadline(monkeypatch):
@@ -301,7 +322,7 @@ def test_c1_fail_fast(tmp_path, monkeypatch):
     monkeypatch.setenv("C1_RAW_PER_THEME", "82")
 
     def generate(*args, prompt, seed):
-        assert "bright magenta backdrop" in prompt and "#" not in prompt
+        assert "uniform flat solid magenta field" in prompt and "#" not in prompt
         return Image.new("RGB", (32, 32), "pink")
 
     plan = {

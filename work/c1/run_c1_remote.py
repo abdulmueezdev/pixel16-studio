@@ -14,9 +14,17 @@ DRIVE_PAIRS = DRIVE_ROOT / "pixel16-c1-pairs"
 THEMES = ("medieval", "darkfantasy")
 
 
+def inventory() -> set[str]:
+    report = OUTPUT / "report.json"
+    if not report.is_file():
+        return set()
+    return {"report.json", *json.loads(report.read_text()).get("artifacts", [])}
+
+
 def mirror_loras(copied: set[tuple[str, int]]) -> None:
     if not DRIVE_ROOT.is_dir():
         return
+    files = inventory()
     for theme in THEMES:
         lora_dir = OUTPUT / theme / "lora"
         if not lora_dir.is_dir():
@@ -24,6 +32,8 @@ def mirror_loras(copied: set[tuple[str, int]]) -> None:
         dst_dir = DRIVE_LORAS / theme
         dst_dir.mkdir(parents=True, exist_ok=True)
         for src in sorted(lora_dir.iterdir()):
+            if str(src.relative_to(OUTPUT)) not in files:
+                continue
             if not src.is_file() or not (
                 src.name.endswith(".safetensors") or src.name.endswith(".license.json")
             ):
@@ -43,9 +53,10 @@ def mirror_pairs() -> None:
     if not DRIVE_ROOT.is_dir():
         return
     DRIVE_PAIRS.mkdir(parents=True, exist_ok=True)
+    files = inventory()
     for name in ("medieval.tar", "darkfantasy.tar", "report.json"):
         src = OUTPUT / name
-        if src.is_file():
+        if name in files and src.is_file():
             dst = DRIVE_PAIRS / name
             tmp = dst.with_suffix(dst.suffix + ".tmp")
             shutil.copy2(src, tmp)
