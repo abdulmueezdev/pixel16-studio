@@ -60,6 +60,7 @@ def test_hardware_retry_only_on_503(monkeypatch, error):
     calls = []
 
     def allocate(cmd, **kwargs):
+        assert ("--high-mem" in cmd) == (cmd[3] == "T4")
         calls.append(cmd[3])
         return subprocess.CompletedProcess(cmd, int(len(calls) == 1), "", error)
 
@@ -125,8 +126,16 @@ def test_batch_filters_and_contact(tmp_path, theme):
     assert all(tuple(c) in colors for c in np.asarray(native)[..., :3].reshape(-1, 3))
 
 
-def test_c1_sequence_and_caps(tmp_path, monkeypatch):
-    cfg = json.loads(Path("ml/c1_config.json").read_text())
+@pytest.mark.parametrize("fail_stage", [None, "bank", "train", "pairs"])
+def test_c1_sequence_and_caps(tmp_path, monkeypatch, fail_stage):
+    from contextlib import nullcontext
+
+    from ml.themes.train_lora import recipe
+
+    cfg = json.loads(Path("work/c1/c1_config.json").read_text())
+    monkeypatch.setattr(
+        forge, "face_counter", lambda paths: nullcontext(lambda sprite: 1)
+    )
     calls = []
     monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
     monkeypatch.setattr(torch.cuda, "get_device_name", lambda n: "NVIDIA T4")
@@ -141,7 +150,6 @@ def test_c1_sequence_and_caps(tmp_path, monkeypatch):
         "ensure_job_weights",
         "verify_pins",
         "DINOv2IdentityFloor",
-        "mannequin",
         "PairTeacher",
     ]:
         monkeypatch.setattr(c1_job, name, lambda *args: None)
@@ -149,27 +157,73 @@ def test_c1_sequence_and_caps(tmp_path, monkeypatch):
     def teacher(config, root, **kwargs):
         assert config["dtype"] == "float16"
 
-    def exemplars(theme, *args):
+    def exemplars(theme, teacher, identity, paths, output, seed):
         calls.append(("bank", theme))
+        if fail_stage == "bank":
+            raise ValueError("short bank")
 
-    def train(theme, *args, execute):
-        assert execute
+        # Synthetic pixels and embeddings exercise the real curation and bank writer.
+        def generate(source, edges, prompt, seed):
+            image = Image.new("RGB", (100, 100), KEYS[theme])
+            width = 30 if theme == "medieval" else 15
+            ImageDraw.Draw(image).rectangle(
+                (40, 5, 39 + width, 94), fill=(seed, 95, 30)
+            )
+            return image
+
+        def embedding(crop):
+            return torch.eye(130)[crop.getpixel((0, 0))[0]]
+
+        fake = SimpleNamespace(
+            generate=generate,
+            provenance={
+                "lightning_unet": {
+                    "revision": LIGHTNING_REV,
+                    "license": "CreativeML Open RAIL++-M",
+                }
+            },
+        )
+        return forge.exemplar_batch(
+            theme, fake, SimpleNamespace(embedding=embedding), paths, output, 0
+        )
+
+    def train(theme, bank, base, manifest, output, execute):
         calls.append(("train", theme))
-        return {}
+        assert execute and len(training_rows(bank)) == 80
+        config = recipe(theme)
+        assert (config["rank"], config["alpha"], config["steps"]) == (16, 8, 750)
+        output.mkdir()
+        for suffix in ("-450", "-600", "-750", ""):
+            path = output / f"{theme}{suffix}.safetensors"
+            path.write_bytes(b"CPU test only")
+            if fail_stage != "train":
+                Path(str(path) + ".license.json").write_text("{}")
+        return {"checkpoints": config["checkpoints"]}
 
-    def pairs(*args, **kwargs):
+    def pairs(source, archive, **kwargs):
         assert [kwargs[k] for k in ("max_pairs", "max_attempts", "max_seconds")] == [
             450,
             800,
             5400,
         ]
         calls.append(("pairs", kwargs["theme"]))
+        archive.touch()
+        return {"accepted": 449 if fail_stage == "pairs" else 450}
 
     monkeypatch.setattr(c1_job, "load_teacher", teacher)
     monkeypatch.setattr(c1_job, "exemplar_batch", exemplars)
     monkeypatch.setattr(c1_job, "train", train)
     monkeypatch.setattr(c1_job, "generate_pairs", pairs)
-    c1_job.run(None, "T4")
+    report = tmp_path / "c1/report.json"
+    if fail_stage:
+        with pytest.raises((ValueError, FileNotFoundError)):
+            c1_job.run(None, "T4")
+        data = json.loads(report.read_text())
+        assert data["status"] == "failed" and "error" in data["stages"][-1]
+        assert calls[-1] == (fail_stage, "medieval")
+        return
+    actual = c1_job.run(None, "T4")
+    assert actual == json.loads(report.read_text()) and actual["status"] == "complete"
     assert calls == [
         (step, theme) for step in ("bank", "train", "pairs") for theme in PALETTES
     ]

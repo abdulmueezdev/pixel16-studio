@@ -5,6 +5,8 @@ import gc
 import json
 import os
 import sys
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
 if Path("/content/pixel16/ml/c1_config.json").is_file():
@@ -17,7 +19,7 @@ from ml.preflight import job_inputs, preflight
 from ml.remote_weights import ensure_job_weights, read_teacher
 from ml.teachers import load_teacher
 from ml.themes.clearance import verify_pins
-from ml.themes.exemplars import template
+from ml.themes.exemplars import template, training_rows
 from ml.themes.pair_teacher import PairTeacher
 from ml.themes.train_lora import train
 
@@ -29,75 +31,144 @@ def release():
     torch.cuda.empty_cache()
 
 
+def _save(output, report):
+    temporary = output / "report.json.tmp"
+    temporary.write_text(json.dumps(report, indent=2))
+    temporary.replace(output / "report.json")
+
+
+@contextmanager
+def stage(output, report, name):
+    """Persist the active step before expensive work, including hard kernel exits."""
+    start = time.monotonic()
+    entry: dict = {"name": name, "status": "running"}
+    report["stages"].append(entry)
+    report["status"] = "running"
+    _save(output, report)
+    print(f"[c1] starting {name}", flush=True)
+    try:
+        yield
+    except BaseException as exc:
+        report["status"] = entry["status"] = "failed"
+        entry["error"] = f"{type(exc).__name__}: {exc}"
+        raise
+    else:
+        entry["status"] = "complete"
+    finally:
+        entry["seconds"] = round(time.monotonic() - start, 2)
+        _save(output, report)
+        print(f"[c1] {json.dumps(entry)}", flush=True)
+
+
 def run(config_path, hardware):
+    """Execute C1 on a preflighted, allocated runtime and return its report."""
     import torch
 
     cfg, root = job_inputs(config_path)
     if cfg.get("phase") != "C1":
         raise ValueError("C1 config required")
-    if not torch.cuda.is_available() or hardware not in torch.cuda.get_device_name(0):
+    if (
+        hardware not in ("L4", "T4")
+        or not torch.cuda.is_available()
+        or hardware not in torch.cuda.get_device_name(0)
+    ):
         raise RuntimeError(f"expected allocated {hardware} hardware")
     output = root / cfg["output"]
     if output.exists():
         raise FileExistsError(f"choose a new output directory: {output}")
-    ensure_job_weights(cfg, root)
-    paths = verify_pins(root / cfg["recipe_root"])
-    config, troot = read_teacher(cfg, root)
-    config.update(
-        **device_config(hardware), strength=1.0, adapter_conditioning_scale=0.8
-    )
-    identity = DINOv2IdentityFloor(
-        root / cfg["dinov2_bundle"], root / cfg["dinov2_manifest"], "cuda"
-    )
     output.mkdir(parents=True)
-    teacher = load_teacher(config, troot)
+    report: dict = {"hardware": hardware, "stages": []}
+    with stage(output, report, "weights"):
+        ensure_job_weights(cfg, root)
+        paths = verify_pins(root / cfg["recipe_root"])
+        config, troot = read_teacher(cfg, root)
+        config.update(
+            **device_config(hardware), strength=1.0, adapter_conditioning_scale=0.8
+        )
     banks = {}
-    for theme in PALETTES:
-        banks[theme] = exemplar_batch(
-            theme, teacher, identity, paths, output / theme, cfg["seed"]
-        )
-    del teacher
-    release()
-    report = {}
-    for theme, bank in banks.items():
-        checkpoints = output / theme / "lora"
-        report[theme] = train(
-            theme,
-            bank,
-            troot / config["base_dir"],
-            troot / config["base_license_manifest"],
-            checkpoints,
-            execute=True,
-        )
+    try:
+        with stage(output, report, "1/3 load exemplar models"):
+            identity = DINOv2IdentityFloor(
+                root / cfg["dinov2_bundle"], root / cfg["dinov2_manifest"], "cuda"
+            )
+            teacher = load_teacher(config, troot)
+        for theme in PALETTES:
+            with stage(output, report, f"1/3 {theme} exemplars"):
+                bank = exemplar_batch(
+                    theme, teacher, identity, paths, output / theme, cfg["seed"]
+                )
+                rows = training_rows(bank)
+                if (
+                    any(row["theme_id"] != theme for row in rows)
+                    or not (bank.parent / f"exemplar_contact_{theme}.png").is_file()
+                ):
+                    raise ValueError(f"{theme} exemplar output incomplete")
+                banks[theme] = bank
+                report[theme] = {"curated": len(rows)}
+        del teacher, identity
         release()
-    for theme in PALETTES:
-        teacher = load_teacher(config, troot, defer_placement=True)
-        lora = output / theme / "lora" / f"{theme}.safetensors"
-        adapter = PairTeacher(
-            teacher,
-            theme,
-            lora,
-            paths,
-            identity,
-            mannequin({"template": str(template(theme))}),
-            hardware,
-        )
-        report[theme]["pairs"] = generate_pairs(
-            root / cfg["source_manifest"],
-            output / f"{theme}.tar",
-            theme=theme,
-            teacher=adapter,
-            identity_scorer=identity,
-            seed=cfg["seed"],
-            ssim_floors=cfg.get("pair_ssim_floors"),
-            min_pairs=cfg["min_pairs"],
-            max_pairs=cfg["max_pairs"],
-            max_attempts=cfg["max_attempts"],
-            max_seconds=cfg["max_seconds"],
-        )
-        (output / "report.json").write_text(json.dumps(report, indent=2))
-        del adapter, teacher
+        for theme, bank in banks.items():
+            with stage(output, report, f"2/3 {theme} LoRA"):
+                checkpoints = output / theme / "lora"
+                trained = train(
+                    theme,
+                    bank,
+                    troot / config["base_dir"],
+                    troot / config["base_license_manifest"],
+                    checkpoints,
+                    execute=True,
+                )
+                if trained["checkpoints"] != [450, 600, 750]:
+                    raise ValueError(f"{theme} missing training checkpoints")
+                for suffix in ("-450", "-600", "-750", ""):
+                    path = checkpoints / f"{theme}{suffix}.safetensors"
+                    if (
+                        not path.is_file()
+                        or not Path(str(path) + ".license.json").is_file()
+                    ):
+                        raise FileNotFoundError(f"incomplete checkpoint {path.name}")
+                report[theme].update(trained)
+            release()
+        with stage(output, report, "3/3 load identity encoder"):
+            identity = DINOv2IdentityFloor(
+                root / cfg["dinov2_bundle"], root / cfg["dinov2_manifest"], "cuda"
+            )
+        for theme in PALETTES:
+            with stage(output, report, f"3/3 {theme} pairs"):
+                teacher = load_teacher(config, troot, defer_placement=True)
+                lora = output / theme / "lora" / f"{theme}.safetensors"
+                adapter = PairTeacher(
+                    teacher,
+                    theme,
+                    lora,
+                    paths,
+                    identity,
+                    mannequin({"template": str(template(theme))}),
+                    hardware,
+                )
+                archive = output / f"{theme}.tar"
+                pairs = generate_pairs(
+                    root / cfg["source_manifest"],
+                    archive,
+                    theme=theme,
+                    teacher=adapter,
+                    identity_scorer=identity,
+                    seed=cfg["seed"],
+                    ssim_floors=cfg.get("pair_ssim_floors"),
+                    min_pairs=cfg["min_pairs"],
+                    max_pairs=cfg["max_pairs"],
+                    max_attempts=cfg["max_attempts"],
+                    max_seconds=cfg["max_seconds"],
+                )
+                report[theme]["pairs"] = pairs
+                if pairs["accepted"] != cfg["max_pairs"] or not archive.is_file():
+                    raise ValueError(f"{theme} pair target missed")
+            del adapter, teacher
+            release()
+    finally:
         release()
+    report["status"] = "complete"
+    _save(output, report)
     return report
 
 

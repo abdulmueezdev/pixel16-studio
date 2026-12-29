@@ -81,6 +81,7 @@ def train(theme, bank, base, manifest, output, execute=False):
             z = pipe.vae.encode(x).latent_dist.sample() * pipe.vae.config.scaling_factor
             torch.save(z.cpu(), cache / (row["id"] + ".pt"))
         pipe.vae.cpu()
+        del pipe.vae
         pipe.text_encoder.to("cuda")
         pipe.text_encoder_2.to("cuda")
         prompts = {}
@@ -94,6 +95,7 @@ def train(theme, bank, base, manifest, output, execute=False):
             prompts[caption] = (tokens.cpu(), pooled.cpu())
         pipe.text_encoder.cpu()
         pipe.text_encoder_2.cpu()
+        del pipe.text_encoder, pipe.text_encoder_2
 
     net = pipe.unet.to("cuda").train()
     net.enable_gradient_checkpointing()
@@ -156,6 +158,8 @@ def train(theme, bank, base, manifest, output, execute=False):
         scaler.step(optimizer)
         scaler.update()
         schedule.step()
+        if step == 1 or step % 25 == 0:
+            print(f"[c1] {theme} LoRA step={step}/{cfg['steps']} loss={loss.item():.5f}", flush=True)
         if step in cfg["checkpoints"]:
             path = output / f"{theme}-{step}.safetensors"
             state = convert_state_dict_to_diffusers(get_peft_model_state_dict(net))

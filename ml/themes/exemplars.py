@@ -90,10 +90,12 @@ def batch(plan, source, teacher, identity, output, seed, face_count):
     raw.mkdir()
     edges = canny_edges(source)
     rows: list[dict] = []
-    rejected = {}
+    rejected: dict[str, str] = {}
     features: list[np.ndarray] = []
     sheet = Image.new("RGB", (1600, 1280), "#ded8cc")
     for index in range(130):
+        if index % 10 == 0 or index == 129:
+            print(f"[c1] {theme} generating {index+1}/130 curated={len(rows)}/80 rejected={len(rejected)}", flush=True)
         n = seed + index
         role = (
             "scout",

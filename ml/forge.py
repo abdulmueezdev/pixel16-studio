@@ -34,7 +34,7 @@ def allocate_session(session, hardware="L4"):
 
     def allocate(kind):
         return subprocess.run(
-            ["colab", "new", "--gpu", kind, "-s", session],
+            ["colab", "new", "--gpu", kind, "-s", session] + (["--high-mem"] if kind == "T4" else []),
             capture_output=True,
             text=True,
             check=False,

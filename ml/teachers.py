@@ -102,6 +102,7 @@ class SDXLLightningAdapterTeacher:
             raise ValueError("unsupported teacher precision")
         try:
             import torch
+            from accelerate import init_empty_weights
             from diffusers import (
                 EulerDiscreteScheduler,
                 StableDiffusionXLAdapterPipeline,
@@ -128,9 +129,10 @@ class SDXLLightningAdapterTeacher:
         adapter = T2IAdapter.from_pretrained(
             str(adapter_dir), torch_dtype=torch_dtype, variant=adapter_variant, local_files_only=True
         )
-        unet = UNet2DConditionModel.from_config(base_unet_config)
-        # Load UNet weights on CPU before casting to avoid transient GPU VRAM spikes.
-        unet.load_state_dict(load_file(str(unet_checkpoint), device="cpu"), strict=True)
+        # Bind the verified tensors directly instead of allocating a second FP32 UNet.
+        with init_empty_weights(include_buffers=False):
+            unet = UNet2DConditionModel.from_config(base_unet_config)
+        unet.load_state_dict(load_file(str(unet_checkpoint), device="cpu"), strict=True, assign=True)
         unet = unet.to(dtype=torch_dtype)
         self.pipeline = StableDiffusionXLAdapterPipeline.from_pretrained(
             str(base_dir),
