@@ -87,6 +87,7 @@ SDXL_BASE_FILES = (
     "tokenizer_2/tokenizer_config.json",
     "tokenizer_2/vocab.json",
     "unet/config.json",
+    "unet/diffusion_pytorch_model.fp16.safetensors",
     "vae/config.json",
     "vae/diffusion_pytorch_model.fp16.safetensors",
 )
@@ -703,7 +704,7 @@ def _hf_tree_digests(repo_id: str, revision: str, wanted: tuple[str, ...]) -> li
             file_url = f"{HF_PREFIX}{repo_id}/resolve/{revision}/{rel}"
             with urllib.request.urlopen(urllib.request.Request(file_url, headers={"User-Agent": USER_AGENT}), timeout=30) as rf:
                 digest = hashlib.sha256(rf.read()).hexdigest()
-        entries.append({"path": rel, "sha256": digest})
+        entries.append({"path": rel, "sha256": digest, "bytes": item["size"]})
     return entries
 
 
@@ -754,7 +755,7 @@ def _build_hf_manifests(
 
     base_manifest = {
         "remote_fetch": True,
-        "artifact": "sdxl-base-1.0-fp16-minimal",
+        "artifact": "sdxl-base-1.0-fp16",
         "repo_id": SDXL_BASE_REPO,
         "revision": SDXL_BASE_REV,
         "source_url": f"{HF_PREFIX}{SDXL_BASE_REPO}",
@@ -820,6 +821,9 @@ def _build_hf_manifests(
         "kind": "sdxl-lightning-4step-t2i-adapter",
         "base_dir": "../models/sdxl-base",
         "base_license_manifest": "sdxl_base.manifest.json",
+        "recipe_root": "../models/recipe",
+        "dinov2_bundle": "../models/dinov2-small",
+        "dinov2_manifest": "dinov2_small.manifest.json",
         "unet_checkpoint": f"../models/{LIGHTNING_UNET_PATH}",
         "adapter_dir": "../models/t2i-adapter-canny-sdxl",
         "adapter_license_manifest": "t2i_adapter_canny.manifest.json",

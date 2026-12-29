@@ -9,6 +9,19 @@ from scipy import ndimage
 from engine.color import oklab
 from ml.prepare_smoke_sources import canny_edges
 
+SCALES = {
+    "portrait": {
+        "down": {"block_1": [0.35, 0.35], "block_2": [0.55, 0.70]},
+        "mid": 0.55,
+        "up": {"block_0": [0.35, 0.0, 0.25]},
+    },
+    "body": {
+        "down": {"block_1": [0.25, 0.25], "block_2": [0.45, 0.20]},
+        "mid": 0.50,
+        "up": {"block_0": [0.30, 0.0, 0.20]},
+    },
+}
+
 KEYS = {"medieval": "#FF00FF", "darkfantasy": "#00FF88"}
 
 
@@ -88,7 +101,7 @@ def analyze(image: Image.Image, paths: dict[str, Path]):
 
     def base(name):
         return mp.tasks.BaseOptions(
-            model_asset_path=str(paths[name]),
+            model_asset_path=str(paths["mediapipe_" + name]),
             delegate=mp.tasks.BaseOptions.Delegate.CPU,
         )
 
@@ -102,11 +115,11 @@ def analyze(image: Image.Image, paths: dict[str, Path]):
             return masks[-1].numpy_view().copy() > 0.6
 
     with vision.FaceLandmarker.create_from_options(
-        vision.FaceLandmarkerOptions(base_options=base("face"))
+        vision.FaceLandmarkerOptions(base_options=base("face"), num_faces=3)
     ) as model:
         faces = model.detect(src).face_landmarks
-    if not faces:
-        raise ValueError("no face landmarks")
+    if len(faces) != 1:
+        raise ValueError("expected one face")
     points = np.array([(p.x * image.width, p.y * image.height) for p in faces[0]])
     region = Image.new("L", image.size)
     for indices in (

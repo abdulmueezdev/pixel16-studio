@@ -8,6 +8,7 @@ from pathlib import Path
 from ml.teachers import sha256_file, verify_directory_manifest
 from ml.themes.bank import validate_bank_manifest
 from ml.themes.clearance import screen
+from ml.themes.exemplars import training_rows
 
 
 def recipe(theme):
@@ -18,7 +19,11 @@ def recipe(theme):
 
 def train(theme, bank, base, manifest, output, execute=False):
     cfg = recipe(theme)
-    rows = validate_bank_manifest(bank)
+    rows = (
+        training_rows(bank)
+        if bank.name == "training.json"
+        else validate_bank_manifest(bank)
+    )
     evidence = verify_directory_manifest(base, manifest, cfg["model_license"])
     screen(rows)
     for row in rows:
@@ -166,6 +171,8 @@ def train(theme, bank, base, manifest, output, execute=False):
             )
             record = {
                 "artifact": path.name,
+                "step": step,
+                "bank_sha256": sha256_file(bank),
                 "theme_id": theme,
                 "theme_exemplar_manifest": os.path.relpath(bank, output),
                 "license": evidence["license"],
@@ -175,6 +182,13 @@ def train(theme, bank, base, manifest, output, execute=False):
                 "sha256": sha256_file(path),
             }
             Path(str(path) + ".license.json").write_text(json.dumps(record, indent=2))
+            if step == cfg["steps"]:
+                final = output / f"{theme}.safetensors"
+                final.hardlink_to(path)
+                record["artifact"] = final.name
+                Path(str(final) + ".license.json").write_text(
+                    json.dumps(record, indent=2)
+                )
     return {"checkpoints": cfg["checkpoints"], "theme": theme}
 
 

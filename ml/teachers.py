@@ -53,6 +53,8 @@ def verify_directory_manifest(directory: str | Path, manifest_path: str | Path, 
         path = (directory / item["path"]).resolve()
         if directory not in path.parents or not path.is_file():
             raise ValueError("model directory manifest path is invalid")
+        if "bytes" in item and path.stat().st_size != item["bytes"]:
+            raise ValueError("model file byte count mismatch")
         if sha256_file(path) != item.get("sha256"):
             raise ValueError(f"model directory digest mismatch: {item['path']}")
         listed.add(path.relative_to(directory).as_posix())

@@ -1,4 +1,22 @@
-# M6 host runbook
+# Pixel16 Colab runbook
+
+## C1 themed data and LoRAs
+
+Run `python -m ml.preflight --config ml/c1_config.json` before allocation. The default source root is `work/prod`. Set `C1_INPUT_ROOT` to use a staged input archive elsewhere. The C1 job uses the complete base SDXL manifest in `ml/manifests/`, even with an older input archive. A metadata-only pass checks the download plan. Downloaded bytes, sizes and digests are checked before inference.
+
+Use the approved host Colab CLI only, within the C1 budget of 14 included compute units. Check quota and active sessions first. For an authorized launch, `python -m ml.forge --allocate-session "$SESSION"` requests L4 and retries once with T4 only on a 503. Record the returned hardware. Use the session cleanup trap below and stop only that session. Upload the source including ml, engine and all three asset palettes, and the private production input tar. Stage and install as below. Run the following inside the allocated runtime from `/content/pixel16` with the returned hardware.
+
+```bash
+python -m ml.c1_job --hardware L4 --execute
+```
+
+Without `--execute` the command only runs preflight. Colab uses `/content/m6` for inputs. Download the private `c1/` output before cleanup. Keep source images, derived data and weights outside Git. A run requires a fresh output directory.
+
+- Each original mannequin produces 130 keyed frames. The first 80 passing the backdrop, silhouette, multiple-face and DINOv2 similarity filters form a training-only bank. Bounding-box height/width targets are 3 and 6 with 35% tolerance for pose and clothing. Inspect each 10×8 `exemplar_contact_{theme}.png`. These checks are heuristic and never confer human export approval. A short bank stops training.
+- Train each base SDXL UNet at rank 16 and alpha 8, saving 450/600/750 checkpoints. The final file also has the name `{theme}.safetensors`. Lightning is used only for generation.
+- Each theme processes photo avatars, targeting 450 accepted pairs from up to 800 source attempts in 5400 seconds per theme. The time cap is checked between attempts and before each diffusion call. Each attempt uses up to three seeds per stage. Portrait is the default. A row with `"stage": "body"` adds hero-conditioned body generation. Audit thresholds are cosine ≥0.72/0.65 respectively, border ΔL ≤0.03, skin and hair median ΔL ≤0.08. Keep the existing production pair SSIM filters separate from runtime floors.
+
+## Earlier M6 workflow
 
 The code runs locally on CPU first. This runbook describes the later host-only training launch; it does not allocate Colab by itself. The account owner has Google AI Pro with 200 included Colab Compute Units per month. Confirm that L4 access is included in the account's available compute before proceeding.
 

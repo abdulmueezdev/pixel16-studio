@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 from pathlib import Path
 
 from PIL import Image
@@ -17,9 +18,9 @@ from ml.gen_pairs import (
     validate_source_row,
     verify_dinov2_bundle,
 )
-from ml.remote_weights import validate_remote_manifest
+from ml.remote_weights import read_teacher, validate_remote_manifest
 from ml.teachers import verify_artifact_manifest, verify_directory_manifest
-from ml.themes.clearance import screen, verify_pins
+from ml.themes.clearance import PINS, screen, verify_pins
 from ml.train_student import verify_lpips_bundle
 
 
@@ -64,26 +65,59 @@ def _verify_dir_or_remote(
         verify_directory_manifest(directory, manifest_path, expected_license)
 
 
+def job_inputs(config_path):
+    path = Path(config_path).resolve()
+    config = json.loads(path.read_text())
+    root = path.parent
+    if config.get("phase") == "C1":
+        root = (root / os.environ.get("C1_INPUT_ROOT", config["input_root"])).resolve()
+    return config, root
+
+
 def preflight(config_path: str | Path) -> dict:
-    config_path = Path(config_path).resolve()
-    root = config_path.parent
-    config = json.loads(config_path.read_text())
+    config, root = job_inputs(config_path)
     source_manifest = _path(root, config["source_manifest"])
-    teacher_config_path = _path(root, config["teacher_config"])
-    teacher_config = json.loads(teacher_config_path.read_text())
+    teacher_config, teacher_root = read_teacher(config, root)
     screen([config, teacher_config])
-    staged = verify_pins(_path(root, config["recipe_root"]) if "recipe_root" in config else None)
-    base = _path(teacher_config_path.parent, teacher_config["base_dir"])
-    base_manifest = _path(teacher_config_path.parent, teacher_config["base_license_manifest"])
-    unet = _path(teacher_config_path.parent, teacher_config["unet_checkpoint"])
+    c1 = config.get("phase") == "C1"
+    verify_pins()
+    remote_artifacts: list[str] = []
+    staged = {}
+    if c1 or "recipe_root" in config:
+        recipe_root = _path(root, config["recipe_root"])
+        if c1 and not recipe_root.exists():
+            remote_artifacts.extend(PINS["approved"])
+        else:
+            staged = verify_pins(recipe_root)
+    base = _path(teacher_root, teacher_config["base_dir"])
+    base_manifest = _path(teacher_root, teacher_config["base_license_manifest"])
+    unet = _path(teacher_root, teacher_config["unet_checkpoint"])
     unet_manifest = Path(str(unet) + ".license.json")
     if unet_manifest.is_file():
         screen(json.loads(unet_manifest.read_text()))
-    adapter = _path(teacher_config_path.parent, teacher_config["adapter_dir"])
-    adapter_manifest = _path(teacher_config_path.parent, teacher_config["adapter_license_manifest"])
+    adapter = _path(teacher_root, teacher_config["adapter_dir"])
+    adapter_manifest = _path(teacher_root, teacher_config["adapter_license_manifest"])
     if teacher_config.get("kind") != "sdxl-lightning-4step-t2i-adapter":
-        raise ValueError("M6 teacher must be the supported four-step SDXL-Lightning adapter")
-    remote_artifacts: list[str] = []
+        raise ValueError(
+            "M6 teacher must be the supported four-step SDXL-Lightning adapter"
+        )
+    if c1:
+        evidence = json.loads(base_manifest.read_text())
+        if (
+            teacher_config["adapter_kind"] != "canny"
+            or evidence["repo_id"] != "stabilityai/stable-diffusion-xl-base-1.0"
+            or not any(
+                f["path"] == "unet/diffusion_pytorch_model.fp16.safetensors"
+                and f.get("bytes") == 5135149760
+                and f["sha256"]
+                == "83e012a805b84c7ca28e5646747c90a243c65c8ba4f070e2d7ddc9d74661e139"
+                for f in evidence["files"]
+            )
+        ):
+            raise ValueError("C1 needs Canny and the pinned SDXL base UNet")
+        for key in ("max_pairs", "max_attempts", "max_seconds"):
+            if type(config.get(key)) is not int or config[key] < 1:
+                raise ValueError(f"missing or invalid C1 cap {key}")
     _verify_dir_or_remote(
         base, base_manifest, "CreativeML Open RAIL++-M", label="sdxl_base", remote_artifacts=remote_artifacts
     )
@@ -145,7 +179,19 @@ def preflight(config_path: str | Path) -> dict:
         row_hashes.append(img_hash)
     if len(rows) < minimum or len(seen_sources) < minimum:
         raise ValueError(f"preflight needs at least {minimum} unique source images before teacher filtering")
-    splits = validate_manifest_coverage(rows, seed=int(config.get("seed", 2026)), fallback_groups=row_hashes)
+    if c1:
+        avatars = {
+            h
+            for h, row in zip(row_hashes, rows)
+            if row["preset"] == "avatar"
+            and row["source_kind"] == "photo"
+            and row.get("theme_id", "none") == "none"
+        }
+        if len(avatars) < minimum:
+            raise ValueError("too few unique C1 portraits")
+    splits = validate_manifest_coverage(
+        rows, seed=int(config.get("seed", 2026)), fallback_groups=row_hashes
+    )
 
     dino_bundle = _path(root, config["dinov2_bundle"])
     dino_manifest = _path(root, config["dinov2_manifest"])
@@ -179,12 +225,37 @@ def preflight(config_path: str | Path) -> dict:
         if themes - {sprite["theme_id"] for sprite in sprites}:
             raise ValueError("missing exemplar provenance for requested theme")
         exemplar_count = len(sprites)
-    return {"status": "PREFLIGHT_PASS", "source_rows": len(rows),
-            "unique_source_files": len(seen_sources), "min_pairs": minimum,
-            "splits": splits, "recipe_pins": "staged" if staged else "metadata-only",
-            "theme_exemplars": exemplar_count,
-            "remote_fetch_artifacts": remote_artifacts,
-            "teacher": "SDXL-Lightning-4-step + T2I-Adapter", "gpu_allocated": False}
+    details = {}
+    if c1:
+        from ml.themes.exemplars import TEMPLATES, template
+        from ml.themes.train_lora import recipe
+
+        for theme in TEMPLATES:
+            cfg = recipe(theme)
+            if (
+                not template(theme).is_file()
+                or cfg["training_base"] != evidence["repo_id"]
+                or (cfg["rank"], cfg["alpha"], cfg["steps"]) != (16, 8, 750)
+            ):
+                raise ValueError("missing C1 mannequin or incorrect LoRA plan")
+        details = {
+            "phase": "C1",
+            "eligible_portraits": len(avatars),
+            "target_per_theme": config["max_pairs"],
+        }
+    return {
+        **details,
+        "status": "PREFLIGHT_PASS",
+        "source_rows": len(rows),
+        "unique_source_files": len(seen_sources),
+        "min_pairs": minimum,
+        "splits": splits,
+        "recipe_pins": "staged" if staged else "metadata-only",
+        "theme_exemplars": exemplar_count,
+        "remote_fetch_artifacts": remote_artifacts,
+        "teacher": "SDXL-Lightning-4-step + T2I-Adapter",
+        "gpu_allocated": False,
+    }
 
 
 def main() -> None:
