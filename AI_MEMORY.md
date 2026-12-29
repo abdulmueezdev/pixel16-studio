@@ -179,6 +179,8 @@ Backend gates @ b141db5 passed. python -m pytest -W error -q 195 passed in 85.46
 
 - B24 | Codex → Antigravity | TASK-11b @ 9074e91 | CPU PASS | Adaptive Oklab border matte with 85% safe box, descriptive prompts, early partial census and diagnostic downloads. Scope clamps raw 60–160, pairs 200–500 and steps 450–900. Fewer than 80 raw cannot meet curation and aborts. pytest -W error 210 passed, 13 focused, Ruff, mypy core 14 / ML 27 and OpenAPI clean. CPU preflight PASS (1200 sources, 800 eligible), packaged dry run 17 passed. No GPU, real rejection rate unverified.
 
+- B25 | Codex → CTO | TASK-12 forge @ 09135f3 | CPU PASS | Original CC0 procedural 1:3 and 1:6 controls pass silhouette screening and 1024² Canny. Offline C1 job configuration and bank digest checks feed the existing LoRA hero pipeline. Fixed seed sequence, pass-one reference, trimmed Oklab slots covered. pytest -W error 213 passed, Ruff clean, core/ML mypy 14/28, OpenAPI OK. No GPU or live model claims.
+
 ## 6. Sync protocol
 
 1. Read memory and graph before source. The host runs `git pull --rebase origin master` before launching Ralph and syncs after a verified merge. Inside the sandbox, never fetch, pull, push or rebase. Ralph uses its mounted local HEAD and commits only its own verified task by exact paths. Never change remotes or discard others’ work.

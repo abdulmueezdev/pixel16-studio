@@ -165,3 +165,38 @@ def test_lora_dry_run(tmp_path):
     report = train("medieval", bank, base, proof, tmp_path / "output")
     assert not report["gpu_allocated"] and not (tmp_path / "output").exists()
     assert report["config"]["checkpoints"] == [450, 600, 750]
+
+
+@pytest.mark.parametrize(("theme", "ratio"), [("medieval", 3), ("darkfantasy", 6)])
+def test_cc0_full_body_pose(theme, ratio):
+    import numpy as np
+
+    from ml.forge import canny_edges, full_body
+    from ml.themes.exemplars import silhouette
+
+    pose = full_body(theme)
+    assert pose.size == (1024, 1024)
+    assert silhouette(pose, theme) == ratio
+    assert pose.tobytes() == full_body(theme).tobytes()
+    edges = canny_edges(pose)
+    assert edges.mode == "RGB" and edges.size == pose.size
+    assert set(np.unique(edges)) == {0, 255}
+    assert edges.getbbox()[1] > 76 and edges.getbbox()[3] < 948
+
+
+def test_trimmed_hero_slots():
+    import numpy as np
+
+    from engine.color import oklab
+    from ml.themes.identity import colors, prompt_slots
+
+    pixels = np.array(
+        [[[161, 82, 41]] * 8 + [[0, 0, 0], [255, 255, 255]]], dtype=np.uint8
+    )
+    palette = colors(
+        Image.fromarray(pixels),
+        {k: np.ones((1, 10), bool) for k in ("skin", "hair", "collar")},
+    )
+    for part, lab in palette.items():
+        np.testing.assert_allclose(lab, oklab(pixels[0, 0] / 255.0))
+        assert part in prompt_slots(palette)

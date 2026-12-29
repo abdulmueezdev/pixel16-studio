@@ -22,6 +22,7 @@ from ml.themes.clearance import verify_pins
 from ml.themes.exemplars import batch, face_counter
 from ml.themes.exemplars import template as bundled_template
 from ml.themes.hero import hero_source, two_pass
+from ml.themes.pose import full_body
 from ml.themes.train_lora import recipe
 
 ROOT = Path(__file__).resolve().parent / "themes"
@@ -164,8 +165,14 @@ def mannequin(plan: dict) -> Image.Image:
 
 def generate(plan: dict, teacher_path: Path, lora: Path, output: Path, seed: int, portrait: Path, hardware: str) -> None:
     """Write an unapproved sprite and its generation evidence for human review."""
-    config = json.loads(teacher_path.read_text())
-    if config["adapter_kind"] != "canny" or lora.suffix != ".safetensors":
+    from ml.preflight import job_inputs
+    from ml.remote_weights import read_teacher
+
+    config, root = job_inputs(teacher_path)
+    teacher_config, teacher_root = (
+        read_teacher(config, root) if config.get("phase") == "C1" else (config, root)
+    )
+    if teacher_config["adapter_kind"] != "canny" or lora.suffix != ".safetensors":
         raise ValueError("expected Canny adapter and safetensors LoRA")
     evidence = verify_artifact_manifest(lora, plan["lora_config"]["model_license"])
     if evidence.get("theme_id") != plan["theme_id"]:
@@ -174,6 +181,8 @@ def generate(plan: dict, teacher_path: Path, lora: Path, output: Path, seed: int
     from ml.themes.exemplars import training_rows
 
     bank = lora.parent / evidence["theme_exemplar_manifest"]
+    if bank.name == "training.json" and sha256_file(bank) != evidence["bank_sha256"]:
+        raise ValueError("LoRA bank digest mismatch")
     rows = (
         training_rows(bank)
         if bank.name == "training.json"
@@ -183,9 +192,10 @@ def generate(plan: dict, teacher_path: Path, lora: Path, output: Path, seed: int
         raise ValueError("LoRA bank theme mismatch")
     source = hero_source(portrait)
     config.update(device_config(hardware))
-    teacher = load_teacher(config, teacher_path.parent, defer_placement=True)
+    teacher_config.update(device_config(hardware))
+    teacher = load_teacher(teacher_config, teacher_root, defer_placement=True)
     results = two_pass(
-        teacher, plan, config, teacher_path.parent, lora, source, mannequin(plan), seed
+        teacher, plan, config, root, lora, source, full_body(plan["theme_id"]), seed
     )
     output.mkdir(parents=True, exist_ok=False)
     metadata: dict = dict(
@@ -283,7 +293,7 @@ def main() -> None:
         generate(plan, args.teacher, args.lora, args.write, args.seed,args.portrait,args.hardware)
         return
     if not args.candidate and not args.provenance:
-        print(json.dumps({"canny_size": canny_edges(mannequin(plan)).size, "gpu_allocated": False}))
+        print(json.dumps({"canny_size": canny_edges(full_body(args.theme)).size, "gpu_allocated": False}))
         return
     if not args.candidate or not args.provenance:
         parser.error("export requires --candidate and --provenance")

@@ -264,6 +264,9 @@ def test_hero_body_conditioning_and_deadline(monkeypatch):
         "body",
     )
     result = hero.render_stages(*args)
+    assert [k["generator"].initial_seed() for k in frames] == [3, 4, 5] * 2
+    assert "front-facing hero bust" in frames[0]["prompt"]
+    assert "full body" in frames[3]["prompt"]
     assert scales == [SCALES["portrait"], SCALES["body"]]
     assert [k["adapter_conditioning_scale"] for k in frames] == [0.75] * 3 + [0.85] * 3
     assert [k["adapter_conditioning_factor"] for k in frames] == [0.80] * 3 + [0.85] * 3

@@ -143,7 +143,7 @@ def render_stages(
             if deadline is not None and time.monotonic() >= deadline:
                 raise TimeoutError("pair time cap reached")
             latents = pipe(
-                prompt=f"{prompt}, {'hero portrait' if stage == 'portrait' else 'full body, feet visible'}",
+                prompt=f"{prompt}, {'front-facing hero bust portrait' if stage == 'portrait' else 'front-facing full body, feet visible'}",
                 image=control,
                 ip_adapter_image=reference.convert("RGB"),
                 num_inference_steps=4,

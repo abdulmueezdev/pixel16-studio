@@ -15,13 +15,13 @@ if Path("/content/pixel16/ml/c1_config.json").is_file():
 
 from ml.c1_scope import checkpoints as steps
 from ml.c1_scope import scope
-from ml.forge import device_config, exemplar_batch, mannequin
+from ml.forge import device_config, exemplar_batch, full_body
 from ml.gen_pairs import PALETTES, DINOv2IdentityFloor, generate_pairs
 from ml.preflight import job_inputs, preflight
 from ml.remote_weights import ensure_job_weights, read_teacher
 from ml.teachers import load_teacher
 from ml.themes.clearance import verify_pins
-from ml.themes.exemplars import template, training_rows
+from ml.themes.exemplars import training_rows
 from ml.themes.pair_teacher import PairTeacher
 from ml.themes.train_lora import train
 
@@ -155,7 +155,7 @@ def run(config_path, hardware):
                     lora,
                     paths,
                     identity,
-                    mannequin({"template": str(template(theme))}),
+                    full_body(theme),
                     hardware,
                 )
                 archive = output / f"{theme}.tar"

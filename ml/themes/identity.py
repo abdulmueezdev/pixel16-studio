@@ -71,9 +71,8 @@ def colors(image, masks):
         if not len(samples):
             raise ValueError(f"no confident {slot} pixels")
         low, high = np.quantile(samples[:, 0], [0.15, 0.85])
-        result[slot] = np.median(
-            samples[(samples[:, 0] >= low) & (samples[:, 0] <= high)], axis=0
-        )
+        trimmed = samples[(samples[:, 0] >= low) & (samples[:, 0] <= high)]
+        result[slot] = np.median(trimmed if len(trimmed) else samples, axis=0)
     return result
 
 
