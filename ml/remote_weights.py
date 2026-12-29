@@ -8,6 +8,7 @@ import re
 import urllib.request
 from pathlib import Path, PurePosixPath
 
+from engine.weights import ISNET, MODELS, RELEASES, verified
 from ml.teachers import sha256_file
 from ml.themes.clearance import PINS, verify_pins
 
@@ -83,7 +84,7 @@ def validate_remote_manifest(
 def _stream_verified(
     url: str, dest: Path, expected_sha256: str, expected_bytes: int | None = None
 ) -> None:
-    if not url.startswith(
+    if (url, expected_sha256, expected_bytes) != RELEASES[ISNET] and not url.startswith(
         (HF_PREFIX, "https://storage.googleapis.com/mediapipe-models/")
     ):
         raise ValueError(f"refusing unapproved URL: {url!r}")
@@ -181,6 +182,17 @@ def ensure_recipe_weights(directory: Path) -> None:
         _stream_verified(item["url"], dest, item["sha256"], item["bytes"])
 
 
+def isnet_pin(*, fetch=False):
+    """Verify the engine release, staged under /content/pixel16/models in Colab."""
+    url, digest, size = RELEASES[ISNET]
+    path = MODELS / ISNET
+    if fetch:
+        _stream_verified(url, path, digest, size)
+    if (fetch or path.exists()) and not verified(path, ISNET):
+        raise ValueError("unverified IS-Net release")
+    return {"file": ISNET, "sha256": digest, "bytes": size, "verified": path.is_file()}
+
+
 def ensure_job_weights(config: dict, root: Path) -> None:
     """Ensure all pinned remote teacher and DINOv2 weights exist on local SSD."""
 
@@ -188,6 +200,8 @@ def ensure_job_weights(config: dict, root: Path) -> None:
         path = Path(raw)
         return path if path.is_absolute() else base / path
 
+    if config.get("phase") == "C1":
+        isnet_pin(fetch=True)
     teacher_cfg, troot = read_teacher(config, root)
     if "recipe_root" in config:
         ensure_recipe_weights(root / config["recipe_root"])

@@ -18,7 +18,7 @@ from ml.gen_pairs import (
     validate_source_row,
     verify_dinov2_bundle,
 )
-from ml.remote_weights import read_teacher, validate_remote_manifest
+from ml.remote_weights import isnet_pin, read_teacher, validate_remote_manifest
 from ml.teachers import verify_artifact_manifest, verify_directory_manifest
 from ml.themes.clearance import PINS, screen, verify_pins
 from ml.train_student import verify_lpips_bundle
@@ -241,8 +241,16 @@ def preflight(config_path: str | Path) -> dict:
                 or (cfg["rank"], cfg["alpha"], cfg["steps"]) != (16, 8, 750)
             ):
                 raise ValueError("missing C1 mannequin or incorrect LoRA plan")
+        pin = isnet_pin(
+            fetch=Path("/content/pixel16").resolve()
+            == Path(__file__).resolve().parents[1]
+        )
+        if not pin["verified"]:
+            remote_artifacts.append("isnet")
         details = {
-            "phase": "C1", "scope": profile(),
+            "isnet": pin,
+            "phase": "C1",
+            "scope": profile(),
             "eligible_portraits": len(avatars),
             "target_per_theme": config["max_pairs"],
         }

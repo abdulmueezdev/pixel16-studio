@@ -1,7 +1,7 @@
 """Native-grid C1 training art and opaque chroma composites."""
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 from engine.color import ADAPTIVE, nearest, oklab, project
 from engine.export import verify
@@ -13,13 +13,11 @@ GRIDS = {"bust": (64, 64), "body": (128, 256)}
 
 def prompt_for(theme, role, kind):
     field = {"medieval": "magenta", "darkfantasy": "green"}[theme]
-    pose = "front-facing bust" if kind == "bust" else "full body, feet visible"
+    pose = "front-facing bust" if kind == "bust" else "full-body figure"
     name = "dark fantasy" if theme == "darkfantasy" else "medieval"
     return (
-        f"flat 2D {name} pixel art game sprite, {role}, {pose}, single figure, "
-        "hand-placed pixel clusters, hard-edged cel shading, crisp 1px outline, "
-        "orthographic front view, no 3D render, no glossy plastic, no volumetric lighting, "
-        f"subject colors fully opaque and distinct from the uniform flat solid {field} field"
+        f"uniform flat solid bright {field} background, single centered {pose}, "
+        f"{name} {role}, flat 2D pixel art, crisp outline, cel shading"
     )
 
 
@@ -33,7 +31,17 @@ def snap(sprite, kind):
         left, _, right, _ = sprite.getbbox()
         width = sprite.height // 2
         if right - left > width:
-            raise ValueError("body too wide")
+            sprite = ImageOps.contain(
+                sprite.crop(sprite.getbbox()),
+                (width, sprite.height),
+                Image.Resampling.NEAREST,
+            )
+            padded = Image.new("RGBA", (width, width * 2))
+            padded.paste(
+                sprite, ((width - sprite.width) // 2, (2 * width - sprite.height) // 2)
+            )
+            sprite = padded
+            left, right = 0, width
         x = (left + right - width) // 2
         sprite = sprite.crop((x, 0, x + width, sprite.height))
     _, rgb, visible = collapse(np.asarray(sprite), h, w)

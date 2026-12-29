@@ -109,7 +109,12 @@ def test_recipe_clearance(tmp_path):
             screen({"alias": [banned]})
 
 
-def test_hero_selection_and_cleanup():
+def test_hero_selection_and_cleanup(monkeypatch):
+    import numpy as np
+
+    monkeypatch.setattr(
+        "ml.themes.identity.isnet", lambda: lambda rgb: np.zeros(rgb.shape[:2])
+    )
     from ml.themes.hero import SCALES, best
     from ml.themes.identity import audit, remove_key
 

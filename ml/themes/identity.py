@@ -1,6 +1,7 @@
 """Local MediaPipe masks, prompt colors and sprite audits."""
 
 from collections import deque
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -8,7 +9,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 
 from engine.color import oklab
-from ml.c1_scope import chroma_limit
+from engine.weights import MODELS
 from ml.prepare_smoke_sources import canny_edges
 
 SCALES = {
@@ -30,9 +31,25 @@ KEYS = {"medieval": "#FF00FF", "darkfantasy": "#00FF88"}
 BACKDROPS = {"medieval": "bright magenta", "darkfantasy": "bright green"}
 
 
-def purge_chroma(rgb, matte, distance):
+@lru_cache(maxsize=1)
+def isnet():
+    from engine.neural import load_models
+
+    model = load_models(MODELS).isnet_cpu
+    if model is None:
+        raise RuntimeError("verified IS-Net weights required for curation")
+    return model
+
+
+def purge_chroma(rgb, matte, stats):
     """Propagate the nearest clean RGB through the matte in four-connected layers."""
-    dirty = matte & (distance < chroma_limit())
+    lab = oklab(rgb[matte] / 255.0)
+    dirty = np.zeros_like(matte)
+    refs = oklab(np.array([[255, 0, 255], [0, 255, 136]]) / 255.0)
+    dirty[matte] = (
+        np.minimum.reduce([np.linalg.norm(lab - c, axis=-1) for c in refs]) <= 0.12
+    )
+    stats["purge_fraction"] = float(dirty.sum() / matte.sum())
     if not dirty.any():
         return
     if dirty.sum() > 0.06 * matte.sum():
@@ -43,48 +60,86 @@ def purge_chroma(rgb, matte, distance):
     while frontier:
         y, x = frontier.popleft()
         for j, i in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
-            if dirty[j, i]:
+            if 0 <= j < dirty.shape[0] and 0 <= i < dirty.shape[1] and dirty[j, i]:
                 rgb[j, i] = rgb[y, x]
                 dirty[j, i] = False
                 frontier.append((j, i))
     if dirty.any():
-        raise ValueError("chroma_contamination")
+        # A disconnected, entirely keyed island has no clean four-neighbor seed.
+        matte[dirty] = False
 
 
-def remove_key(image, theme, tolerance=0.12):
-    """Remove the dominant border-connected matte, purging enclosed backdrop spill."""
-    if theme not in BACKDROPS or not 0.08 <= tolerance <= 0.15:
-        raise ValueError("invalid matte parameters")
-    rgb = np.array(image.convert("RGB"))
-    ring = np.zeros(rgb.shape[:2], dtype=bool)
+def border_fallback(rgb):
+    ring = np.zeros(rgb.shape[:2], bool)
     ring[[0, -1]] = True
     ring[:, [0, -1]] = True
-    median = np.median(rgb[ring], axis=0)
-    distance = np.linalg.norm(oklab(rgb / 255.0) - oklab(median / 255.0), axis=-1)
-    labels, _ = ndimage.label(distance <= tolerance)
-    counts = np.bincount(labels[ring])[1:]
-    if not counts.size or counts.max() < 0.99 * ring.sum():
-        raise ValueError("inconsistent border")
-    bg = np.isin(labels, np.flatnonzero(counts) + 1)
-    if not 0.05 <= (~bg).mean() <= 0.95:
-        raise ValueError("foreground area")
-    y, x = ndimage.find_objects((~bg).astype(np.uint8))[0]
-    if any(
-        min(axis.start, size - axis.stop) < size * 0.075
-        for axis, size in zip((y, x), bg.shape, strict=True)
-    ):
-        raise ValueError("outside safe box")
-    purge_chroma(rgb, ~bg, distance)
-    interior = ndimage.binary_erosion(~bg)
-    if not interior.any():
-        raise ValueError("empty interior")
-    indices = ndimage.distance_transform_edt(
-        ~interior, return_distances=False, return_indices=True
+    reference = oklab(np.median(rgb[ring], axis=0) / 255.0)
+    close = np.linalg.norm(oklab(rgb / 255.0) - reference, axis=-1) <= 0.20
+    return ~ndimage.binary_propagation(ring & close, mask=close)
+
+
+def centered_components(mask, stats):
+    h, w = mask.shape
+    labels, count = ndimage.label(mask, np.ones((3, 3)))
+    sizes = np.bincount(labels.ravel(), minlength=count + 1)
+    overlaps = np.bincount(
+        labels[h // 4 : 3 * h // 4, w // 4 : 3 * w // 4].ravel(), minlength=count + 1
     )
-    rgb[bg] = 0
-    rim = ~bg & ~interior
-    rgb[rim] = rgb[indices[0][rim], indices[1][rim]]
-    return Image.fromarray(np.dstack((rgb, (~bg).astype(np.uint8) * 255)))
+    keep = overlaps > 0
+    keep[0] = False
+    # Corner figures can graze the center box with a hand or edge of a robe.
+    if keep.sum() > 1:
+        primary = overlaps[1:].argmax() + 1
+        substantial = sizes >= 0.05 * sizes[primary]
+        keep &= ~(
+            substantial & (overlaps < 0.10 * sizes) & (np.arange(count + 1) != primary)
+        )
+    stats["removed"] = int(count - keep.sum())
+    return keep[labels]
+
+
+def remove_key(image, theme, *, segment=None, stats=None):
+    """Segment once. Only a degenerate model mask permits a border estimate."""
+    if theme not in KEYS:
+        raise ValueError("invalid theme")
+    if stats is None:
+        stats = {}
+    rgb = np.array(image.convert("RGB"))
+    prediction = np.asarray((segment if segment is not None else isnet())(rgb))
+    if prediction.shape != rgb.shape[:2] or not np.isfinite(prediction).all():
+        raise ValueError("invalid IS-Net output")
+    matte = prediction >= 0.5
+    stats["fallback"] = not 0.05 <= matte.mean() <= 0.95
+    if stats["fallback"]:
+        matte = border_fallback(rgb)
+    matte = centered_components(matte, stats)
+    stats["coverage"] = float(matte.mean())
+    if not 0.05 <= stats["coverage"] <= 0.95:
+        raise ValueError("foreground area")
+    purge_chroma(rgb, matte, stats)
+    interior = ndimage.binary_erosion(matte)
+    if interior.any():
+        rim = matte & ~interior
+        idx = ndimage.distance_transform_edt(
+            ~interior, return_distances=False, return_indices=True
+        )
+        rgb[rim] = rgb[idx[0][rim], idx[1][rim]]
+    rgb[~matte] = 0
+    sprite = Image.fromarray(np.dstack((rgb, matte.astype(np.uint8) * 255)))
+    bbox = sprite.getbbox()
+    if bbox is None:
+        raise ValueError("foreground area")
+    x, y, r, b = bbox
+    width, height = sprite.size
+    mx, my = int(np.ceil(width * 0.075)), int(np.ceil(height * 0.075))
+    if x < mx or y < my or r > width - mx or b > height - my:
+        subject = sprite.crop((x, y, r, b))
+        subject.thumbnail((width - 2 * mx, height - 2 * my), Image.Resampling.NEAREST)
+        sprite = Image.new("RGBA", sprite.size)
+        sprite.paste(
+            subject, ((width - subject.width) // 2, (height - subject.height) // 2)
+        )
+    return sprite
 
 
 def colors(image, masks):

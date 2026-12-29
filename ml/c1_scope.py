@@ -39,14 +39,10 @@ def figure_height():
     )
 
 
-def chroma_limit():
-    return max(0.08, min(0.18, float(os.getenv("C1_CHROMA_DE", ".12"))))
-
-
 def profile():
     return {
         **scope(),
         "C1_STAGES": ",".join(selected_stages()),
         "C1_FIGURE_HEIGHT_FRAC": figure_height() / 1024,
-        "C1_CHROMA_DE": chroma_limit(),
+        "C1_CHROMA_DE": 0.12,
     }

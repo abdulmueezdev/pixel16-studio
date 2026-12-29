@@ -55,6 +55,14 @@ def test_c1_pins_stream_sizes_and_digests(tmp_path, monkeypatch):
         screen("IP-Adapter-FaceID")
 
 
+@pytest.fixture(autouse=True)
+def synthetic_mask(monkeypatch):
+    # Flat test frames deliberately exercise the degenerate-mask fallback.
+    monkeypatch.setattr(
+        "ml.themes.identity.isnet", lambda: lambda rgb: np.zeros(rgb.shape[:2])
+    )
+
+
 @pytest.mark.parametrize("error", ["503 unavailable", "403 denied"])
 def test_hardware_retry_only_on_503(monkeypatch, error):
     calls = []
@@ -113,7 +121,10 @@ def test_batch_filters_and_contact(tmp_path, theme):
     )
     assert len(training_rows(bank)) == 80
     assert all(row["native_grid"] == [128, 256] for row in training_rows(bank))
-    assert json.loads(bank.read_text())["rejected"] == {"1": "duplicate", "2": "Janus"}
+    assert json.loads(bank.read_text())["rejected"] == {
+        "1": "duplicate",
+        "2": "multi_figure_only_if_uncleanable",
+    }
     assert len(list((bank.parent / "raw").glob("*.png"))) == 130
     with Image.open(bank.parent / f"exemplar_contact_{theme}.png") as image:
         assert image.size == (1600, 1280)
@@ -314,15 +325,18 @@ def test_adaptive_matte():
             mask, 255 * ((x >= 30) & (x < 70) & (y >= 10) & (y < 90))
         )
         frame.paste("#211111", (2, 10, 30, 90))
-        with pytest.raises(ValueError, match="safe box"):
-            remove_key(frame, "medieval")
+        x0, y0, x1, y1 = remove_key(frame, "medieval").getbbox()
+        assert min(x0, y0, 100 - x1, 100 - y1) >= 8
 
 
 def test_c1_fail_fast(tmp_path, monkeypatch):
     monkeypatch.setenv("C1_RAW_PER_THEME", "82")
 
     def generate(*args, prompt, seed):
-        assert "uniform flat solid magenta field" in prompt and "#" not in prompt
+        assert (
+            "uniform flat solid bright magenta background" in prompt
+            and "#" not in prompt
+        )
         return Image.new("RGB", (32, 32), "pink")
 
     plan = {

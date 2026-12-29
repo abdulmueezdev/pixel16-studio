@@ -13,6 +13,14 @@ from ml.themes.identity import KEYS, remove_key
 from ml.themes.style import GRIDS, prompt_for, snap, training_canvas
 
 
+@pytest.fixture(autouse=True)
+def synthetic_mask(monkeypatch):
+    # Flat test frames deliberately exercise the degenerate-mask fallback.
+    monkeypatch.setattr(
+        "ml.themes.identity.isnet", lambda: lambda rgb: np.zeros(rgb.shape[:2])
+    )
+
+
 @pytest.mark.parametrize("kind", ["medieval", "darkfantasy", "bust"])
 def test_c1_canny_safe_box(kind, monkeypatch):
     monkeypatch.delenv("C1_FIGURE_HEIGHT_FRAC", raising=False)
@@ -89,16 +97,12 @@ def test_c1_snap_idempotent_zero_mixel(kind):
 )
 def test_c1_style_prompt(theme, field):
     prompt = prompt_for(theme, "archer", "body")
-    for text in (
-        "flat 2D",
-        "archer",
-        "crisp 1px outline",
-        "no 3D render",
-        "no glossy plastic",
-        "no volumetric lighting",
-        f"solid {field} field",
-    ):
-        assert text in prompt
+    assert prompt.startswith(f"uniform flat solid bright {field} background,")
+    assert "single centered full-body figure" in prompt and "archer" in prompt
+    assert "no " not in prompt and "#" not in prompt
+    import re
+
+    assert len(re.findall(r"[A-Za-z]+|[0-9]|[^\w\s]", prompt)) <= 40
 
 
 def test_c1_stage_selection(monkeypatch):

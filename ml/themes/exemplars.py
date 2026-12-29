@@ -87,6 +87,18 @@ def face_counter(paths):
         yield count
 
 
+def curate(frame, theme, kind, stats, *, segment=None):
+    """Keep shape heuristics for review without vetoing a valid cleaned matte."""
+    sprite = remove_key(frame, theme, segment=segment, stats=stats)
+    x, y, right, bottom = sprite.getbbox()
+    stats["ratio"] = (bottom - y) / (right - x)
+    try:
+        silhouette(sprite, theme, kind)
+    except ValueError as exc:
+        stats["shape_warning"] = str(exc)
+    return sprite
+
+
 def batch(plan, source, teacher, identity, output, seed, face_count, *, bust=None):
     """Generate distinct seeds, save original frames and select at most 80."""
     theme = plan["theme_id"]
@@ -134,10 +146,10 @@ def batch(plan, source, teacher, identity, output, seed, face_count, *, bust=Non
             if len(rows) == 80:
                 continue
             try:
-                sprite = remove_key(frame, theme)
-                ratio = silhouette(sprite, theme, kind)
+                stats: dict = {}
+                sprite = curate(frame, theme, kind, stats)
                 if face_count(sprite) > 1:
-                    raise ValueError("Janus")
+                    raise ValueError("multi_figure_only_if_uncleanable")
                 crop = sprite.crop(sprite.getbbox())
                 feature = identity.embedding(crop).detach().cpu().numpy().ravel()
                 if not np.isfinite(feature).all() or not np.isclose(
@@ -168,7 +180,7 @@ def batch(plan, source, teacher, identity, output, seed, face_count, *, bust=Non
                     "caption": prompt,
                     "kind": kind,
                     "native_grid": list(GRIDS[kind]),
-                    "ratio": ratio,
+                    **stats,
                     "max_cosine": similarity,
                 }
             )
