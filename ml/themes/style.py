@@ -11,17 +11,25 @@ from engine.spatial import collapse
 GRIDS = {"bust": (64, 64), "body": (128, 256)}
 
 
-def prompt_for(theme, role, kind):
-    pose = "front-facing bust" if kind == "bust" else "full-body figure"
+ROLES = (
+    "scout", "smith", "ranger", "scholar", "adventurer",
+    "herbalist", "merchant", "knight", "explorer", "archer",
+)
+
+
+def prompt_for(theme, role, kind, *, index=None):
+    """Use the raw generation index, independent of seed offset and rejects."""
+    pose = "front-facing head and shoulders" if kind == "bust" else "full-body figure"
     name = "dark fantasy" if theme == "darkfantasy" else "medieval"
-    palette = (
-        "deep crimson, obsidian, bone, tarnished silver, old gold accents"
-        if theme == "darkfantasy"
-        else "warm earthy ochre, terracotta, broad olive cloak, leather, brass trim, dark plum outlines"
-    )
+    palette = "deep crimson, obsidian, bone, tarnished silver, old gold accents"
+    if theme == "medieval":
+        palette = "warm earthy ochre, terracotta, leather, brass trim, dark plum outlines"
+        if index is not None and index % 5 == 0:
+            garment = "cloak" if kind == "bust" else "tunic"
+            palette = f"olive green {garment}, {palette}"
     return (
-        f"{palette}, single centered {pose}, {name} {role}, "
-        "2D pixel art, cel shading, solid contrasting backdrop"
+        f"{palette}, single centered {pose}, {name} {role} character, "
+        "2D pixel art, cel shading, plain solid contrasting backdrop"
     )
 
 

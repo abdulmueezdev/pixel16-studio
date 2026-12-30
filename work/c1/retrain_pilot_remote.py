@@ -27,22 +27,10 @@ from ml.remote_weights import ensure_job_weights, read_teacher
 from ml.teachers import load_teacher, sha256_file
 from ml.themes.clearance import verify_pins
 from ml.themes.exemplars import curate, face_counter, template
-from ml.themes.style import GRIDS, prompt_for, snap, training_canvas
+from ml.themes.style import GRIDS, ROLES, prompt_for, snap, training_canvas
 
 TARGET = 20
 MAX_RAW = 40
-ROLES = (
-    "scout",
-    "smith",
-    "ranger",
-    "scholar",
-    "mage",
-    "healer",
-    "merchant",
-    "knight",
-    "pilot",
-    "archer",
-)
 PILOT_ROOT = Path("/content/m6/c1/pilot")
 BUNDLE_PATH = Path("/content/m6/c1/pilot_bundle.tar")
 THEMES = ("medieval", "darkfantasy")
@@ -81,7 +69,7 @@ def _generate_theme(theme, cfg, teacher, identity, paths, output, seed, stop_at)
                 n = seed + index
                 role = ROLES[index % len(ROLES)]
                 pose, edges, kind = controls[index % len(controls)]
-                prompt = prompt_for(theme, role, kind)
+                prompt = prompt_for(theme, role, kind, index=index)
                 if prompt not in prompts_seen:
                     prompts_seen.append(prompt)
                 frame = teacher.generate(pose, edges, prompt=prompt, seed=n)

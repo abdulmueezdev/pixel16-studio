@@ -11,8 +11,9 @@ from ml.themes.exemplars import TEMPLATES, training_rows
 
 
 def pack_bank(bank, rows):
+    candidates = rows + json.loads(bank.read_text()).get("reserves", [])
     with tarfile.open(bank.with_name("bank.tar"), "x:") as archive:
-        for name in [bank.name, *(row["file"] for row in rows)]:
+        for name in [bank.name, *(row["file"] for row in candidates)]:
             archive.add(bank.parent / name, arcname=name)
 
 

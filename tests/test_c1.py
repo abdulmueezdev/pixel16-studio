@@ -178,7 +178,7 @@ def test_c1_sequence_and_caps(tmp_path, monkeypatch, fail_stage):
         def generate(source, edges, prompt, seed):
             image = Image.new("RGB", (100, 100), KEYS[theme])
             width = 30 if theme == "medieval" else 18
-            if "front-facing bust" in prompt:
+            if "front-facing head and shoulders" in prompt:
                 image.paste((seed, 95, 30), (14, 10, 86, 90))
                 return image
             ImageDraw.Draw(image).rectangle(

@@ -14,7 +14,7 @@ from ml.prepare_smoke_sources import LIGHTNING_REV, canny_edges
 from ml.teachers import sha256_file
 from ml.themes.clearance import screen
 from ml.themes.identity import remove_key
-from ml.themes.style import GRIDS, prompt_for, snap, training_canvas
+from ml.themes.style import GRIDS, ROLES, prompt_for, snap, training_canvas
 
 TEMPLATES = {"medieval": "medieval-chibi.svg", "darkfantasy": "darkfantasy-tall.svg"}
 
@@ -99,8 +99,22 @@ def curate(frame, theme, kind, stats, *, segment=None):
     return sprite
 
 
+def paste_tile(sheet, canvas, index):
+    tile = ImageOps.pad(canvas, (160, 160), method=Image.Resampling.NEAREST)
+    sheet.paste(tile, (index % 10 * 160, index // 10 * 160))
+
+
+def bank_census(generated, rows, rejected, reserves):
+    return {
+        "generated": generated,
+        "curated": len(rows),
+        "reserves": len(reserves),
+        "rejected": dict(Counter(rejected.values())),
+    }
+
+
 def batch(plan, source, teacher, identity, output, seed, face_count, *, bust=None):
-    """Generate distinct seeds, save original frames and select at most 80."""
+    """Keep the first 80 passes and screen remaining raw frames for audit swaps."""
     theme = plan["theme_id"]
     if Path(plan["template"]).resolve() != template(theme).resolve():
         raise ValueError("only original C1 mannequins allowed")
@@ -111,6 +125,7 @@ def batch(plan, source, teacher, identity, output, seed, face_count, *, bust=Non
     if bust is not None:
         controls.append((bust, canny_edges(bust), "bust"))
     rows: list[dict] = []
+    reserves: list[dict] = []
     rejected: dict[str, str] = {}
     features: list[np.ndarray] = []
     sheet = Image.new("RGB", (1600, 1280), "#ded8cc")
@@ -126,25 +141,12 @@ def batch(plan, source, teacher, identity, output, seed, face_count, *, bust=Non
                     flush=True,
                 )
             n = seed + index
-            role = (
-                "scout",
-                "smith",
-                "ranger",
-                "scholar",
-                "mage",
-                "healer",
-                "merchant",
-                "knight",
-                "pilot",
-                "archer",
-            )[index % 10]
+            role = ROLES[index % len(ROLES)]
             pose, edges, kind = controls[index % len(controls)]
-            prompt = prompt_for(theme, role, kind)
+            prompt = prompt_for(theme, role, kind, index=index)
             frame = teacher.generate(pose, edges, prompt=prompt, seed=n)
             frame.save(raw / f"{n}.png")
             generated += 1
-            if len(rows) == 80:
-                continue
             try:
                 stats: dict = {}
                 sprite = curate(frame, theme, kind, stats)
@@ -168,9 +170,12 @@ def batch(plan, source, teacher, identity, output, seed, face_count, *, bust=Non
             name = f"{theme}-{index:03d}"
             path = output / f"{name}.png"
             canvas.save(path)
-            tile = ImageOps.pad(canvas, (160, 160), method=Image.Resampling.NEAREST)
-            sheet.paste(tile, (len(rows) % 10 * 160, len(rows) // 10 * 160))
-            rows.append(
+            if len(rows) < 80:
+                paste_tile(sheet, canvas, len(rows))
+                destination = rows
+            else:
+                destination = reserves
+            destination.append(
                 {
                     "id": name,
                     "file": path.name,
@@ -185,11 +190,7 @@ def batch(plan, source, teacher, identity, output, seed, face_count, *, bust=Non
                 }
             )
     finally:
-        census = {
-            "generated": generated,
-            "curated": len(rows),
-            "rejected": dict(Counter(rejected.values())),
-        }
+        census = bank_census(generated, rows, rejected, reserves)
         (output / "rejects.json").write_text(json.dumps(census, indent=2))
         sheet.save(output / f"exemplar_contact_{theme}.png")
     evidence = {
@@ -199,6 +200,8 @@ def batch(plan, source, teacher, identity, output, seed, face_count, *, bust=Non
         "teacher": teacher.provenance,
         "raw": generated,
         "sprites": rows,
+        "reserves": reserves,
+        "census": census,
         "rejected": rejected,
     }
     bank = output / "training.json"
@@ -216,19 +219,20 @@ def training_rows(bank):
     screen(data)
     theme = data["theme"]
     rows = data["sprites"]
+    candidates = rows + data.get("reserves", [])
     model = data["teacher"]["lightning_unet"]
     if (
         data["training_only"] is not True
         or not 80 <= data["raw"] <= 160
         or len(rows) != 80
-        or len({r["sha256"] for r in rows}) != 80
-        or len({r["id"] for r in rows}) != 80
+        or len(candidates) > data["raw"]
+        or any(len({r[key] for r in candidates}) != len(candidates) for key in ("sha256", "id", "seed"))
         or data["template_sha256"] != sha256_file(template(theme))
         or model["revision"] != LIGHTNING_REV
         or model["license"] != "CreativeML Open RAIL++-M"
     ):
         raise ValueError("invalid training bank")
-    for row in rows:
+    for row in candidates:
         path = (bank.parent / row["file"]).resolve()
         if (
             path.parent != bank.parent.resolve()

@@ -96,7 +96,7 @@ def test_c1_snap_idempotent_zero_mixel(kind):
 def test_c1_style_prompt(theme):
     prompt = prompt_for(theme, "archer", "body")
     lead = {
-        "medieval": "warm earthy ochre, terracotta, broad olive cloak, leather, brass trim, dark plum outlines",
+        "medieval": "warm earthy ochre, terracotta, leather, brass trim, dark plum outlines",
         "darkfantasy": "deep crimson, obsidian, bone, tarnished silver, old gold accents",
     }
     assert prompt.startswith(lead[theme])
@@ -215,3 +215,41 @@ def test_bust_control_has_neck_and_tapered_shoulders():
     widths = mask.sum(axis=1)
     assert widths[int(len(mask) * 0.60)] < widths[len(mask) // 4]
     assert widths[-1] < widths.max() // 2
+
+
+def test_c1_secular_prompts_and_exact_olive_slots():
+    import re
+
+    from ml.themes.style import ROLES
+
+    triggers = {"saint", "holy", "icon", "portrait", "medallion", "shrine", "illuminated", "halo", "sacred", "altar", "arch", "frame"}
+    for theme in ("medieval", "darkfantasy"):
+        for index in range(160):
+            kind = "bust" if index % 2 else "body"
+            prompt = prompt_for(theme, ROLES[index % len(ROLES)], kind, index=index)
+            words = set(re.findall("[a-z]+", prompt.lower()))
+            assert not words & triggers
+            forced = theme == "medieval" and index % 5 == 0
+            garment = "cloak" if kind == "bust" else "tunic"
+            assert prompt.startswith(f"olive green {garment}, warm earthy ochre") == forced
+            assert ("olive" in words) == forced
+
+
+def test_c1_lightning_uses_positive_prompt_only(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from ml import teachers
+
+    teacher = object.__new__(teachers.SDXLLightningAdapterTeacher)
+    teacher.pipeline = Mock(_execution_device="cpu")
+    teacher.strength = 1.0
+    teacher.adapter_conditioning_scale = 0.8
+    frame = Image.new("RGB", (32, 32))
+    teacher.pipeline.return_value = SimpleNamespace(images=frame)
+    monkeypatch.setattr(teachers, "decode_latents", lambda pipe, image: image)
+    prompt = prompt_for("medieval", "scout", "body", index=0)
+    teacher.generate(frame, frame, prompt=prompt, seed=2026)
+    kwargs = teacher.pipeline.call_args.kwargs
+    assert kwargs["prompt"] == prompt and kwargs["guidance_scale"] == 0.0
+    assert not any(key.startswith("negative_prompt") for key in kwargs)

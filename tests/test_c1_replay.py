@@ -112,7 +112,8 @@ def test_c1_isnet_pin(tmp_path, monkeypatch):
 @pytest.mark.skipif(not (MODELS / ISNET).is_file(), reason="needs pinned CPU IS-Net")
 @pytest.mark.parametrize("theme", ["medieval", "darkfantasy"])
 @pytest.mark.parametrize("kind", ["bust", "body"])
-def test_c1_palette_cutout(theme, kind):
+@pytest.mark.parametrize("index", [0, 1])
+def test_c1_palette_cutout(theme, kind, index):
     """Exercise the real matte and canvas with synthetic prompt-color fixtures."""
     from PIL import ImageDraw
 
@@ -120,16 +121,22 @@ def test_c1_palette_cutout(theme, kind):
 
     colors = {
         "ochre": "#ca8b28",
-        "terracotta": "#b8482d",
         "olive": "#72702b",
+        "terracotta": "#b8482d",
+        "brass": "#bd963a",
         "plum": "#37182c",
         "crimson": "#98122c",
         "gold": "#c59335",
         "bone": "#e9d7ab",
         "obsidian": "#221a32",
     }
-    prompt = prompt_for(theme, "knight", kind)
-    helm, cloak, trim, ink = [color for name, color in colors.items() if name in prompt]
+    prompt = prompt_for(theme, "knight", kind, index=index)
+    if theme == "medieval":
+        names = ("ochre", "olive" if index == 0 else "terracotta", "brass", "plum")
+    else:
+        names = ("crimson", "gold", "bone", "obsidian")
+    assert all(name in prompt for name in names)
+    helm, cloak, trim, ink = [colors[name] for name in names]
     frame = Image.new("RGB", (256, 256), "white")
     draw = ImageDraw.Draw(frame)
     body = kind == "body"
