@@ -96,7 +96,7 @@ def test_c1_snap_idempotent_zero_mixel(kind):
 def test_c1_style_prompt(theme):
     prompt = prompt_for(theme, "archer", "body")
     lead = {
-        "medieval": "warm earthy ochre, terracotta, olive, leather, brass, dark plum outlines",
+        "medieval": "warm earthy ochre, terracotta, broad olive cloak, leather, brass trim, dark plum outlines",
         "darkfantasy": "deep crimson, obsidian, bone, tarnished silver, old gold accents",
     }
     assert prompt.startswith(lead[theme])
@@ -197,3 +197,21 @@ def test_c1_restore_only_enclosed_bust_pixels():
         assert sprite.getpixel((50, 50)) == (
             (152, 18, 44, 255) if kind == "bust" else (0, 0, 0, 0)
         )
+
+
+def test_native_integrity_before_compositing():
+    sprite = Image.new("RGBA", GRIDS["body"])
+    sprite.paste("#423561", (20, 20, 70, 220))
+    sprite.paste("#423561", (90, 50, 92, 110))
+    with pytest.raises(ValueError, match="fragmented"):
+        training_canvas(sprite, "darkfantasy")
+    sprite.paste("#423561", (70, 60, 90, 64))
+    training_canvas(sprite, "darkfantasy")
+
+
+def test_bust_control_has_neck_and_tapered_shoulders():
+    pose = mannequin({"template": template("darkfantasy")}, bust=True)
+    mask = np.asarray(pose.crop(pose.getbbox()))[..., 3] > 0
+    widths = mask.sum(axis=1)
+    assert widths[int(len(mask) * 0.60)] < widths[len(mask) // 4]
+    assert widths[-1] < widths.max() // 2

@@ -156,3 +156,34 @@ def test_c1_palette_cutout(theme, kind):
     colorful = (np.ptp(subject, axis=1) > 40).mean()
     print(theme, kind, f"colorful foreground {colorful:.1%}")
     assert colorful > 0.5
+
+
+def test_r1_integrity_replay():
+    """Reconstruct native masks from the private, neutral R1 training canvases."""
+    import json
+
+    from ml.teachers import sha256_file
+    from ml.themes.style import check_integrity
+
+    root = Path(__file__).resolve().parents[1] / "work/c1/retrain_pilot"
+    if not root.exists():
+        pytest.skip("requires local R1 pilot")
+    rejected = set()
+    for theme in ("medieval", "darkfantasy"):
+        rows = json.loads((root / theme / "manifest.json").read_text())["sprites"]
+        assert len(rows) == 20
+        for row in rows:
+            path = root / theme / row["file"]
+            assert sha256_file(path) == row["sha256"]
+            scale = 12 if row["kind"] == "bust" else 4
+            w, h = row["native_grid"]
+            x, y = (1024 - w * scale) // 2, (1024 - h * scale) // 2
+            with Image.open(path) as image:
+                rgb = np.asarray(image)[y:y+h*scale:scale, x:x+w*scale:scale]
+                alpha = (rgb != 224).any(axis=2)
+            try:
+                check_integrity(alpha)
+            except ValueError as exc:
+                assert str(exc) == "fragmented"
+                rejected.add(row["id"])
+    assert rejected == {"darkfantasy-012", "darkfantasy-016"}

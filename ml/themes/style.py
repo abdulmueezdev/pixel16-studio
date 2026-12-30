@@ -2,6 +2,7 @@
 
 import numpy as np
 from PIL import Image, ImageOps
+from scipy import ndimage
 
 from engine.color import ADAPTIVE, nearest, oklab, project
 from engine.export import verify
@@ -16,7 +17,7 @@ def prompt_for(theme, role, kind):
     palette = (
         "deep crimson, obsidian, bone, tarnished silver, old gold accents"
         if theme == "darkfantasy"
-        else "warm earthy ochre, terracotta, olive, leather, brass, dark plum outlines"
+        else "warm earthy ochre, terracotta, broad olive cloak, leather, brass trim, dark plum outlines"
     )
     return (
         f"{palette}, single centered {pose}, {name} {role}, "
@@ -61,7 +62,24 @@ def snap(sprite, kind):
     return Image.fromarray(native)
 
 
+def check_integrity(alpha):
+    """Reject broken silhouettes and substantial detached wisps at native scale."""
+    labels, count = ndimage.label(alpha, np.ones((3, 3)))
+    sizes = np.bincount(labels.ravel())[1:]
+    total = sizes.sum()
+    if not count or sizes.max() < 0.90 * total:
+        raise ValueError("fragmented")
+    primary = sizes.argmax()
+    for index, (y, x) in enumerate(ndimage.find_objects(labels)):
+        if index == primary or sizes[index] < 0.01 * total:
+            continue
+        h, w = y.stop - y.start, x.stop - x.start
+        if max(h, w) >= 6 * min(h, w):
+            raise ValueError("fragmented")
+
+
 def training_canvas(native, theme):
+    check_integrity(np.asarray(native.getchannel("A")))
     w, h = native.size
     scaled = native.resize((4 * w, 4 * h), Image.Resampling.NEAREST)
     table = [color[:3] for _, color in native.getcolors(33) or [] if color[3]]

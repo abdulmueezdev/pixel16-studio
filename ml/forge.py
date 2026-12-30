@@ -172,16 +172,16 @@ def mannequin(plan: dict, *, bust=False) -> Image.Image:
     height = figure_height()
     if bust:
         sprite = Image.new("RGBA", (height, height))
-        draw = ImageDraw.Draw(sprite)
-        draw.ellipse((height // 6, 0, 5 * height // 6, 3 * height // 4), "#382e2b")
-        draw.polygon(
-            [
-                (0, height - 1),
-                (0, 4 * height // 5),
-                (height // 2, 3 * height // 5),
-                (height - 1, 4 * height // 5),
-                (height - 1, height - 1),
-            ],
+        # One continuous head, neck and shoulder contour. A circular head over
+        # a rectangular base encouraged medallions in the Lightning pilot.
+        side = [
+            (50, 0), (61, 2), (70, 9), (74, 20), (73, 36), (69, 47),
+            (61, 56), (61, 63), (88, 73), (96, 80), (100, 92),
+            (83, 96), (50, 100),
+        ]
+        outline = side + [(100 - x, y) for x, y in reversed(side[1:-1])]
+        ImageDraw.Draw(sprite).polygon(
+            [((height - 1) * x // 100, (height - 1) * y // 100) for x, y in outline],
             "#382e2b",
         )
     else:

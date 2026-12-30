@@ -403,6 +403,9 @@ def test_training_loop_reports_real_v1_baseline_and_parity(tmp_path):
     }
     v1_ref = report["v1_reference"]
     gate = report["promotion_gate"]
+    from ml.recalibrate_palette import recalibrate
+
+    assert recalibrate({"training": report}) == gate
     assert gate["minimum_palette_accuracy"] == v1_ref["palette_accuracy"] - 0.02
     assert gate["pass"] == (report["validation"]["palette_accuracy"] >= gate["minimum_palette_accuracy"])
     assert v1_ref["dino"] > 0.0
@@ -622,3 +625,13 @@ def test_c1_pair_archive_uses_audited_candidate(tmp_path, theme, stage):
         record = json.loads(archive.extractfile("pairs.jsonl").read())
     assert record["theme_id"] == theme and record["identity_audit"]["stage"] == stage
     assert record["seed"] == 2028
+
+
+@pytest.mark.parametrize("edge", range(4))
+def test_border_delta_detects_each_seam_without_sign_cancellation(edge):
+    from ml.themes.identity import border_delta
+
+    lightness = np.full((8, 8), 0.5)
+    lightness[0, ::2] += 0.04
+    lightness[0, 1::2] -= 0.04
+    assert border_delta(np.rot90(lightness, edge)) == pytest.approx(0.04)
