@@ -11,9 +11,12 @@ from ml.train_student import PRESETS, _palette_promotion_gate
 def recalibrate(report: dict) -> dict[str, object]:
     """Validate preset means and apply the same margin as student training."""
     training = report["training"]
+    presets = ("avatar",) if report.get("phase") == "C2" else tuple(PRESETS)
     for key in ("validation", "v1_reference"):
         metrics = training[key]
-        scores = [metrics["by_preset"][p]["palette_accuracy"] for p in PRESETS]
+        if set(metrics["by_preset"]) != set(presets):
+            raise ValueError("unexpected validation presets")
+        scores = [metrics["by_preset"][p]["palette_accuracy"] for p in presets]
         if not all(0 <= score <= 1 for score in scores) or not math.isclose(
             sum(scores) / len(scores), metrics["palette_accuracy"]
         ):

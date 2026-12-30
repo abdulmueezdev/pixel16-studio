@@ -74,7 +74,10 @@ def export_model(
     validation_archive: str | Path | None = None,
     max_validation_samples: int = 12,
     themed: bool = False,
+    themed_avatars: bool = False,
 ) -> dict:
+    if themed_avatars:
+        themed = True
     if opset < 14:
         raise ValueError("M6 requires ONNX opset 14 or newer")
     if max_validation_samples < 1:
@@ -118,19 +121,21 @@ def export_model(
         if validation_archive is not None:
             probes: list[tuple[np.ndarray, int, int]] = []
             with PairTarDataset(validation_archive, "validation") as validation:
-                by_preset: dict[str, list[int]] = {preset: [] for preset in PRESETS}
+                groups = tuple(t for t in THEMES if t != "none") if themed_avatars else tuple(PRESETS)
+                buckets: dict[str, list[int]] = {key: [] for key in groups}
                 for idx, record in enumerate(validation.records):
-                    by_preset[record["preset"]].append(idx)
-                missing = [preset for preset in PRESETS if not by_preset[preset]]
+                    key = record["theme_id"] if themed_avatars else record["preset"]
+                    buckets[key].append(idx)
+                missing = [key for key in groups if not buckets[key]]
                 if missing:
-                    raise ValueError(f"validation archive missing preset(s): {', '.join(missing)}")
+                    raise ValueError(f"validation archive missing group(s): {', '.join(missing)}")
                 cursor = 0
                 while len(probes) < max_validation_samples:
                     added = False
-                    for preset in PRESETS:
-                        bucket = by_preset[preset]
+                    for bucket in buckets.values():
                         if cursor < len(bucket) and len(probes) < max_validation_samples:
                             row = validation[bucket[cursor]]
+                            preset = row["preset"]
                             probes.append(
                                 (_prepare_canvas(row["input"][:3], height, width), PRESETS[preset],
                                  THEMES[row["theme_id"]] if themed else 0)
@@ -171,6 +176,7 @@ def export_model(
             "allclose": True,
             "samples": count,
             "source": source_kind,
+            "theme_ids_checked": sorted({t for _, _, t in probes}),
             "presets_checked": sorted(presets_checked),
         }
     return {"path": str(output_path), "bytes": output_path.stat().st_size,
