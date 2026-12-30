@@ -18,9 +18,10 @@ C1_STAGES="lora"
 C1_LORA_STEPS="600"
 C1_RESUME_DIR="${C1_RESUME_DIR:-work/c1/artifacts/pixel16-c1-p3a-20261230-013545}"
 RUN_CU_CAP="${PHASE3B_CU_CAP:-3.80}"
-A19_C1_CAP=22.0
+C1_CAP=30.00
+C1_CAP_DECISION="A21"
 BASELINE_CU="${C1_BASELINE_CU:-187.08}"
-EXPECTED_CU=172.35
+EXPECTED_CU=168.70
 RESERVE_S=240
 MEDIEVAL_BANK_SHA="e6c2a449e9a3f6238d23edc2e57a8d1d9858fe8de353fb9f2507f8bc7ff10cc4"
 DARKFANTASY_BANK_SHA="ee9e9a6e0b577f6a53fe54327e19b859a1e4c3f6df6c8a3a189476d121b360b7"
@@ -127,20 +128,22 @@ if [[ "${ASSIGN_BEFORE:-}" != "0" ]]; then
   exit 1
 fi
 
-"$PYTHON" - "$START_CU" "$EXPECTED_CU" "$BASELINE_CU" "$A19_C1_CAP" "$RUN_CU_CAP" <<'PY'
+"$PYTHON" - "$START_CU" "$EXPECTED_CU" "$BASELINE_CU" "$C1_CAP" "$RUN_CU_CAP" "$C1_CAP_DECISION" <<'PY'
 import sys
-start, expected, baseline, a19_cap, run_cap = map(float, sys.argv[1:6])
+start, expected, baseline, c1_cap, run_cap = map(float, sys.argv[1:6])
+decision = sys.argv[6]
 drift = start - expected
 cum_spent = baseline - start
-headroom = a19_cap - cum_spent
+headroom = c1_cap - cum_spent
 print(
-    f"[phase3b] start_cu={start:.2f} drift={drift:+.2f} "
-    f"cum_c1_spent={cum_spent:.2f}/{a19_cap:.2f} a19_headroom={headroom:.2f} run_cap={run_cap:.2f}"
+    f"[phase3b] enforcing {decision} (B43 verified; no A22 required) | "
+    f"start_cu={start:.2f} drift={drift:+.2f} "
+    f"cum_c1_spent={cum_spent:.2f}/{c1_cap:.2f} headroom={headroom:.2f} run_cap={run_cap:.2f}"
 )
 if abs(drift) > 0.25:
     raise SystemExit(f"unexpected CU drift {drift:+.2f} (> 0.25 CU) from expected {expected:.2f}")
 if headroom < run_cap:
-    raise SystemExit(f"A19 headroom {headroom:.2f} < run cap {run_cap:.2f}")
+    raise SystemExit(f"{decision} headroom {headroom:.2f} < run cap {run_cap:.2f}")
 PY
 
 echo "[phase3b] verifying resume bank.tar SHA-256 digests..."
@@ -272,13 +275,13 @@ for part in "$STAGE"/m6-part-*; do
 done
 
 echo "[phase3b] reassembling & staging archives on /content SSD..."
-colab exec -s "$SESSION" --timeout 180 -f work/c1/reassemble.py
-colab exec -s "$SESSION" --timeout 180 -f ml/stage_colab.py
+timeout -k 10 210 colab exec -s "$SESSION" --timeout 180 -f work/c1/reassemble.py
+timeout -k 10 210 colab exec -s "$SESSION" --timeout 180 -f ml/stage_colab.py
 
 echo "[phase3b] installing pinned Colab packages..."
 install_ok=0
 for attempt in 1 2; do
-  if colab install -s "$SESSION" -r ml/requirements-colab.txt; then
+  if timeout -k 10 360 colab install -s "$SESSION" -r ml/requirements-colab.txt; then
     install_ok=1
     break
   fi
@@ -291,7 +294,7 @@ if [[ "$install_ok" -ne 1 ]]; then
 fi
 
 echo "[phase3b] checking GPU, RAM (>=16 GiB), mediapipe, disk, and libcairo2..."
-colab exec -s "$SESSION" --timeout 300 -f work/c1/check_env.py
+timeout -k 10 330 colab exec -s "$SESSION" --timeout 300 -f work/c1/check_env.py
 
 NOW_TS=$(date +%s)
 GPU_ELAPSED_S=$((NOW_TS - GPU_START_TS))
@@ -389,10 +392,13 @@ PY
 
 JOB_RC=0
 EXEC_LOG="$STAGE/exec.log"
+KILL_REASON_FILE="$STAGE/kill_reason"
+rm -f "$KILL_REASON_FILE"
 : >"$EXEC_LOG"
 tail -F "$EXEC_LOG" &
 TAIL_PID=$!
 
+EXEC_START_TS=$(date +%s)
 echo "[phase3b] $(date -u +%Y-%m-%dT%H:%M:%SZ) running work/c1/run_c1_remote.py (C1_STAGES=$C1_STAGES C1_LORA_STEPS=$C1_LORA_STEPS BUDGET_S=${BUDGET_S}s)..."
 timeout "$BUDGET_S" colab exec -s "$SESSION" --timeout 0 \
   --env "C1_HARDWARE=$GPU_USED" \
@@ -402,7 +408,8 @@ JOB_PID=$!
 (
   tick=0
   last_size=0
-  last_change_ts=$(date +%s)
+  last_change_ts=$EXEC_START_TS
+  seen_startup=0
   while kill -0 "$JOB_PID" 2>/dev/null; do
     sleep 60
     kill -0 "$JOB_PID" 2>/dev/null || break
@@ -412,10 +419,11 @@ JOB_PID=$!
     now_ts=$(date +%s)
 
     if grep -Eq "RuntimeError: Connection was lost\.|colab_cli/runtime\.py" "$EXEC_LOG" 2>/dev/null; then
-      sleep 15
+      sleep 5
       kill -0 "$JOB_PID" 2>/dev/null || break
       after_size=$(stat -c%s "$EXEC_LOG" 2>/dev/null || echo 0)
-      if (( after_size == cur_size )) || ! grep -Eq "\[c1-remote\]|\[c1\]" "$EXEC_LOG" 2>/dev/null; then
+      if (( after_size == cur_size )) || ! grep -Fq "[c1-remote]" "$EXEC_LOG" 2>/dev/null; then
+        echo "connection_lost_hang" >"$KILL_REASON_FILE"
         echo "[phase3b-watchdog] colab-cli hung after Connection was lost.; terminating immediately"
         pkill -9 -P "$JOB_PID" 2>/dev/null || true
         kill -9 "$JOB_PID" 2>/dev/null || true
@@ -425,10 +433,24 @@ JOB_PID=$!
       now_ts=$(date +%s)
     fi
 
+    if (( seen_startup == 0 )); then
+      if grep -Fq "[c1-remote]" "$EXEC_LOG" 2>/dev/null && grep -Fq "[c1-heartbeat]" "$EXEC_LOG" 2>/dev/null; then
+        seen_startup=1
+        echo "[phase3b-watchdog] startup [c1-remote] + [c1-heartbeat] confirmed at $((now_ts - EXEC_START_TS))s"
+      elif (( now_ts - EXEC_START_TS >= 180 )); then
+        echo "missing_startup_heartbeat_180s" >"$KILL_REASON_FILE"
+        echo "[phase3b-watchdog] ERROR: missing [c1-remote] + [c1-heartbeat] within 180s of exec start; terminating"
+        pkill -9 -P "$JOB_PID" 2>/dev/null || true
+        kill -9 "$JOB_PID" 2>/dev/null || true
+        break
+      fi
+    fi
+
     if (( cur_size > last_size )); then
       last_size=$cur_size
       last_change_ts=$now_ts
     elif (( now_ts - last_change_ts >= 360 )); then
+      echo "stall_360s" >"$KILL_REASON_FILE"
       echo "[phase3b-watchdog] remote exec stalled (>=360s without output); terminating"
       pkill -9 -P "$JOB_PID" 2>/dev/null || true
       kill -9 "$JOB_PID" 2>/dev/null || true
@@ -439,17 +461,23 @@ JOB_PID=$!
       cur_out=$(colab usage 2>/dev/null || true)
       cur_cu=$(parse_balance <<<"$cur_out" || true)
       if [[ -n "$cur_cu" ]]; then
-        hit=$("$PYTHON" - "$BASELINE_CU" "$START_CU" "$cur_cu" "$RUN_CU_CAP" "$A19_C1_CAP" <<'PY'
+        hit=$("$PYTHON" - "$BASELINE_CU" "$START_CU" "$cur_cu" "$RUN_CU_CAP" "$C1_CAP" "$C1_CAP_DECISION" <<'PY'
 import sys
-baseline, start, cur, run_cap, a19_cap = map(float, sys.argv[1:6])
+baseline, start, cur, run_cap, c1_cap = map(float, sys.argv[1:6])
+decision = sys.argv[6]
 run_s = start - cur
 cum_s = baseline - cur
-stop = 1 if (run_s >= run_cap - 0.15 or cum_s >= a19_cap - 0.20) else 0
-print(f"RUN_SPENT={run_s:.2f}/{run_cap:.2f} CUM_SPENT={cum_s:.2f}/{a19_cap:.2f} CUR={cur:.2f} STOP={stop}")
+headroom = c1_cap - cum_s
+stop = 1 if (run_s >= run_cap - 0.15 or cum_s >= c1_cap - 0.20) else 0
+print(
+    f"enforcing {decision} | RUN_SPENT={run_s:.2f}/{run_cap:.2f} "
+    f"CUM_SPENT={cum_s:.2f}/{c1_cap:.2f} HEADROOM={headroom:.2f} CUR={cur:.2f} STOP={stop}"
+)
 PY
 )
         echo "[phase3b-watchdog] $hit"
         if grep -q "STOP=1" <<<"$hit"; then
+          echo "cu_cap_reached" >"$KILL_REASON_FILE"
           echo "[phase3b-watchdog] CU threshold reached; terminating remote exec for download & cleanup"
           pkill -9 -P "$JOB_PID" 2>/dev/null || true
           kill -9 "$JOB_PID" 2>/dev/null || true
@@ -464,7 +492,12 @@ WATCHDOG_PID=$!
 wait "$JOB_PID" || JOB_RC=$?
 JOB_PID=""
 stop_watchdog
+sleep 1
 stop_tail
+if [[ -f "$KILL_REASON_FILE" ]]; then
+  echo "[phase3b] watchdog_kill_reason=$(cat "$KILL_REASON_FILE")"
+  JOB_RC=1
+fi
 echo "[phase3b] $(date -u +%Y-%m-%dT%H:%M:%SZ) remote job exited with code=$JOB_RC"
 
 echo "[phase3b] downloading artifacts before cleanup..."
@@ -496,7 +529,7 @@ for theme in ("medieval", "darkfantasy"):
         if p.is_file() and (p.name.endswith(".safetensors") or p.name.endswith(".license.json")):
             print("CKPT:" + str(p.relative_to(root)))
 PY
-  list_out=$(colab exec -s "$SESSION" --timeout 60 -f "$list_py" 2>&1 || true)
+  list_out=$(timeout -k 10 75 colab exec -s "$SESSION" --timeout 60 -f "$list_py" 2>&1 || true)
   rm -f "$list_py"
   while IFS= read -r line; do
     [[ "$line" == CKPT:* ]] || continue
