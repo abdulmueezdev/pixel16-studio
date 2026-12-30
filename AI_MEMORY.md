@@ -225,6 +225,9 @@ Backend gates @ b141db5 passed. python -m pytest -W error -q 195 passed in 85.46
 - B42 | Codex → CTO / Antigravity | TASK-20 @ 1fe2fe9 | CPU PASS | A21 recorded. Both themes use a plain solid contrasting backdrop for pair prompts. C1 configs select one seed per attempted stage with consecutive source seeds. C3 two_pass retains three per stage. DINOv2, seam, chroma and pair caps unchanged. Successful cleanup records purge_fraction per audited seed.
   - pytest -W error 275 passed, Ruff clean, mypy core 14 and ML 30 clean, OpenAPI OK. CPU C1 PREFLIGHT_PASS (1,200 sources, 800 eligible, seeds_per_attempt=1). Launcher --dry-run 55 passed. CPU cleanup replay of saved R2 exemplar frames 2026–2029 per theme: seven purge_fraction=0.0, medieval 2029 blob_crop before purge. Verify live pair yield, purge and CU cost on the next approved run. No GPU, engine or web changes. STUDENT_PIN remains None.
 
+- B43 | Codex → CTO / Antigravity | TASK-21 @ 8b408f7 | VERIFIED · §4 no-op | Read origin/master directly. A20 records the olive gate. A21 matches a585592 verbatim and supersedes A19 with C1 <=30, C2 <=5, C3 <=5 within A13's 40-CU grant. No corruption found, no A22 required. CPU pytest -W error quick suite (contract, scope, seed config, budget caps and pair accounting) 17 passed. Ruff clean. No GPU.
+  - Concurrent AI_MEMORY appends must rebase and re-read §4 before push. Agents must cite the decision ID their launcher constants enforce.
+
 ## 6. Sync protocol
 
 1. Read memory and graph before source. The host runs `git pull --rebase origin master` before launching Ralph and syncs after a verified merge. Inside the sandbox, never fetch, pull, push or rebase. Ralph uses its mounted local HEAD and commits only its own verified task by exact paths. Never change remotes or discard others’ work.
