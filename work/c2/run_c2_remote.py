@@ -2,7 +2,6 @@
 
 import json
 import os
-import shutil
 import sys
 import threading
 import time
@@ -12,6 +11,8 @@ from pathlib import Path
 def rehearse(directory: Path):
     from ml.c2_job import run
     from ml.pair_canary import canary
+    from ml.teachers import sha256_file
+    from work.c2.inventory import inventory, publish
     from work.c2.rehearsal import PatchFixture, synthetic_pairs
 
     print(
@@ -28,6 +29,9 @@ def rehearse(directory: Path):
         synthetic=True,
         checkpoints=directory / "checkpoints",
     )
+    publish(directory, "synthetic")
+    inventory(directory, "synthetic", sha256_file(pairs), verify=True, synthetic=True)
+    print("[c2] synthetic checkpoint inventory verified", flush=True)
 
 
 def heartbeat(stop):
@@ -35,6 +39,17 @@ def heartbeat(stop):
     while not stop.is_set():
         print(f"[c2-heartbeat] elapsed={int(time.monotonic() - started)}s", flush=True)
         stop.wait(180)
+
+
+def verify_inputs(pairs: Path, digest: str) -> None:
+    from ml.teachers import sha256_file
+
+    staged = json.loads(pairs.with_name("config.json").read_text())
+    if (
+        staged != {"phase": "C2", "pairs_sha256": digest}
+        or sha256_file(pairs) != staged["pairs_sha256"]
+    ):
+        raise ValueError("staged pair archive digest mismatch")
 
 
 def remote():
@@ -46,18 +61,13 @@ def remote():
     from ml.gen_pairs import DINOv2IdentityFloor
     from ml.pair_canary import canary
     from ml.remote_weights import ensure_remote_directory
-    from ml.teachers import sha256_file
+    from work.c2.inventory import publish
 
-    session = os.environ["C2_SESSION"]
     hardware = os.environ["C2_HARDWARE"]
     if hardware not in ("T4", "L4") or hardware not in torch.cuda.get_device_name(0):
         raise RuntimeError("C2 hardware mismatch")
-    drive = Path("/content/drive/MyDrive")
-    if not drive.is_dir():
-        raise RuntimeError("C2 checkpoint drive unavailable")
     pairs = Path("/content/m6/pairs.tar")
-    if sha256_file(pairs) != os.environ["C2_PAIRS_SHA"]:
-        raise ValueError("staged pair archive digest mismatch")
+    verify_inputs(pairs, os.environ["C2_PAIRS_SHA"])
     canary(cache=Path("/content/mediapipe"))
     output = Path("/content/c2")
     output.mkdir()
@@ -72,7 +82,7 @@ def remote():
     )
     encoder = DINOv2IdentityFloor(bundle, manifest, "cuda").model
     print("[c2] verified DINOv2 and C2 inputs", flush=True)
-    run(pairs, output, encoder, synthetic=False, checkpoints=drive / session)
+    run(pairs, output, encoder, synthetic=False, checkpoints=output / "checkpoints")
     report = json.loads((output / "report.json").read_text())
     evidence = {
         "status": "HELD_FOR_LICENSE_REVIEW",
@@ -84,7 +94,7 @@ def remote():
     (output / "student_fp16.onnx.license.json").write_text(
         json.dumps(evidence, indent=2)
     )
-    shutil.make_archive("/content/c2-result", "tar", output)
+    publish(output, os.environ["C2_COMMIT"])
     print("[c2] finished", flush=True)
 
 

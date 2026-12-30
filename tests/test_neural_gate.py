@@ -23,12 +23,13 @@ def student_graph(directory, op="Identity"):
     shape = [1, 3, 256, 256]
     image = helper.make_tensor_value_info("image", TensorProto.FLOAT16, shape)
     preset = helper.make_tensor_value_info("preset_id", TensorProto.INT64, [1])
+    theme = helper.make_tensor_value_info("theme_id", TensorProto.INT64, [1])
     output = helper.make_tensor_value_info("simplified_rgb", TensorProto.FLOAT16, shape)
     names = ["image", "image"] if op == "Sub" else ["image"]
     graph = helper.make_graph(
         [helper.make_node(op, names, ["simplified_rgb"])],
         "student",
-        [image, preset],
+        [image, preset, theme],
         [output],
     )
     model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 18)])
@@ -45,11 +46,12 @@ def test_unpinned_and_tampered_student_rejected(tmp_path, monkeypatch):
     shape = [1, 3, 256, 256]
     image = helper.make_tensor_value_info("image", TensorProto.FLOAT16, shape)
     preset = helper.make_tensor_value_info("preset_id", TensorProto.INT64, [1])
+    theme = helper.make_tensor_value_info("theme_id", TensorProto.INT64, [1])
     output = helper.make_tensor_value_info("simplified_rgb", TensorProto.FLOAT16, shape)
     graph = helper.make_graph(
         [helper.make_node("Identity", ["image"], ["simplified_rgb"])],
         "student",
-        [image, preset],
+        [image, preset, theme],
         [output],
     )
     model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 18)])
@@ -132,7 +134,7 @@ def test_projected_drift_retries_once(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("preset", ("avatar", "scene"))
 def test_exact_floor_and_next_float_below(preset, monkeypatch):
-    monkeypatch.setattr(main, "student", lambda rgb, preset: rgb)
+    monkeypatch.setattr(main, "student", lambda rgb, preset, theme_id: rgb)
     floor = SSIM_FLOORS[preset]
     scores = Mock(side_effect=[floor, np.nextafter(floor, 0), 0.55])
     monkeypatch.setattr(export, "ssim", scores)
@@ -145,7 +147,7 @@ def test_exact_floor_and_next_float_below(preset, monkeypatch):
 def test_student_error_or_invalid_values(monkeypatch, bad):
     baseline = check(post_gate(), 200)
 
-    def predict(rgb, preset):
+    def predict(rgb, preset, theme_id):
         if isinstance(bad, Exception):
             raise bad
         return np.full_like(rgb, bad)
@@ -157,7 +159,7 @@ def test_student_error_or_invalid_values(monkeypatch, bad):
 @pytest.mark.parametrize("failure", ["block", "alpha", "palette", "both"])
 def test_invariant_rejection_and_failed_retry(monkeypatch, failure):
     baseline = check(post_gate(), 200)
-    monkeypatch.setattr(main, "student", lambda rgb, preset: rgb)
+    monkeypatch.setattr(main, "student", lambda rgb, preset, theme_id: rgb)
     original = export.verify
     calls = 0
 
@@ -181,7 +183,7 @@ def test_invariant_rejection_and_failed_retry(monkeypatch, failure):
 
 
 def test_icon_routes_v1_by_default_and_honors_override(monkeypatch):
-    student = Mock(side_effect=lambda rgb, preset: rgb)
+    student = Mock(side_effect=lambda rgb, preset, theme_id: rgb)
     monkeypatch.setattr(main, "student", student)
     body = check(post("icon"), 200)
     assert body["telemetry"]["engine_mode"] == "v1_deterministic"
@@ -193,7 +195,7 @@ def test_icon_routes_v1_by_default_and_honors_override(monkeypatch):
     _, _, mode = neural.render(
         icon_frame,
         framing.Models(),
-        lambda rgb, preset: rgb,
+        lambda rgb, preset, theme_id: rgb,
         use_neural_for_icons=True,
         **fields,
     )
@@ -204,8 +206,58 @@ def test_icon_routes_v1_by_default_and_honors_override(monkeypatch):
     _, _, fallback_mode = neural.render(
         icon_frame,
         framing.Models(),
-        lambda rgb, preset: rgb,
+        lambda rgb, preset, theme_id: rgb,
         use_neural_for_icons=True,
         **fields,
     )
     assert fallback_mode == "v1_fallback"
+
+
+@pytest.mark.parametrize(("theme", "index"), [("none", 0), ("medieval", 1), ("darkfantasy", 2)])
+def test_theme_routing_matrix(tmp_path, monkeypatch, theme, index):
+    student_graph(tmp_path)
+    monkeypatch.setattr(weights, "STUDENT_PIN", None)
+    assert neural.load_student(tmp_path) is None
+    assert not client.get("/api/v1/health").json()["nafnet_student_v2"]
+    baseline = check(post_gate(theme_id=theme), 200)
+    assert baseline["telemetry"]["engine_mode"] == "v1_deterministic"
+
+    path = tmp_path / weights.STUDENT
+    pin = (hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_size)
+    monkeypatch.setattr(weights, "STUDENT_PIN", pin)
+    session = neural._session(path)
+    run = Mock(wraps=session.run)
+    monkeypatch.setattr(session, "run", run)
+    monkeypatch.setattr(neural, "_session", lambda _: session)
+    monkeypatch.setattr(main, "student", neural.load_student(tmp_path))
+    assert client.get("/api/v1/health").json()["nafnet_student_v2"]
+    check(post_gate(theme_id=theme), 200)
+    run.assert_called_once()
+    feeds = run.call_args.args[1]
+    assert set(feeds) == {"image", "preset_id", "theme_id"}
+    assert feeds["theme_id"].dtype == np.int64
+    assert feeds["theme_id"].tolist() == [index]
+    assert feeds["preset_id"].tolist() == [0]
+
+    run.side_effect = RuntimeError("runtime failure")
+    fallback = check(post_gate(theme_id=theme), 200)
+    assert fallback["telemetry"]["engine_mode"] == "v1_fallback"
+    for field in ("native_1x_png", "scaled_nx_png", "palette_hex", "manifest"):
+        assert fallback[field] == baseline[field]
+
+
+@pytest.mark.parametrize("malformed", ["missing", "wrong_type", "wrong_shape"])
+def test_invalid_theme_input_is_not_servable(tmp_path, malformed):
+    student_graph(tmp_path)
+    path = tmp_path / weights.STUDENT
+    model = onnx.load(path)
+    theme = model.graph.input[-1].type.tensor_type
+    if malformed == "missing":
+        del model.graph.input[-1]
+    elif malformed == "wrong_type":
+        theme.elem_type = TensorProto.FLOAT
+    else:
+        theme.shape.dim[0].dim_value = 2
+    onnx.save(model, path)
+    pin = (hashlib.sha256(path.read_bytes()).hexdigest(), path.stat().st_size)
+    assert neural.load_student(tmp_path, expected_pin=pin) is None

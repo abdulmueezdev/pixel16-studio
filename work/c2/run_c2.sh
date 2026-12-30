@@ -6,9 +6,26 @@ export CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 STAGE=$(mktemp -d)
 trap 'rm -rf -- "$STAGE"' EXIT
 
+pack_inputs() {
+  digest=$(sha256sum "$STAGE/pairs.tar" | cut -d' ' -f1)
+  printf '{"phase":"C2","pairs_sha256":"%s"}\n' "$digest" >"$STAGE/config.json"
+  tar -C "$STAGE" -cf "$STAGE/inputs.tar" config.json pairs.tar
+}
+
 if [[ $# -eq 0 || ( $# -eq 1 && "$1" == --dry-run ) ]]; then
   "$PYTHON" -m work.c2.run_c2_remote --dry-run "$STAGE"
   "$PYTHON" -m ml.recalibrate_palette "$STAGE/report.json"
+  mv "$STAGE/synthetic.tar" "$STAGE/pairs.tar"
+  pack_inputs
+  "$PYTHON" - "$STAGE" "$digest" <<'PYTHON'
+import sys
+from pathlib import Path
+from ml.stage_colab import extract_data
+from work.c2.run_c2_remote import verify_inputs
+root = Path(sys.argv[1])
+extract_data(str(root / "inputs.tar"), str(root / "m6"))
+verify_inputs(root / "m6/pairs.tar", sys.argv[2])
+PYTHON
   echo "[c2] CPU rehearsal passed. Synthetic artifacts discarded on exit."
   exit 0
 fi
@@ -17,6 +34,9 @@ if [[ $# -ne 3 || "$1" != --execute ]]; then
   exit 2
 fi
 : "${EXPECTED_CU:?Set EXPECTED_CU to the verified balance at launch}"
+SKIP_L4="${SKIP_L4:-1}"
+[[ $SKIP_L4 == 0 || $SKIP_L4 == 1 ]] || { echo "invalid SKIP_L4"; exit 2; }
+RUN_CU_CAP="${RUN_CU_CAP:-3.00}"
 C2_CAP=5.00 # A21, verified by B43
 baseline_file=work/c2/artifacts/first-balance.txt
 C2_BASELINE_CU=$EXPECTED_CU
@@ -26,7 +46,7 @@ OUT="$PWD/work/c2/artifacts/$SESSION"
 mkdir -p "$OUT"
 exec > >(tee "$OUT/session.log") 2>&1
 COMMIT=$(git rev-parse HEAD)
-git archive "$COMMIT" ml engine assets/palettes work/c1/reassemble.py work/c1/c1_config.json work/c2/run_c2_remote.py work/c2/watchdog.sh >"$STAGE/pixel16-source.tar"
+git archive "$COMMIT" ml engine assets/palettes work/c1/reassemble.py work/c1/c1_config.json work/c2/run_c2_remote.py work/c2/inventory.py work/c2/exec_stage.sh work/c2/watchdog.sh >"$STAGE/pixel16-source.tar"
 mkdir "$STAGE/project"
 tar -xf "$STAGE/pixel16-source.tar" -C "$STAGE/project"
 first=$(realpath "$2")
@@ -39,8 +59,7 @@ CUDA_VISIBLE_DEVICES="" LIBGL_ALWAYS_SOFTWARE=1 "$PYTHON" -m ml.pair_canary --ma
   "$PYTHON" -m ml.c2_pairs "$first" "$second" --output "$STAGE/pairs.tar"
 )
 tar -xOf "$STAGE/pairs.tar" pairs.jsonl >"$OUT/lineage.jsonl"
-digest=$(sha256sum "$STAGE/pairs.tar" | cut -d' ' -f1)
-tar -C "$STAGE" -cf "$STAGE/inputs.tar" pairs.tar
+pack_inputs
 split -b 25m -d -a 4 "$STAGE/inputs.tar" "$STAGE/m6-part-"
 
 balance() { awk '/Current balance:/ {print $3; exit}'; }
@@ -52,18 +71,18 @@ usage=$(timeout 45 colab usage)
 echo "$usage"
 START_CU=$(balance <<<"$usage")
 [[ $(awk '/Active assignments:/ {print $3; exit}' <<<"$usage") == 0 ]]
-allowance=$("$PYTHON" - "$START_CU" "$EXPECTED_CU" "$C2_BASELINE_CU" "$C2_CAP" <<'PY'
+allowance=$("$PYTHON" - "$START_CU" "$EXPECTED_CU" "$C2_BASELINE_CU" "$C2_CAP" "$RUN_CU_CAP" <<'PY'
 import math, sys
-start, expected, baseline, cap = map(float, sys.argv[1:])
-if not all(math.isfinite(x) for x in [start, expected, baseline]) or abs(start-expected) > 0.25:
+start, expected, baseline, cap, run_cap = map(float, sys.argv[1:])
+if not all(math.isfinite(x) for x in [start, expected, baseline, run_cap]) or abs(start-expected) > 0.25:
     raise SystemExit("unexpected balance drift or invalid CU input")
-remaining = min(cap - max(0, baseline-start), 40 - max(0, 187.08-start), start)
+remaining = min(run_cap, cap - max(0, baseline-start), 40 - max(0, 187.08-start), start)
 if expected > baseline + 0.25 or remaining <= 0.15:
     raise SystemExit("invalid C2 baseline or exhausted A21 budget")
 print(remaining)
 PY
 )
-echo "[c2] A21 cap=$C2_CAP baseline=$C2_BASELINE_CU remaining=$allowance session=$SESSION commit=$COMMIT"
+echo "[c2] A21 cap=$C2_CAP run_cap=$RUN_CU_CAP baseline=$C2_BASELINE_CU remaining=$allowance session=$SESSION commit=$COMMIT"
 JOB=""
 TAIL=""
 cleanup() {
@@ -96,11 +115,16 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 if [[ ! -f $baseline_file ]]; then (set -C; echo "$START_CU" > "$baseline_file"); fi
 start=$SECONDS
-gpu=L4
-if ! result=$(timeout -k 5 240 colab new --gpu L4 -s "$SESSION" 2>&1); then
-  echo "$result"
-  grep -wq 503 <<<"$result" || exit 1
-  gpu=T4
+gpu=T4
+if [[ $SKIP_L4 == 0 ]]; then
+  if result=$(timeout -k 5 240 colab new --gpu L4 -s "$SESSION" 2>&1); then
+    gpu=L4
+  else
+    echo "$result"
+    grep -wq 503 <<<"$result" || exit 1
+  fi
+fi
+if [[ $gpu == T4 ]]; then
   timeout -k 5 240 colab new --gpu T4 --high-mem -s "$SESSION"
 fi
 usage=$(timeout 30 colab usage)
@@ -122,36 +146,21 @@ bounded 180 upload -s "$SESSION" "$STAGE/pixel16-source.tar" /content/pixel16-so
 for part in "$STAGE"/m6-part-*; do
   bounded 180 upload -s "$SESSION" "$part" "/content/${part##*/}"
 done
-for script in work/c1/reassemble.py ml/stage_colab.py; do
-  bounded 210 exec -s "$SESSION" --timeout 180 -f "$script"
-done
+source work/c2/exec_stage.sh
+exec_stage_safe reassemble 180 work/c1/reassemble.py 'reassembled '
+exec_stage_safe stage_colab 180 ml/stage_colab.py 'M6 archives staged'
 bounded 360 install -s "$SESSION" -r ml/requirements-colab.txt
-bounded 180 drivemount -s "$SESSION"
-log="$OUT/exec.log"
-remaining=$((deadline-SECONDS-180))
-((remaining > 0)) || { echo "No training budget left"; exit 1; }
-setsid timeout -k 5 "$remaining" colab exec -s "$SESSION" --timeout 0 \
+exec_stage_safe train 0 work/c2/run_c2_remote.py '[c2] finished' \
   --env "C2_SESSION=$SESSION" --env "C2_HARDWARE=$gpu" --env "C2_COMMIT=$COMMIT" \
-  --env "C2_PAIRS_SHA=$digest" -f work/c2/run_c2_remote.py >"$log" 2>&1 &
-JOB=$!
-tail -n +1 -F "$log" &
-TAIL=$!
-source work/c2/watchdog.sh
-rc=0
-wait "$JOB" || rc=$?
-JOB=""
-((rc == 0)) && grep -Fq '[c2] finished' "$log" || exit 1
-bounded 180 download -s "$SESSION" /content/c2-result.tar "$OUT/result.tar"
-"$PYTHON" - "$OUT" <<'PY'
-import json, sys
-from pathlib import Path
-from ml.stage_colab import extract_data
-from ml.teachers import sha256_file
-from ml.recalibrate_palette import recalibrate
-out = Path(sys.argv[1]) / "result"
-extract_data(str(out.parent / "result.tar"), str(out))
-report = json.loads((out / "report.json").read_text())
-if report["synthetic"] or report["onnx_sha256"] != sha256_file(out / "student_fp16.onnx"):
-    raise ValueError("invalid C2 result")
-print(recalibrate(report))
-PY
+  --env "C2_PAIRS_SHA=$digest"
+
+result="$OUT/result"
+mkdir -p "$result"
+bounded 90 download -s "$SESSION" /content/c2/report.json "$result/report.json"
+"$PYTHON" -m work.c2.inventory "$result" "$COMMIT" "$digest" >"$STAGE/downloads"
+while IFS= read -r name; do
+  mkdir -p "$(dirname "$result/$name")"
+  bounded 180 download -s "$SESSION" "/content/c2/$name" "$result/$name"
+done <"$STAGE/downloads"
+"$PYTHON" -m work.c2.inventory "$result" "$COMMIT" "$digest" --verify
+"$PYTHON" -m ml.recalibrate_palette "$result/report.json"

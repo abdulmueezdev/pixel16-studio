@@ -29,6 +29,7 @@ def extract_data(archive_path: str, destination: str) -> None:
 
 
 def main() -> None:
+    print("[stage] started extraction", flush=True)
     extract_data("/content/pixel16-source.tar", "/content/pixel16")
     extract_data("/content/m6-inputs.tar", "/content/m6")
     if not Path("/content/m6/config.json").is_file():

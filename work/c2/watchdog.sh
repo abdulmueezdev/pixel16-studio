@@ -8,7 +8,9 @@ while kill -0 "$JOB" 2>/dev/null; do
   kill -0 "$JOB" 2>/dev/null || break
   tick=$((tick+1))
   if grep -Eq 'RuntimeError: Connection was lost|colab_cli/runtime.py' "$log"; then
-    echo "connection_lost_hang"; exit 1
+    echo "connection_lost_hang"
+    if declare -F preamble_disconnect >/dev/null && preamble_disconnect "$log"; then break; fi
+    exit 1
   fi
   if ((SECONDS-exec_start >= 180)); then
     grep -Fq '[c2-remote]' "$log" && grep -Fq '[c2-heartbeat]' "$log" || {

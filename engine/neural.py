@@ -13,6 +13,7 @@ from .weights import ISNET, MODELS, YUNET, verified
 
 LOG = logging.getLogger(__name__)
 PRESETS = ("avatar", "icon", "scene")
+THEMES = ("none", "medieval", "darkfantasy")
 NEURAL_PRESETS = frozenset({"avatar", "scene"})
 
 
@@ -109,7 +110,7 @@ def load_models(directory=MODELS):
 
 
 def load_student(directory=MODELS, *, expected_pin: tuple[str, int] | None = None):
-    """Load the locally promoted M6 student, with FP32 or FP16 image I/O."""
+    """Load the locally promoted theme-conditioned student, with FP32 or FP16 image I/O."""
     path = Path(directory) / weights.STUDENT
     if not path.is_file():
         return None
@@ -122,9 +123,11 @@ def load_student(directory=MODELS, *, expected_pin: tuple[str, int] | None = Non
         image = inputs["image"]
         (output,) = session.get_outputs()
         if (
-            set(inputs) != {"image", "preset_id"}
-            or inputs["preset_id"].type != "tensor(int64)"
-            or inputs["preset_id"].shape != [1]
+            set(inputs) != {"image", "preset_id", "theme_id"}
+            or any(
+                inputs[key].type != "tensor(int64)" or inputs[key].shape != [1]
+                for key in ("preset_id", "theme_id")
+            )
             or image.shape[:2] != [1, 3]
             or len(image.shape) != 4
             or output.name != "simplified_rgb"
@@ -140,7 +143,7 @@ def load_student(directory=MODELS, *, expected_pin: tuple[str, int] | None = Non
         LOG.warning("Cannot load student_fp16.onnx")
         return None
 
-    def predict(rgb, preset):
+    def predict(rgb, preset, theme_id="none"):
         # M6 trains on native, byte-rounded RGB. Pad smaller grids without stretching.
         h, w = rgb.shape[:2]
         ratio = min(1, height / h, width / w)
@@ -156,6 +159,7 @@ def load_student(directory=MODELS, *, expected_pin: tuple[str, int] | None = Non
             {
                 "image": canvas.transpose(2, 0, 1)[None].astype(dtype),
                 "preset_id": np.array([PRESETS.index(preset)], np.int64),
+                "theme_id": np.array([THEMES.index(theme_id)], np.int64),
             },
         )
         if (

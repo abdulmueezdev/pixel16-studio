@@ -21,6 +21,7 @@ def test_c2_dry_run_is_isolated(tmp_path, monkeypatch):
         check=True,
     )
     assert "[identity] PASS" in result.stdout
+    assert "synthetic checkpoint inventory verified" in result.stdout
     summary, parity, palette = [
         json.loads(line) for line in result.stdout.splitlines() if line.startswith("{")
     ]
@@ -93,3 +94,79 @@ def test_c2_watchdog(tmp_path, startup, balance, reason):
         check=False,
     )
     assert result.returncode == 1 and reason in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("failure", "retry"),
+    [
+        ("os.makedirs('/content'\nRuntimeError: Connection was lost.", True),
+        ("RuntimeError: Connection was lost.", False),
+        (
+            "os.makedirs('/content'\n[c2-remote] startup\nRuntimeError: Connection was lost.",
+            False,
+        ),
+        (
+            "os.makedirs('/content'\n[stage] started\nRuntimeError: Connection was lost.",
+            False,
+        ),
+        ("os.makedirs('/content'\nValueError: invalid archive", False),
+    ],
+)
+def test_stage_preamble_retry(tmp_path, failure, retry):
+    result = subprocess.run(
+        [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            """
+            OUT=$1 SESSION=test deadline=1000 failure=$2
+            source work/c2/exec_stage.sh
+            sleep() { command sleep 0.02; }
+            setsid() {
+                if [[ ! -f "$OUT/first" ]]; then
+                    touch "$OUT/first"
+                    echo "$failure"
+                    return 1
+                fi
+                echo 'reassembled parts'
+            }
+            exec_stage_safe reassemble 180 fake.py 'reassembled '
+            """,
+            "stage",
+            str(tmp_path),
+            failure,
+        ],
+        check=False,
+        text=True,
+        capture_output=True,
+        timeout=5,
+    )
+    assert (result.returncode == 0) == retry, result.stdout
+    assert (tmp_path / "reassemble-2.log").exists() == retry
+
+
+def test_inventory_rejects_unlisted_and_tampered_files(tmp_path):
+    from ml.teachers import sha256_file
+    from work.c2.inventory import artifacts, inventory, publish
+
+    report = {"phase": "C2", "synthetic": False, "samples": [], "pairs_sha256": "pairs"}
+    for name in artifacts(report):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(b"fixture")
+    report["onnx_sha256"] = sha256_file(tmp_path / "student_fp16.onnx")
+    path = tmp_path / "report.json"
+    path.write_text(json.dumps(report))
+    publish(tmp_path, "commit")
+    names = inventory(tmp_path, "commit", "pairs", verify=True)
+    assert "checkpoints/student-best.pt" in names
+    assert "checkpoints/student-epoch-050.pt" in names
+    (tmp_path / "checkpoints/student-best.pt").write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="digest mismatch"):
+        inventory(tmp_path, "commit", "pairs", verify=True)
+    report = json.loads(path.read_text())
+    report["artifacts"]["../unexpected"] = "bad"
+    path.write_text(json.dumps(report))
+    with pytest.raises(ValueError, match="invalid C2 report"):
+        inventory(tmp_path, "commit", "pairs")

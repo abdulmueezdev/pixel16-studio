@@ -1,5 +1,6 @@
 from pathlib import Path
 
+print("[stage] started reassembly", flush=True)
 parts = sorted(Path("/content").glob("m6-part-*"))
 if not parts:
     raise SystemExit("no m6-part-* chunks found")

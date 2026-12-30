@@ -113,7 +113,7 @@ def convert(
     if preset == "icon" and (visible[[0, -1]].any() or visible[:, [0, -1]].any()):
         raise ValueError("Missing transparent margin")
     if student is not None:
-        rgb = student(np.where(visible[..., None], rgb, 0), preset)
+        rgb = student(np.where(visible[..., None], rgb, 0), preset, theme_id)
         if (
             rgb.shape != ref.shape
             or not np.isfinite(rgb).all()
