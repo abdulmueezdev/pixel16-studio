@@ -13,6 +13,7 @@ import os
 import sys
 import threading
 import time
+import traceback
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -27,6 +28,7 @@ if Path("/content/pixel16/work/c1/c1_config.json").is_file():
 from ml.c1_artifacts import restore
 from ml.forge import device_config, mannequin
 from ml.gen_pairs import PALETTES, DINOv2IdentityFloor, IdentityRejected, generate_pairs
+from ml.pair_canary import InfraError, canary
 from ml.preflight import job_inputs
 from ml.remote_weights import ensure_job_weights, read_teacher
 from ml.teachers import load_teacher
@@ -68,6 +70,9 @@ def _stage(output: Path, report: dict, name: str):
         yield
     except BaseException as exc:
         report["status"] = entry["status"] = "failed"
+        if isinstance(exc, InfraError):
+            report["status"] = entry["status"] = "INFRA_ERROR"
+            entry["traceback"] = traceback.format_exc()
         entry["error"] = f"{type(exc).__name__}: {exc}"
         raise
     else:
@@ -236,6 +241,8 @@ def main() -> None:
                 adapter_conditioning_scale=0.8,
             )
 
+        with _stage(output, report, "identity_canary"):
+            canary(root / cfg["source_manifest"], paths)
         with _stage(output, report, "load_identity"):
             identity = DINOv2IdentityFloor(
                 root / cfg["dinov2_bundle"], root / cfg["dinov2_manifest"], "cuda"

@@ -13,6 +13,11 @@ from engine.weights import MODELS
 from ml.c1_scope import min_component_fraction
 from ml.prepare_smoke_sources import canny_edges
 
+
+class IdentityQualityError(ValueError):
+    """Expected image rejection, distinct from model or array failures."""
+
+
 SCALES = {
     "portrait": {
         "down": {"block_1": [0.35, 0.35], "block_2": [0.55, 0.70]},
@@ -54,7 +59,7 @@ def purge_chroma(rgb, matte, stats):
     if not dirty.any():
         return
     if dirty.sum() > 0.06 * matte.sum():
-        raise ValueError("chroma_contamination")
+        raise IdentityQualityError("chroma_contamination")
     frontier = deque(
         zip(*np.nonzero(matte & ~dirty & ndimage.binary_dilation(dirty)), strict=True)
     )
@@ -99,7 +104,7 @@ def centered_components(mask, stats):
     largest = int(sizes[keep].max(initial=0))
     stats["largest_component_fraction"] = largest / mask.size
     if largest and stats["largest_component_fraction"] < min_component_fraction():
-        raise ValueError("blob_crop")
+        raise IdentityQualityError("blob_crop")
     return keep[labels]
 
 
@@ -123,7 +128,7 @@ def remove_key(image, theme, *, segment=None, stats=None, bust=False):
         matte = ndimage.binary_fill_holes(matte)
     stats["coverage"] = float(matte.mean())
     if not 0.05 <= stats["coverage"] <= 0.95:
-        raise ValueError("foreground area")
+        raise IdentityQualityError("foreground area")
     purge_chroma(rgb, matte, stats)
     interior = ndimage.binary_erosion(matte)
     if interior.any():
@@ -136,7 +141,7 @@ def remove_key(image, theme, *, segment=None, stats=None, bust=False):
     sprite = Image.fromarray(np.dstack((rgb, matte.astype(np.uint8) * 255)))
     bbox = sprite.getbbox()
     if bbox is None:
-        raise ValueError("foreground area")
+        raise IdentityQualityError("foreground area")
     x, y, r, b = bbox
     width, height = sprite.size
     mx, my = int(np.ceil(width * 0.075)), int(np.ceil(height * 0.075))
@@ -156,7 +161,7 @@ def colors(image, masks):
     for slot, mask in masks.items():
         samples = lab[mask]
         if not len(samples):
-            raise ValueError(f"no confident {slot} pixels")
+            raise IdentityQualityError(f"no confident {slot} pixels")
         low, high = np.quantile(samples[:, 0], [0.15, 0.85])
         result[slot] = np.median(
             samples[(samples[:, 0] >= low) & (samples[:, 0] <= high)], axis=0
@@ -216,14 +221,23 @@ def analyze(image: Image.Image, paths: dict[str, Path]):
         with vision.ImageSegmenter.create_from_options(opts) as model:
             result = model.segment(src)
             masks = result.confidence_masks
-            return masks[-1].numpy_view().copy() > 0.6
+            mask = masks[-1].numpy_view()
+            expected = rgb.shape[:2]
+            if mask.shape == (*expected, 1):
+                mask = mask[..., 0]
+            if mask.shape != expected:
+                raise ValueError(
+                    f"{name} confidence mask must be {expected} or {(*expected, 1)}, "
+                    f"got {mask.shape}"
+                )
+            return mask > 0.6
 
     with vision.FaceLandmarker.create_from_options(
         vision.FaceLandmarkerOptions(base_options=base("face"), num_faces=3)
     ) as model:
         faces = model.detect(src).face_landmarks
     if len(faces) != 1:
-        raise ValueError("expected one face")
+        raise IdentityQualityError("expected one face")
     points = np.array([(p.x * image.width, p.y * image.height) for p in faces[0]])
     region = Image.new("L", image.size)
     for indices in (

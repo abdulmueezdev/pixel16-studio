@@ -159,6 +159,7 @@ def test_c1_sequence_and_caps(tmp_path, monkeypatch, fail_stage):
     )
     for name in [
         "release",
+        "canary",
         "ensure_job_weights",
         "verify_pins",
         "DINOv2IdentityFloor",

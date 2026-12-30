@@ -32,6 +32,7 @@ tar -xf "$STAGE/pixel16-source.tar" -C "$STAGE/project"
 first=$(realpath "$2")
 second=$(realpath "$3")
 export C1_INPUT_ROOT="$PWD/work/prod"
+CUDA_VISIBLE_DEVICES="" LIBGL_ALWAYS_SOFTWARE=1 "$PYTHON" -m ml.pair_canary --manifest work/prod/sources.jsonl
 (
   cd "$STAGE/project"
   "$PYTHON" -m ml.preflight --config work/c1/c1_config.json

@@ -11,6 +11,7 @@ from ml.recalibrate_palette import recalibrate
 from work.c2.rehearsal import synthetic_pairs
 
 
+@pytest.mark.weights_required
 def test_c2_dry_run_is_isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("TMPDIR", str(tmp_path))
     result = subprocess.run(
@@ -19,6 +20,7 @@ def test_c2_dry_run_is_isolated(tmp_path, monkeypatch):
         text=True,
         check=True,
     )
+    assert "[identity] PASS" in result.stdout
     summary, parity, palette = [
         json.loads(line) for line in result.stdout.splitlines() if line.startswith("{")
     ]

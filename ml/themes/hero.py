@@ -6,12 +6,14 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from ml.gen_pairs import DINOv2IdentityFloor, IdentityRejected
+from ml.pair_canary import InfraError
 from ml.prepare_smoke_sources import canny_edges
 from ml.teachers import decode_latents
 from ml.themes.clearance import screen, verify_pins
 from ml.themes.identity import (
     BACKDROPS,
     SCALES,
+    IdentityQualityError,
     analyze,
     audit,
     prompt_slots,
@@ -88,7 +90,7 @@ def best(
             attempts.append(report)
             if report["pass"]:
                 candidates.append((score, n, sprite))
-        except ValueError as exc:
+        except IdentityQualityError as exc:
             attempts.append({"seed": n, "error": str(exc)})
     if not candidates:
         raise IdentityRejected(f"{stage} failed all seeds: {attempts}")
@@ -126,9 +128,18 @@ def render_stages(
     import torch
 
     theme = plan["theme_id"]
+
+    def inspect(image):
+        try:
+            return analyze(image, paths)
+        except IdentityQualityError:
+            raise
+        except Exception as exc:
+            raise InfraError(f"INFRA_ERROR identity analysis: {exc}") from exc
+
     try:
-        source_head, palette, edges = analyze(source, paths)
-    except ValueError as exc:
+        source_head, palette, edges = inspect(source)
+    except IdentityQualityError as exc:
         raise IdentityRejected(str(exc)) from exc
     edges = ImageOps.pad(edges, (1024, 1024), method=Image.Resampling.NEAREST)
     prompt = f"{plan['lora_config']['trigger']}, {plan['lora_config']['prompt_style']}, {prompt_slots(palette)}, isolated on a {BACKDROPS[theme]}"
@@ -167,7 +178,7 @@ def render_stages(
         sprite, report = best(
             stage,
             render,
-            lambda img: analyze(img, paths),
+            inspect,
             identity.similarity,
             source_head,
             palette,

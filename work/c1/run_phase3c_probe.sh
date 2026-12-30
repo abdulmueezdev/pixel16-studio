@@ -195,6 +195,7 @@ CUDA_VISIBLE_DEVICES="" PYTHONPATH="$STAGE/project" C1_INPUT_ROOT="$PWD/work/pro
   "$PYTHON" -m ml.preflight --config "$STAGE/project/work/c1/c1_config.json" | tail -c 400
 echo ""
 echo "[probe] CPU preflight PASS"
+CUDA_VISIBLE_DEVICES="" LIBGL_ALWAYS_SOFTWARE=1 "$PYTHON" -m ml.pair_canary --manifest work/prod/sources.jsonl
 
 echo "[probe] appending 6 resume artifacts to inputs.tar and chunking (25 MB)..."
 cp work/prod/sources.tar "$STAGE/inputs.tar"

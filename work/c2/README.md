@@ -1,5 +1,11 @@
 # C2 themed avatar student
 
+## CPU identity preflight
+
+Install the CPU test dependencies in `ml/requirements-test.txt`. Run `python -m ml.pair_canary` to verify the CC0 portrait, cache the three pinned MediaPipe models under `work/mediapipe/` and exercise the real analyzer. The first run needs access to the pinned model URLs if the cache is empty. Run `python -m pytest -W error -m weights_required` on the host to check real inference and the dry-run launcher. Missing weights or an unavailable runtime fail these checks.
+
+Before allocation the live launcher checks the first licensed production avatar. Rehearsal and the remote training runner use the [CC0 photograph by Flori95](https://commons.wikimedia.org/wiki/File:Hanna_Wasterlein.jpg) shipped with the code. The portrait never enters the training split. On `INFRA_ERROR`, inspect the chained traceback before retrying.
+
 ## CPU rehearsal
 
 From the repository root run `bash work/c2/run_c2.sh --dry-run`. This is also the default. The command makes no Colab calls. It disables CUDA and creates a temporary archive marked synthetic, with four training pairs and 12 independent held-out rows across two themes. Each source group stays in one split. The rehearsal uses 32×32 fixtures, a frozen pooling stand-in for the DINOv2 patch encoder, the actual NAFNet-Small student and the actual training, checkpoint, validation and export paths.

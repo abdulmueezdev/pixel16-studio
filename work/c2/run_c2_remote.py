@@ -11,12 +11,14 @@ from pathlib import Path
 
 def rehearse(directory: Path):
     from ml.c2_job import run
+    from ml.pair_canary import canary
     from work.c2.rehearsal import PatchFixture, synthetic_pairs
 
     print(
         "[c2] SYNTHETIC ONLY — CPU rehearsal, never for training or promotion",
         flush=True,
     )
+    canary()
     pairs = directory / "synthetic.tar"
     synthetic_pairs(pairs)
     run(
@@ -42,6 +44,7 @@ def remote():
 
     from ml.c2_job import run
     from ml.gen_pairs import DINOv2IdentityFloor
+    from ml.pair_canary import canary
     from ml.remote_weights import ensure_remote_directory
     from ml.teachers import sha256_file
 
@@ -55,6 +58,7 @@ def remote():
     pairs = Path("/content/m6/pairs.tar")
     if sha256_file(pairs) != os.environ["C2_PAIRS_SHA"]:
         raise ValueError("staged pair archive digest mismatch")
+    canary(cache=Path("/content/mediapipe"))
     output = Path("/content/c2")
     output.mkdir()
     manifest = project / "ml/manifests/dinov2_small.manifest.json"

@@ -15,6 +15,7 @@ tar -rf "$STAGE/pixel16-source.tar" work/c1/{c1_config.json,run_c1_remote.py}
 "$PYTHON" -c 'import json; from ml.c1_scope import profile; print(json.dumps(profile()))' >"$STAGE/scope.json"
 tar -rf "$STAGE/pixel16-source.tar" -C "$STAGE" scope.json
 INPUT=work/prod/sources.tar
+CUDA_VISIBLE_DEVICES="" LIBGL_ALWAYS_SOFTWARE=1 "$PYTHON" -m ml.pair_canary --c1 --manifest work/prod/sources.jsonl
 if [[ $( "$PYTHON" -c 'from ml.c1_scope import selected_stages; print(selected_stages()[0])' ) != exemplars ]]; then
   cp "$INPUT" "$STAGE/inputs.tar"
   INPUT="$STAGE/inputs.tar"

@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import time
+import traceback
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from ml.c1_scope import checkpoints as steps
 from ml.c1_scope import profile, selected_stages
 from ml.forge import device_config, exemplar_batch, mannequin
 from ml.gen_pairs import PALETTES, DINOv2IdentityFloor, generate_pairs
+from ml.pair_canary import InfraError, canary
 from ml.preflight import job_inputs, preflight
 from ml.remote_weights import ensure_job_weights, read_teacher
 from ml.teachers import load_teacher
@@ -56,6 +58,9 @@ def stage(output, report, name):
         yield
     except BaseException as exc:
         report["status"] = entry["status"] = "failed"
+        if isinstance(exc, InfraError):
+            report["status"] = entry["status"] = "INFRA_ERROR"
+            entry["traceback"] = traceback.format_exc()
         entry["error"] = f"{type(exc).__name__}: {exc}"
         raise
     else:
@@ -96,6 +101,9 @@ def run(config_path, hardware):
         config.update(
             **device_config(hardware), strength=1.0, adapter_conditioning_scale=0.8
         )
+    if "pairs" in stages:
+        with stage(output, report, "identity_canary"):
+            canary(root / cfg["source_manifest"], paths)
     banks = {}
     try:
         if "exemplars" in stages:
