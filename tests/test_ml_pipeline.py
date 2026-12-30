@@ -671,3 +671,87 @@ def test_c1_single_seed_accounting_and_caps(tmp_path, limit):
     assert report["attempts"] == len(seeds)
     assert report["accepted"] == 1 and report["rejected"] == {"identity_audit": 1}
     assert report["stop_reason"] == limit
+
+
+def test_candidate_visibility_and_training_isolation(tmp_path, monkeypatch):
+    import shutil
+    from types import SimpleNamespace
+
+    from ml.themes import hero
+    from ml.themes.identity import IdentityQualityError
+    from work.c1.candidate_sheet import sheet
+
+    palette = {"skin": [0.5, 0, 0], "hair": [0.2, 0, 0]}
+    debug = tmp_path / "NOT_FOR_TRAINING"
+    archive = tmp_path / "pairs.tar"
+    manifest = tmp_path / "sources.jsonl"
+    row = _source_entry(*_make_source_pair(tmp_path))
+
+    class Teacher:
+        theme = "medieval"
+        adapter_kind = "canny"
+        seeds_per_attempt = 1
+
+        def generate_audited(self, source, stage, seed, deadline, *, debug_dir, attempt):
+            def remove(raw, theme, *, stats):
+                if attempt == 3:
+                    raise IdentityQualityError("blob_crop")
+                stats["purge_fraction"] = 0.0
+                return raw.convert("RGBA")
+
+            def inspect(image, paths):
+                if attempt == 2 and image is not source:
+                    raise IdentityQualityError("expected one face")
+                return image, palette, image
+
+            class Pipe:
+                def set_ip_adapter_scale(self, scale):
+                    pass
+
+                def __call__(self, **kwargs):
+                    return SimpleNamespace(images=source.convert("RGB"))
+
+            monkeypatch.setattr(hero, "remove_key", remove)
+            monkeypatch.setattr(hero, "analyze", inspect)
+            monkeypatch.setattr(hero, "decode_latents", lambda pipe, image: image)
+            plan = {"theme_id": self.theme, "lora_config": {"trigger": "test", "prompt_style": "test"}}
+            scorer = SimpleNamespace(similarity=lambda a, b: 0.4 if attempt == 1 else 0.95)
+            return hero.render_stages(
+                Pipe(), plan, source, source, scorer, {}, "cpu", seed, stage, deadline,
+                seeds_per_attempt=1, debug_dir=debug_dir, attempt=attempt,
+            )[stage]
+
+    def run(count, directory):
+        manifest.write_text((json.dumps(row) + "\n") * count)
+        return generate_pairs(
+            manifest, archive, teacher=Teacher(), identity_scorer=None, theme="medieval",
+            min_pairs=1, debug_dir=directory,
+            ssim_floors=json.loads(Path("work/c1/c1_config.json").read_text())["pair_ssim_floors"],
+        )
+
+    with pytest.raises(ValueError, match="accepted 0 pairs"):
+        run(3, tmp_path / "all-rejected")
+    assert not archive.exists()
+    report = run(5, debug)
+    assert report["accepted"] == 1
+    assert report["rejected"] == {"identity_audit": 3, "exact_pixel_duplicate": 1}
+    root = debug / "medieval"
+    for n in range(1, 6):
+        folder = root / f"{n:04d}"
+        stem = folder / f"{2025+n}-portrait"
+        audit = json.loads(stem.with_suffix(".json").read_text())
+        assert audit["usage"] == "NOT_FOR_TRAINING"
+        assert stem.with_suffix(".png").exists() == (n != 3)
+        assert stem.with_suffix(".raw.png").exists() == (n in (2, 3))
+        if n == 1:
+            assert not audit["pass"] and audit["cosine"] == 0.4
+        if n in (2, 3):
+            assert audit["error"] == ("expected one face" if n == 2 else "blob_crop")
+        decision = json.loads((folder / "decision.json").read_text())
+        assert decision["accepted"] == (n == 4)
+    with tarfile.open(archive) as tar:
+        record = json.loads(tar.extractfile("pairs.jsonl").read())
+        assert set(tar.getnames()) == {"pairs.jsonl", *record["files"].values()}
+        assert b"NOT_FOR_TRAINING" not in archive.read_bytes()
+    bundle = Path(shutil.make_archive(str(debug), "zip", debug))
+    assert sheet(bundle, tmp_path / "sheet.png") == 5

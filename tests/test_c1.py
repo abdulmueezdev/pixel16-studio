@@ -268,7 +268,7 @@ def test_c1_sequence_and_caps(tmp_path, monkeypatch, fail_stage):
 
 
 @pytest.mark.parametrize("theme", ["medieval", "darkfantasy"])
-def test_hero_body_conditioning_and_deadline(monkeypatch, theme):
+def test_hero_body_conditioning_and_deadline(monkeypatch, theme, tmp_path):
     from ml.themes import hero
     from ml.themes.identity import SCALES
     from ml.themes.train_lora import recipe
@@ -303,7 +303,13 @@ def test_hero_body_conditioning_and_deadline(monkeypatch, theme):
         3,
         "body",
     )
-    result = hero.render_stages(*args)
+    result = hero.render_stages(*args, debug_dir=tmp_path)
+    folder = tmp_path / theme / "0001"
+    for stage in ("portrait", "body"):
+        for seed in range(3, 6):
+            assert (folder / f"{seed}-{stage}.png").is_file()
+            data = json.loads((folder / f"{seed}-{stage}.json").read_text())
+            assert data["seed"] == seed and data["stage"] == stage
     assert scales == [SCALES["portrait"], SCALES["body"]]
     assert [k["adapter_conditioning_scale"] for k in frames] == [0.75] * 3 + [0.85] * 3
     assert [k["adapter_conditioning_factor"] for k in frames] == [0.80] * 3 + [0.85] * 3

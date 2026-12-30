@@ -13,6 +13,7 @@ JOB_PID=""
 TAIL_PID=""
 EXEC_LOG=""
 
+PROBE_DEBUG="${PROBE_DEBUG:-0}"
 SKIP_L4="${SKIP_L4:-1}"
 C1_STAGES="pairs"
 C1_LORA_STEPS="600"
@@ -466,6 +467,7 @@ EXEC_START_TS=$(date +%s)
 echo "[probe] $(date -u +%Y-%m-%dT%H:%M:%SZ) running work/c1/phase3c_probe_remote.py (BUDGET_S=${BUDGET_S}s REMOTE_BUDGET_S=${REMOTE_BUDGET_S}s)..."
 timeout "$BUDGET_S" colab exec -s "$SESSION" --timeout 0 \
   --env "C1_HARDWARE=$GPU_USED" \
+  --env "PROBE_DEBUG=$PROBE_DEBUG" \
   --env "PROBE_BUDGET_S=$REMOTE_BUDGET_S" \
   -f work/c1/phase3c_probe_remote.py >"$EXEC_LOG" 2>&1 &
 JOB_PID=$!
@@ -569,6 +571,9 @@ echo "[probe] downloading artifacts before cleanup..."
 mkdir -p "$ARTIFACTS"
 if ! download_safe /content/m6/c1/report.json "$ARTIFACTS/report.json"; then
   JOB_RC=1
+fi
+if [[ "$PROBE_DEBUG" == 1 ]]; then
+  download_safe /content/m6/c1/NOT_FOR_TRAINING.zip "$ARTIFACTS/NOT_FOR_TRAINING.zip" || JOB_RC=1
 fi
 for tar_name in medieval_probe.tar darkfantasy_probe.tar; do
   download_safe "/content/m6/c1/$tar_name" "$ARTIFACTS/$tar_name" || echo "[probe-dl] WARN: absent $tar_name"

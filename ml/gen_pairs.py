@@ -19,6 +19,7 @@ from PIL import Image
 
 from engine import framing
 from engine.spatial import SSIM_FLOORS, collapse, ssim
+from ml import candidate_debug
 from ml.teachers import load_teacher
 
 ALLOWED_CODE_LICENSES = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0"}
@@ -295,6 +296,7 @@ def generate_pairs(
     max_seconds: float | None = None,
     require_splits: bool = False,
     theme: str | None = None,
+    debug_dir: str | Path | None = None,
 ) -> dict:
     """Generate pairs from a JSONL manifest and atomically pack one uncompressed tar."""
     if min_pairs < 1:
@@ -330,6 +332,11 @@ def generate_pairs(
     stop_reason: str | None = None
     started = time.monotonic()
     rejected: dict[str, int] = defaultdict(int)
+
+    def reject(reason: str) -> None:
+        rejected[reason] += 1
+        candidate_debug.finish(debug_dir, theme_id, attempts, reason)
+
     with tempfile.TemporaryDirectory(prefix="pixel16-pairs-") as temporary:
         work = Path(temporary)
         records_path = work / "pairs.jsonl"
@@ -359,6 +366,11 @@ def generate_pairs(
                 control = Image.open(control_path).convert("RGB")
                 validate_source_geometry(source.size, control.size, preset, source_kind)
                 audit_report = None
+                debug = {}
+                if debug_dir is not None:
+                    candidate_debug.directory(debug_dir, theme_id, attempts, fresh=True)
+                    debug = {"debug_dir": debug_dir, "attempt": attempts}
+
                 if theme_id != "none":
                     if getattr(teacher, "theme", None) != theme_id:
                         raise ValueError("themed rows require matching LoRA and IP-Adapter")
@@ -368,15 +380,18 @@ def generate_pairs(
                     stride = getattr(teacher, "seeds_per_attempt", 3)
                     try:
                         teacher_result, audit_report = teacher.generate_audited(
-                            source, stage, seed + stride * row_number, started + max_seconds if max_seconds else None
+                            source, stage, seed + stride * row_number,
+                            started + max_seconds if max_seconds else None, **debug,
                         )
                     except TimeoutError:
+                        candidate_debug.finish(debug_dir, theme_id, attempts, "max_seconds")
                         stop_reason = "max_seconds"
                         break
                     except IdentityRejected:
-                        rejected["identity_audit"] += 1
+                        reject("identity_audit")
                         continue
                     if max_seconds and time.monotonic() - started >= max_seconds:
+                        candidate_debug.finish(debug_dir, theme_id, attempts, "max_seconds")
                         stop_reason = "max_seconds"
                         break
                 else:
@@ -386,8 +401,11 @@ def generate_pairs(
                         prompt=" ".join(filter(None, (row.get("prompt", DEFAULT_PROMPT), THEME_PROMPTS[theme_id]))),
                         seed=seed + row_number,
                     ).convert("RGBA")
+                    if debug_dir is not None:
+                        candidate_debug.save(debug_dir, theme_id, attempts, "teacher", source,
+                                             teacher_result, {"seed": seed + row_number})
                     if teacher_result.size != source.size:
-                        rejected["teacher_geometry_mismatch"] += 1
+                        reject("teacher_geometry_mismatch")
                         continue
                     if preset == "icon":
                         teacher_result.putalpha(source.getchannel("A"))
@@ -397,7 +415,7 @@ def generate_pairs(
                         else float(identity_floor)
                     )
                     if identity_scorer.similarity(source, teacher_result) < preset_floor:
-                        rejected["dinov2_identity"] += 1
+                        reject("dinov2_identity")
                         continue
                 source_native, _ = _render_v1(source, preset, theme_id)
                 clean_native, structural = _render_v1(teacher_result, preset, theme_id)
@@ -407,19 +425,19 @@ def generate_pairs(
                 clean_arr = np.asarray(clean_native.convert("RGBA"))
                 vis = clean_arr[..., 3] == 255
                 if not vis.any():
-                    rejected["degenerate_output"] += 1
+                    reject("degenerate_output")
                     continue
                 opaque_rgb = clean_arr[vis, :3]
                 luma = (opaque_rgb @ np.array([0.2126, 0.7152, 0.0722])) / 255.0
                 if len(np.unique(opaque_rgb, axis=0)) < 2 or not np.isfinite(luma).all() or float(luma.std()) < 0.02:
-                    rejected["degenerate_output"] += 1
+                    reject("degenerate_output")
                     continue
                 if structural < floors[preset] or _native_identity_ssim(source_native, clean_native) < floors[preset]:
-                    rejected["ssim_floor"] += 1
+                    reject("ssim_floor")
                     continue
                 hashes = (pixel_hash(source), pixel_hash(teacher_result), pixel_hash(clean_native))
                 if hashes in seen:
-                    rejected["exact_pixel_duplicate"] += 1
+                    reject("exact_pixel_duplicate")
                     continue
                 seen.add(hashes)
                 identity_group = str(row.get("identity_group") or hashes[0])
@@ -464,6 +482,7 @@ def generate_pairs(
                 }
                 metadata.write(json.dumps(record, sort_keys=True) + "\n")
                 accepted_records.append(record)
+                candidate_debug.finish(debug_dir, theme_id, attempts, None, record["seed"])
                 accepted += 1
                 if max_pairs is not None and accepted >= max_pairs:
                     stop_reason = "max_pairs"
@@ -524,6 +543,7 @@ def main() -> None:
     parser.add_argument("--dinov2-bundle", required=True, help="local TorchScript bundle")
     parser.add_argument("--dinov2-manifest", required=True, help="DINOv2 license/digest JSON")
     parser.add_argument("--output", required=True, help="one output .tar")
+    parser.add_argument("--debug-dir", type=Path, help="NOT_FOR_TRAINING candidate evidence")
     parser.add_argument("--identity-floor", type=float, default=0.72)
     parser.add_argument("--min-pairs", type=int, default=5000)
     parser.add_argument("--max-pairs", type=int)
@@ -539,6 +559,7 @@ def main() -> None:
         args.output,
         teacher=teacher,
         identity_scorer=scorer,
+        debug_dir=args.debug_dir,
         identity_floor=args.identity_floor,
         min_pairs=args.min_pairs,
         max_pairs=args.max_pairs,

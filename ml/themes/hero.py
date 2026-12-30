@@ -5,6 +5,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+from ml import candidate_debug
 from ml.gen_pairs import DINOv2IdentityFloor, IdentityRejected
 from ml.pair_canary import InfraError
 from ml.prepare_smoke_sources import canny_edges
@@ -70,7 +71,7 @@ def attach(pipe, paths, lora, device, offload):
 
 def best(
     stage, render, inspect, similarity, source_head, source_colors, theme, seed,
-    seeds_per_attempt=3,
+    seeds_per_attempt=3, *, debug_dir=None, attempt=1,
 ):
     """Choose the highest cosine among seeds passing every stage audit."""
     if type(seeds_per_attempt) is not int or seeds_per_attempt < 1:
@@ -79,6 +80,7 @@ def best(
     attempts = []
     for n in range(seed, seed + seeds_per_attempt):
         raw = render(n)
+        sprite = None
         stats: dict = {}
         try:
             sprite = remove_key(raw, theme, stats=stats)
@@ -92,6 +94,14 @@ def best(
                 candidates.append((score, n, sprite))
         except IdentityQualityError as exc:
             attempts.append({"seed": n, "error": str(exc)})
+        except Exception as exc:
+            if debug_dir is not None:
+                candidate_debug.save(debug_dir, theme, attempt, stage, source_head, sprite,
+                                     {"seed": n, "error": str(exc)}, raw)
+            raise
+        if debug_dir is not None:
+            candidate_debug.save(debug_dir, theme, attempt, stage, source_head, sprite,
+                                 attempts[-1], raw if "error" in attempts[-1] else None)
     if not candidates:
         raise IdentityRejected(f"{stage} failed all seeds: {attempts}")
     _, chosen, image = max(candidates)
@@ -122,7 +132,7 @@ def two_pass(teacher, plan, config, root: Path, lora, source, mannequin, seed):
 
 def render_stages(
     pipe, plan, source, mannequin, identity, paths, device, seed, goal, deadline=None,
-    *, seeds_per_attempt=3,
+    *, seeds_per_attempt=3, debug_dir=None, attempt=1,
 ):
     """Reuse adapters for a batch, anchoring body candidates to the chosen portrait."""
     import torch
@@ -140,6 +150,9 @@ def render_stages(
     try:
         source_head, palette, edges = inspect(source)
     except IdentityQualityError as exc:
+        if debug_dir is not None:
+            candidate_debug.save(debug_dir, theme, attempt, "source", source, None,
+                                 {"seed": seed, "error": str(exc)})
         raise IdentityRejected(str(exc)) from exc
     edges = ImageOps.pad(edges, (1024, 1024), method=Image.Resampling.NEAREST)
     prompt = f"{plan['lora_config']['trigger']}, {plan['lora_config']['prompt_style']}, {prompt_slots(palette)}, isolated on a {BACKDROPS[theme]}"
@@ -184,7 +197,7 @@ def render_stages(
             palette,
             theme,
             seed,
-            seeds_per_attempt=seeds_per_attempt,
+            seeds_per_attempt=seeds_per_attempt, debug_dir=debug_dir, attempt=attempt,
         )
         results[stage] = (sprite, report)
         if stage == goal:

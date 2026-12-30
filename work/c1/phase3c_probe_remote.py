@@ -10,6 +10,7 @@ import ast
 import gc
 import json
 import os
+import shutil
 import sys
 import threading
 import time
@@ -110,12 +111,12 @@ class ProbeAuditProxy:
         self._counters = counters
         self.attempt_log: list[dict] = []
 
-    def generate_audited(self, source, stage: str, seed: int, deadline):
+    def generate_audited(self, source, stage: str, seed: int, deadline, **debug):
         attempt_idx = len(self.attempt_log) + 1
         self._counters[self._theme]["att"] = attempt_idx
         t0 = time.monotonic()
         try:
-            sprite, report = self._wrapped.generate_audited(source, stage, seed, deadline)
+            sprite, report = self._wrapped.generate_audited(source, stage, seed, deadline, **debug)
         except TimeoutError:
             self.attempt_log.append(
                 {
@@ -206,6 +207,7 @@ def main() -> None:
 
     hb = threading.Thread(target=heartbeat, daemon=True)
     hb.start()
+    debug_dir = None
 
     try:
         cfg, root = job_inputs(Path("/content/pixel16/work/c1/c1_config.json"))
@@ -216,6 +218,8 @@ def main() -> None:
         if output.exists():
             raise FileExistsError(f"output directory already exists: {output}")
         output.mkdir(parents=True)
+        if os.environ.get("PROBE_DEBUG") == "1":
+            debug_dir = output / "NOT_FOR_TRAINING"
 
         report: dict = {
             "phase": "C1-phase3c-probe",
@@ -281,6 +285,7 @@ def main() -> None:
                         archive,
                         theme=theme,
                         teacher=proxy,
+                        debug_dir=debug_dir,
                         identity_scorer=identity,
                         seed=cfg["seed"],
                         ssim_floors=cfg.get("pair_ssim_floors"),
@@ -316,6 +321,8 @@ def main() -> None:
         stop_event.set()
         hb.join(timeout=5.0)
         _release()
+        if debug_dir is not None and debug_dir.is_dir():
+            shutil.make_archive(str(debug_dir), "zip", debug_dir)
 
 
 if __name__ == "__main__":

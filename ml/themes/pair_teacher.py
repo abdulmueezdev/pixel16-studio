@@ -39,7 +39,7 @@ class PairTeacher:
         self.pipe = teacher.pipeline
         attach(self.pipe, paths, lora, "cuda", hardware == "T4")
 
-    def generate_audited(self, source, stage, seed, deadline):
+    def generate_audited(self, source, stage, seed, deadline, *, debug_dir=None, attempt=1):
         results = render_stages(
             self.pipe,
             self.plan,
@@ -52,6 +52,8 @@ class PairTeacher:
             stage,
             deadline,
             seeds_per_attempt=self.seeds_per_attempt,
+            debug_dir=debug_dir,
+            attempt=attempt,
         )
         sprite, report = results[stage]
         if stage == "body":
