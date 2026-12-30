@@ -365,9 +365,10 @@ def generate_pairs(
                     stage = row.get("stage", "portrait")
                     if stage not in ("portrait", "body"):
                         raise ValueError("invalid identity stage")
+                    stride = getattr(teacher, "seeds_per_attempt", 3)
                     try:
                         teacher_result, audit_report = teacher.generate_audited(
-                            source, stage, seed + 3 * row_number, started + max_seconds if max_seconds else None
+                            source, stage, seed + stride * row_number, started + max_seconds if max_seconds else None
                         )
                     except TimeoutError:
                         stop_reason = "max_seconds"

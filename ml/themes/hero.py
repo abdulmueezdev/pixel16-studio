@@ -66,18 +66,24 @@ def attach(pipe, paths, lora, device, offload):
         pipe.to(device)
 
 
-def best(stage, render, inspect, similarity, source_head, source_colors, theme, seed):
-    """Score three seeds, rejecting missing masks, identity drift and seams."""
+def best(
+    stage, render, inspect, similarity, source_head, source_colors, theme, seed,
+    seeds_per_attempt=3,
+):
+    """Choose the highest cosine among seeds passing every stage audit."""
+    if type(seeds_per_attempt) is not int or seeds_per_attempt < 1:
+        raise ValueError("seeds_per_attempt must be a positive integer")
     candidates = []
     attempts = []
-    for n in range(seed, seed + 3):
+    for n in range(seed, seed + seeds_per_attempt):
         raw = render(n)
+        stats: dict = {}
         try:
-            sprite = remove_key(raw, theme)
+            sprite = remove_key(raw, theme, stats=stats)
             head, palette, _ = inspect(sprite)
             score = similarity(source_head, head)
             report = audit(sprite, source_colors, palette)
-            report.update(seed=n, cosine=score)
+            report.update(seed=n, cosine=score, purge_fraction=stats["purge_fraction"])
             report["pass"] = report["pass"] and score >= GATES[stage][2]
             attempts.append(report)
             if report["pass"]:
@@ -113,7 +119,8 @@ def two_pass(teacher, plan, config, root: Path, lora, source, mannequin, seed):
 
 
 def render_stages(
-    pipe, plan, source, mannequin, identity, paths, device, seed, goal, deadline=None
+    pipe, plan, source, mannequin, identity, paths, device, seed, goal, deadline=None,
+    *, seeds_per_attempt=3,
 ):
     """Reuse adapters for a batch, anchoring body candidates to the chosen portrait."""
     import torch
@@ -124,7 +131,7 @@ def render_stages(
     except ValueError as exc:
         raise IdentityRejected(str(exc)) from exc
     edges = ImageOps.pad(edges, (1024, 1024), method=Image.Resampling.NEAREST)
-    prompt = f"{plan['lora_config']['trigger']}, {plan['lora_config']['prompt_style']}, {prompt_slots(palette)}, isolated on a solid flat {BACKDROPS[theme]} backdrop"
+    prompt = f"{plan['lora_config']['trigger']}, {plan['lora_config']['prompt_style']}, {prompt_slots(palette)}, isolated on a {BACKDROPS[theme]}"
     results = {}
     reference = source_head
     for stage in ("portrait", "body"):
@@ -166,6 +173,7 @@ def render_stages(
             palette,
             theme,
             seed,
+            seeds_per_attempt=seeds_per_attempt,
         )
         results[stage] = (sprite, report)
         if stage == goal:

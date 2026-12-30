@@ -13,7 +13,7 @@ class PairTeacher:
     adapter_kind = "canny"
 
     def __init__(
-        self, teacher, theme, lora: Path, paths, identity, mannequin, hardware
+        self, teacher, theme, lora: Path, paths, identity, mannequin, hardware, *, seeds_per_attempt
     ):
         cfg = recipe(theme)
         evidence = verify_artifact_manifest(lora, cfg["model_license"])
@@ -30,6 +30,7 @@ class PairTeacher:
         ):
             raise ValueError("wrong exemplar lineage")
         self.provenance = {**teacher.provenance, "lora": evidence}
+        self.seeds_per_attempt = seeds_per_attempt
         self.theme = theme
         self.plan = {"theme_id": theme, "lora_config": cfg}
         self.paths = paths
@@ -50,6 +51,7 @@ class PairTeacher:
             seed,
             stage,
             deadline,
+            seeds_per_attempt=self.seeds_per_attempt,
         )
         sprite, report = results[stage]
         if stage == "body":

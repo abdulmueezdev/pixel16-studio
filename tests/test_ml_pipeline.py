@@ -635,3 +635,39 @@ def test_border_delta_detects_each_seam_without_sign_cancellation(edge):
     lightness[0, ::2] += 0.04
     lightness[0, 1::2] -= 0.04
     assert border_delta(np.rot90(lightness, edge)) == pytest.approx(0.04)
+
+
+@pytest.mark.parametrize("limit", ["max_pairs", "max_attempts", "max_seconds"])
+def test_c1_single_seed_accounting_and_caps(tmp_path, limit):
+    from ml.gen_pairs import IdentityRejected
+
+    seeds = []
+
+    class Teacher:
+        theme = "medieval"
+        adapter_kind = "canny"
+        seeds_per_attempt = 1
+
+        def generate_audited(self, source, stage, seed, deadline):
+            seeds.append(seed)
+            if len(seeds) == 1:
+                raise IdentityRejected("below cosine floor")
+            if limit == "max_seconds" and len(seeds) == 3:
+                assert deadline is not None
+                raise TimeoutError
+            return source, {"chosen": seed, "stage": stage}
+
+    manifest = tmp_path / "sources.jsonl"
+    manifest.write_text("\n".join(
+        json.dumps(_source_entry(*_make_source_pair(tmp_path, f"pair{i}"))) for i in range(4)
+    ))
+    report = generate_pairs(
+        manifest, tmp_path / "pairs.tar", teacher=Teacher(), identity_scorer=None,
+        theme="medieval", min_pairs=1, max_pairs=1 if limit == "max_pairs" else 4,
+        max_attempts=2 if limit == "max_attempts" else 4, max_seconds=60,
+        ssim_floors={"avatar": 0.5},
+    )
+    assert seeds == ([2026, 2027, 2028] if limit == "max_seconds" else [2026, 2027])
+    assert report["attempts"] == len(seeds)
+    assert report["accepted"] == 1 and report["rejected"] == {"identity_audit": 1}
+    assert report["stop_reason"] == limit

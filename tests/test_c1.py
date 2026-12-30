@@ -162,9 +162,14 @@ def test_c1_sequence_and_caps(tmp_path, monkeypatch, fail_stage):
         "ensure_job_weights",
         "verify_pins",
         "DINOv2IdentityFloor",
-        "PairTeacher",
     ]:
         monkeypatch.setattr(c1_job, name, lambda *args: None)
+
+    def adapter(*args, seeds_per_attempt):
+        assert seeds_per_attempt == 1
+        return SimpleNamespace(seeds_per_attempt=seeds_per_attempt)
+
+    monkeypatch.setattr(c1_job, "PairTeacher", adapter)
 
     def teacher(config, root, **kwargs):
         assert config["dtype"] == "float16"
@@ -261,9 +266,11 @@ def test_c1_sequence_and_caps(tmp_path, monkeypatch, fail_stage):
     assert set(resumed["artifacts"]) == {"medieval.tar", "darkfantasy.tar"}
 
 
-def test_hero_body_conditioning_and_deadline(monkeypatch):
+@pytest.mark.parametrize("theme", ["medieval", "darkfantasy"])
+def test_hero_body_conditioning_and_deadline(monkeypatch, theme):
     from ml.themes import hero
     from ml.themes.identity import SCALES
+    from ml.themes.train_lora import recipe
 
     frames = []
     scales = []
@@ -284,8 +291,8 @@ def test_hero_body_conditioning_and_deadline(monkeypatch):
     args = (
         Pipe(),
         {
-            "theme_id": "medieval",
-            "lora_config": {"trigger": "token", "prompt_style": "hero"},
+            "theme_id": theme,
+            "lora_config": recipe(theme),
         },
         raw,
         raw,
@@ -309,6 +316,26 @@ def test_hero_body_conditioning_and_deadline(monkeypatch):
     with pytest.raises(TimeoutError):
         hero.render_stages(*args, deadline=0)
     assert len(frames) == 6
+
+    single = hero.render_stages(*args, seeds_per_attempt=1)
+    assert len(frames) == 8
+    for _, report in single.values():
+        assert report["chosen"] == 3
+        assert len(report["attempts"]) == 1
+        assert report["attempts"][0]["purge_fraction"] == 0
+    for frame in frames:
+        prompt = frame["prompt"].lower()
+        assert "plain solid contrasting backdrop" in prompt
+        assert "magenta" not in prompt and "green" not in prompt
+    args[4].similarity = lambda a, b: 0.71
+    with pytest.raises(hero.IdentityRejected):
+        hero.render_stages(*args, seeds_per_attempt=1)
+    assert len(frames) == 9
+    args[4].similarity = lambda a, b: 1.0
+    raw.paste("#ff00ff", (10, 10, 20, 20))
+    with pytest.raises(hero.IdentityRejected, match="chroma_contamination"):
+        hero.render_stages(*args, seeds_per_attempt=1)
+    assert len(frames) == 10
 
 
 def test_adaptive_matte():
@@ -375,3 +402,16 @@ def test_scope(monkeypatch):
         assert checkpoints() == expected
         cfg, _ = job_inputs("work/c1/c1_config.json")
         assert cfg["min_pairs"] == cfg["max_pairs"] == pairs
+
+
+@pytest.mark.parametrize("invalid", [True, 0, -1, 1.5, "1", None])
+def test_c1_seed_config(tmp_path, invalid):
+    from ml.preflight import job_inputs
+
+    for name in ("ml/c1_config.json", "work/c1/c1_config.json"):
+        cfg, _ = job_inputs(name)
+        assert cfg["seeds_per_attempt"] == 1
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"phase": "C1", "seeds_per_attempt": invalid}))
+    with pytest.raises(ValueError, match="seeds_per_attempt"):
+        job_inputs(config)

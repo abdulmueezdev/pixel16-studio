@@ -29,7 +29,7 @@ SCALES = {
 KEYS = {"medieval": "#FF00FF", "darkfantasy": "#00FF88"}
 
 
-BACKDROPS = {"medieval": "bright magenta", "darkfantasy": "bright green"}
+BACKDROPS = dict.fromkeys(KEYS, "plain solid contrasting backdrop")
 
 
 @lru_cache(maxsize=1)

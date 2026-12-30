@@ -85,6 +85,7 @@ def run(config_path, hardware):
         raise FileExistsError(f"choose a new output directory: {output}")
     output.mkdir(parents=True)
     report: dict = {"hardware": hardware, "scope": profile(), "stages": []}
+    report["scope"]["seeds_per_attempt"] = cfg["seeds_per_attempt"]
     if "exemplars" not in stages:
         with stage(output, report, "resume"):
             restore(root / "resume", output, stages)
@@ -176,6 +177,7 @@ def run(config_path, hardware):
                         identity,
                         mannequin({"template": str(template(theme))}),
                         hardware,
+                        seeds_per_attempt=cfg["seeds_per_attempt"],
                     )
                     archive = output / f"{theme}.tar"
                     pairs = generate_pairs(

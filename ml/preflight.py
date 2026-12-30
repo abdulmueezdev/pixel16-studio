@@ -71,6 +71,9 @@ def job_inputs(config_path):
     root = path.parent
     if config.get("phase") == "C1":
         from ml.c1_scope import scope
+        seeds = config.get("seeds_per_attempt")
+        if type(seeds) is not int or seeds < 1:
+            raise ValueError("seeds_per_attempt must be a positive integer")
         config["min_pairs"] = config["max_pairs"] = scope()["C1_PAIRS_PER_THEME"]
         root = (root / os.environ.get("C1_INPUT_ROOT", config["input_root"])).resolve()
     return config, root
@@ -251,6 +254,7 @@ def preflight(config_path: str | Path) -> dict:
             "isnet": pin,
             "phase": "C1",
             "scope": profile(),
+            "seeds_per_attempt": config["seeds_per_attempt"],
             "eligible_portraits": len(avatars),
             "target_per_theme": config["max_pairs"],
         }
