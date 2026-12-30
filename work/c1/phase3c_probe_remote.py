@@ -38,9 +38,9 @@ from ml.themes.exemplars import template
 from ml.themes.pair_teacher import PairTeacher
 
 OUTPUT = Path("/content/m6/c1")
-MAX_PAIRS = 10
-MAX_ATTEMPTS = 30
-MAX_SECONDS_PER_THEME = 900.0
+MAX_PAIRS = int(os.environ.get("PROBE_MAX_PAIRS", "10"))
+MAX_ATTEMPTS = int(os.environ.get("PROBE_MAX_ATTEMPTS", "30"))
+MAX_SECONDS_PER_THEME = float(os.environ.get("PROBE_MAX_SECONDS_PER_THEME", "900.0"))
 
 
 def _release() -> None:
@@ -229,6 +229,7 @@ def main() -> None:
             "max_attempts_per_theme": MAX_ATTEMPTS,
             "max_seconds_per_theme": MAX_SECONDS_PER_THEME,
             "probe_budget_s": budget_s,
+            "probe_debug": os.environ.get("PROBE_DEBUG") == "1",
             "stages": [],
         }
 
@@ -322,7 +323,11 @@ def main() -> None:
         hb.join(timeout=5.0)
         _release()
         if debug_dir is not None and debug_dir.is_dir():
-            shutil.make_archive(str(debug_dir), "zip", debug_dir)
+            archive_path = Path(shutil.make_archive(str(debug_dir), "zip", debug_dir))
+            print(
+                f"[c1-remote] archived {archive_path} ({archive_path.stat().st_size} B)",
+                flush=True,
+            )
 
 
 if __name__ == "__main__":
