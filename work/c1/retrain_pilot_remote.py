@@ -48,7 +48,7 @@ BUNDLE_PATH = Path("/content/m6/c1/pilot_bundle.tar")
 THEMES = ("medieval", "darkfantasy")
 
 
-def _generate_theme(theme, cfg, teacher, identity, paths, output, seed):
+def _generate_theme(theme, cfg, teacher, identity, paths, output, seed, stop_at):
     plan = validate_generation_plan(
         theme, template(theme), ROOT / "lora" / f"{theme}.json"
     )
@@ -67,12 +67,16 @@ def _generate_theme(theme, cfg, teacher, identity, paths, output, seed):
     sheet = Image.new("RGB", (800, 640), "#ded8cc")
     generated = 0
     saved_raw = 0
+    budget_hit = False
     started = time.monotonic()
 
     with face_counter(paths) as face_count:
         try:
             for index in range(MAX_RAW):
                 if len(rows) >= TARGET:
+                    break
+                if time.monotonic() >= stop_at:
+                    budget_hit = True
                     break
                 n = seed + index
                 role = ROLES[index % len(ROLES)]
@@ -135,10 +139,16 @@ def _generate_theme(theme, cfg, teacher, identity, paths, output, seed):
                     flush=True,
                 )
         finally:
+            stop_reason = (
+                "target"
+                if len(rows) >= TARGET
+                else ("budget" if budget_hit else "max_raw")
+            )
             census = {
                 "generated": generated,
                 "curated": len(rows),
                 "target": TARGET,
+                "stop_reason": stop_reason,
                 "rejected": dict(Counter(rejected.values())),
                 "seconds": round(time.monotonic() - started, 2),
                 "sample_prompts": prompts_seen[:4],
@@ -173,11 +183,17 @@ def _write_bundle():
 def main():
     import torch
 
-    hardware = os.environ.get("C1_HARDWARE", "T4")
-    if hardware != "T4" or not torch.cuda.is_available():
-        raise RuntimeError(f"expected allocated T4 CUDA runtime, got {hardware}")
+    hardware = os.environ["C1_HARDWARE"]
+    if (
+        hardware not in ("L4", "T4")
+        or not torch.cuda.is_available()
+        or hardware not in torch.cuda.get_device_name(0)
+    ):
+        raise RuntimeError(f"expected allocated {hardware} CUDA runtime")
 
     started = time.monotonic()
+    budget = float(os.environ["PILOT_BUDGET_S"])
+    deadline = started + budget
     stop_event = threading.Event()
 
     def heartbeat():
@@ -201,6 +217,7 @@ def main():
     report: dict = {
         "phase": "C1-retrain-pilot",
         "hardware": hardware,
+        "budget_s": budget,
         "target_per_theme": TARGET,
         "max_raw_per_theme": MAX_RAW,
         "stages": {},
@@ -226,10 +243,24 @@ def main():
         teacher = load_teacher(config, troot)
         report["stages"]["load_models_s"] = round(time.monotonic() - t1, 2)
 
-        for theme in PALETTES:
-            print(f"[pilot] starting theme={theme}", flush=True)
+        themes = list(PALETTES)
+        for i, theme in enumerate(themes):
+            stop_at = time.monotonic() + (deadline - time.monotonic()) / (
+                len(themes) - i
+            )
+            print(
+                f"[pilot] starting theme={theme} remaining_s={round(deadline - time.monotonic(), 1)}",
+                flush=True,
+            )
             census = _generate_theme(
-                theme, cfg, teacher, identity, paths, PILOT_ROOT / theme, cfg["seed"]
+                theme,
+                cfg,
+                teacher,
+                identity,
+                paths,
+                PILOT_ROOT / theme,
+                cfg["seed"],
+                stop_at,
             )
             report["themes"][theme] = census
             (PILOT_ROOT / "pilot_report.json").write_text(json.dumps(report, indent=2))

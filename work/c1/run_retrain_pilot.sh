@@ -10,9 +10,9 @@ START_TS=$(date +%s)
 GPU_START_TS=""
 WATCHDOG_PID=""
 JOB_PID=""
-RUN_CU_CAP="3.5"
-WALL_CAP=3600
-OUT_DIR="/home/alucard/projects/pixel16-studio/work/c1/retrain_pilot"
+RUN_CU_CAP="${PILOT_CU_CAP:-0.6}"
+RESERVE_S=90
+OUT_DIR="$PWD/work/c1/${PILOT_OUT:-retrain_pilot_r2}"
 BUNDLE_LOCAL="$STAGE/pilot_bundle.tar"
 
 parse_balance() {
@@ -89,16 +89,63 @@ split -b 25m -d -a 3 work/prod/sources.tar "$STAGE/m6-part-"
 echo "[pilot] packed source & input chunks"
 
 CREATED=1
-echo "[pilot] $(date -u +%Y-%m-%dT%H:%M:%SZ) allocating T4 --high-mem..."
-colab new --gpu T4 --high-mem -s "$SESSION"
-GPU_USED="T4"
-GPU_START_TS=$(date +%s)
-echo "[pilot] $(date -u +%Y-%m-%dT%H:%M:%SZ) allocated GPU=$GPU_USED session=$SESSION"
+GPU_USED=""
+if [[ "${SKIP_L4:-0}" != "1" ]]; then
+  for attempt in 1 2; do
+    echo "[pilot] $(date -u +%Y-%m-%dT%H:%M:%SZ) attempting L4 allocation ($attempt/2)..."
+    if out=$(colab new --gpu L4 -s "$SESSION" 2>&1); then
+      echo "$out"
+      GPU_USED="L4"
+      GPU_START_TS=$(date +%s)
+      echo "[pilot] $(date -u +%Y-%m-%dT%H:%M:%SZ) allocated GPU=$GPU_USED session=$SESSION"
+      break
+    fi
+    echo "$out"
+    if grep -Eq '\b503\b' <<<"$out"; then
+      echo "[pilot] $(date -u +%Y-%m-%dT%H:%M:%SZ) L4 HTTP 503 on attempt $attempt/2"
+      if [[ "$attempt" -eq 1 ]]; then
+        sleep 60
+      else
+        echo "[pilot] $(date -u +%Y-%m-%dT%H:%M:%SZ) 2x HTTP 503 -> SKIP_L4=1 fallback to T4 --high-mem"
+      fi
+    else
+      echo "[pilot] ERROR: L4 allocation failed with non-503 error" >&2
+      exit 1
+    fi
+  done
+fi
 
-USAGE_ALLOC=$(colab usage)
-echo "[pilot] post-alloc usage:"
-echo "$USAGE_ALLOC"
-RATE=$(parse_rate <<<"$USAGE_ALLOC")
+if [[ "$GPU_USED" == "L4" ]]; then
+  USAGE_ALLOC=$(colab usage)
+  echo "[pilot] post-alloc usage (L4):"
+  echo "$USAGE_ALLOC"
+  RATE=$(parse_rate <<<"$USAGE_ALLOC")
+  if ! "$PYTHON" - "$RUN_CU_CAP" "$RATE" <<'PY'
+import sys
+cap, rate = float(sys.argv[1]), float(sys.argv[2] or 0.0)
+sys.exit(1 if rate <= 0 or (cap / rate) * 3600 < 900 else 0)
+PY
+  then
+    echo "[pilot] $(date -u +%Y-%m-%dT%H:%M:%SZ) L4 rate ${RATE}/hr cannot fit ${RUN_CU_CAP} CU cap (<900s); stopping L4 and falling back to T4 --high-mem"
+    colab stop -s "$SESSION" || true
+    SESSION="${SESSION}-t4"
+    GPU_USED=""
+  fi
+fi
+
+if [[ -z "$GPU_USED" ]]; then
+  echo "[pilot] $(date -u +%Y-%m-%dT%H:%M:%SZ) allocating T4 --high-mem as $SESSION..."
+  colab new --gpu T4 --high-mem -s "$SESSION"
+  GPU_USED="T4"
+  if [[ -z "$GPU_START_TS" ]]; then
+    GPU_START_TS=$(date +%s)
+  fi
+  echo "[pilot] $(date -u +%Y-%m-%dT%H:%M:%SZ) allocated GPU=$GPU_USED session=$SESSION"
+  USAGE_ALLOC=$(colab usage)
+  echo "[pilot] post-alloc usage:"
+  echo "$USAGE_ALLOC"
+  RATE=$(parse_rate <<<"$USAGE_ALLOC")
+fi
 
 echo "[pilot] uploading source archive..."
 colab upload -s "$SESSION" "$STAGE/pixel16-source.tar" /content/pixel16-source.tar
@@ -144,21 +191,20 @@ fi
 echo "[pilot] checking GPU, RAM (>=16 GiB), mediapipe, disk, and libcairo2..."
 colab exec -s "$SESSION" --timeout 300 -f work/c1/check_env.py
 
-JOB_TIMEOUT=$("$PYTHON" - "$RATE" "$RUN_CU_CAP" "$WALL_CAP" "$GPU_START_TS" <<'PY'
+BUDGET_S=$("$PYTHON" - "$RATE" "$RUN_CU_CAP" "$RESERVE_S" "$GPU_START_TS" <<'PY'
 import sys, time
 rate = float(sys.argv[1]) if sys.argv[1] else 0.0
-run_cap, wall_cap, gpu_start = float(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+run_cap, reserve_s, gpu_start = float(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
 if rate <= 0:
     sys.exit("missing usage rate")
 elapsed = int(time.time()) - gpu_start
 cu_sec = int((run_cap / rate) * 3600)
-wall_sec = wall_cap - 300 - elapsed
-print(max(0, min(wall_sec, cu_sec)))
+print(cu_sec - elapsed - reserve_s)
 PY
 )
-echo "[pilot] gpu=$GPU_USED rate=${RATE}/hr WALL_CAP=${WALL_CAP}s JOB_TIMEOUT=${JOB_TIMEOUT}s"
-if (( JOB_TIMEOUT <= 0 )); then
-  echo "[pilot] budget exhausted during staging" >&2
+echo "[pilot] gpu=$GPU_USED rate=${RATE}/hr RUN_CU_CAP=${RUN_CU_CAP} RESERVE_S=${RESERVE_S} BUDGET_S=${BUDGET_S}s"
+if (( BUDGET_S < 300 )); then
+  echo "[pilot] ERROR: remaining budget (${BUDGET_S}s) below 300s minimum" >&2
   exit 1
 fi
 
@@ -235,8 +281,8 @@ PY
 
 JOB_RC=0
 echo "$SESSION" > work/c1/latest_pilot_session.txt
-echo "[pilot] $(date -u +%Y-%m-%dT%H:%M:%SZ) running work/c1/retrain_pilot_remote.py (timeout=${JOB_TIMEOUT}s)..."
-timeout "$JOB_TIMEOUT" colab exec -s "$SESSION" --timeout 0 --env "C1_HARDWARE=$GPU_USED" -f work/c1/retrain_pilot_remote.py &
+echo "[pilot] $(date -u +%Y-%m-%dT%H:%M:%SZ) running work/c1/retrain_pilot_remote.py (budget=${BUDGET_S}s, timeout=$((BUDGET_S + 120))s)..."
+timeout $((BUDGET_S + 120)) colab exec -s "$SESSION" --timeout 0 --env "C1_HARDWARE=$GPU_USED" --env "PILOT_BUDGET_S=$BUDGET_S" -f work/c1/retrain_pilot_remote.py &
 JOB_PID=$!
 
 (
