@@ -64,8 +64,8 @@ def _tile_metrics(canvas_path: Path) -> dict:
     h, s, v = _rgb_to_hsv(fg)
     lab = oklab(fg)
     c = np.hypot(lab[:, 1], lab[:, 2])
-    olive = (h >= 55.0) & (h <= 100.0) & (s >= 0.25)
-    olive_strict = olive & (v <= 0.75)
+    olive = (h >= 35.0) & (h <= 100.0) & (s >= 0.25)
+    olive_strict = (h >= 55.0) & (h <= 100.0) & (s >= 0.25) & (v <= 0.75)
     plum = (h >= 270.0) & (h <= 340.0) & (s >= 0.25)
 
     # Heuristic defect cues for visual triage (never replace visual inspection).
@@ -178,8 +178,8 @@ def _print_table(theme: str, col_r7: dict, col_r2: dict, col_p3a: dict) -> None:
     print(f"| Oklab C mean | {col_r7['c_mean']:.3f} | {col_r2['c_mean']:.3f} | {col_p3a['c_mean']:.3f} |")
     print(f"| Neutral (S<0.25) | {_fmt_pct(col_r7['neutral'])} | {_fmt_pct(col_r2['neutral'])} | {_fmt_pct(col_p3a['neutral'])} |")
     print(f"| Plum (270-340, S>=0.25) | {_fmt_pct(col_r7['plum'])} | {_fmt_pct(col_r2['plum'])} | {_fmt_pct(col_p3a['plum'])} |")
-    print(f"| Olive (55-100, S>=0.25) | {_fmt_pct(col_r7['olive'])} | {_fmt_pct(col_r2['olive'])} | {_fmt_pct(col_p3a['olive'])} |")
-    print(f"| Olive strict (V<=0.75) | {_fmt_pct(col_r7['olive_strict'])} | {_fmt_pct(col_r2['olive_strict'])} | {_fmt_pct(col_p3a['olive_strict'])} |")
+    print(f"| Olive A20 (35-100, S>=0.25) | {_fmt_pct(col_r7['olive'])} | {_fmt_pct(col_r2['olive'])} | {_fmt_pct(col_p3a['olive'])} |")
+    print(f"| Olive strict (55-100, V<=0.75) | {_fmt_pct(col_r7['olive_strict'])} | {_fmt_pct(col_r2['olive_strict'])} | {_fmt_pct(col_p3a['olive_strict'])} |")
 
 
 def main() -> None:
@@ -232,7 +232,7 @@ def main() -> None:
                     (idx_mod5 if raw_idx % 5 == 0 else idx_other).append(m["olive"])
                 target_ok = agg_p3a["olive"] >= 0.05
                 print(
-                    f"  Medieval olive breakdown: overall={_fmt_pct(agg_p3a['olive'])} "
+                    f"  Medieval olive breakdown (A20 H[35-100]): overall={_fmt_pct(agg_p3a['olive'])} "
                     f"(target >=5.0%: {'PASS' if target_ok else 'FAIL'}) | "
                     f"idx%5==0 (n={len(idx_mod5)}) mean={_fmt_pct(float(np.mean(idx_mod5)) if idx_mod5 else 0.0)} | "
                     f"other (n={len(idx_other)}) mean={_fmt_pct(float(np.mean(idx_other)) if idx_other else 0.0)} | "
