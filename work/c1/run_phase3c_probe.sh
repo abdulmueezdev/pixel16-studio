@@ -21,7 +21,7 @@ RUN_CU_CAP="${PHASE3C_PROBE_CU_CAP:-0.80}"
 C1_CAP=30.00
 C1_CAP_DECISION="A21"
 BASELINE_CU="${C1_BASELINE_CU:-187.08}"
-EXPECTED_CU=165.45
+EXPECTED_CU="${PHASE3C_PROBE_EXPECTED_CU:-164.74}"
 RESERVE_S=120
 
 MEDIEVAL_LORA_SHA="946570339cb41e1594a4b302067bb60b1ff13f07d782aced9acadde3ee4339ad"
@@ -292,9 +292,59 @@ for part in "$STAGE"/m6-part-*; do
   fi
 done
 
+exec_stage_safe() {
+  local label="$1"
+  local hard_s="$2"
+  local rpc_s="$3"
+  local script_path="$4"
+  local max_attempts="${5:-2}"
+  local attempt log rc pid killed
+  for (( attempt = 1; attempt <= max_attempts; attempt++ )); do
+    log="$STAGE/${label}-attempt-${attempt}.log"
+    : >"$log"
+    killed=0
+    timeout -k 10 "$hard_s" colab exec -s "$SESSION" --timeout "$rpc_s" -f "$script_path" >"$log" 2>&1 &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do
+      sleep 5
+      kill -0 "$pid" 2>/dev/null || break
+      if grep -Eq "RuntimeError: Connection was lost\.|colab_cli/runtime\.py" "$log" 2>/dev/null; then
+        sleep 2
+        if kill -0 "$pid" 2>/dev/null; then
+          echo "[probe] $label attempt $attempt/$max_attempts hung after Connection was lost.; killing immediately" >&2
+          pkill -9 -P "$pid" 2>/dev/null || true
+          kill -9 "$pid" 2>/dev/null || true
+          killed=1
+          break
+        fi
+      fi
+    done
+    rc=0
+    wait "$pid" || rc=$?
+    cat "$log"
+    if [[ "$killed" -eq 0 && "$rc" -eq 0 ]]; then
+      return 0
+    fi
+    if ! grep -Eq "RuntimeError: Connection was lost\.|colab_cli/runtime\.py" "$log" 2>/dev/null; then
+      echo "[probe] ERROR: $label failed with non-disconnect error (rc=$rc)" >&2
+      return 1
+    fi
+    if [[ "$label" == "reassemble" ]] && ! grep -Fq "os.makedirs('/content'" "$log" 2>/dev/null; then
+      echo "[probe] ERROR: reassemble disconnected past preamble; refusing unsafe retry" >&2
+      return 1
+    fi
+    if (( attempt < max_attempts )); then
+      echo "[probe] $label attempt $attempt/$max_attempts hit transient disconnect; retrying in 5s..." >&2
+      sleep 5
+    fi
+  done
+  echo "[probe] ERROR: $label failed after $max_attempts attempts" >&2
+  return 1
+}
+
 echo "[probe] reassembling & staging archives on /content SSD..."
-timeout -k 10 210 colab exec -s "$SESSION" --timeout 180 -f work/c1/reassemble.py
-timeout -k 10 210 colab exec -s "$SESSION" --timeout 180 -f ml/stage_colab.py
+exec_stage_safe reassemble 210 180 work/c1/reassemble.py 2
+exec_stage_safe stage_colab 210 180 ml/stage_colab.py 2
 
 echo "[probe] installing pinned Colab packages..."
 install_ok=0
@@ -312,7 +362,7 @@ if [[ "$install_ok" -ne 1 ]]; then
 fi
 
 echo "[probe] checking GPU, RAM (>=16 GiB), mediapipe, disk, and libcairo2..."
-timeout -k 10 330 colab exec -s "$SESSION" --timeout 300 -f work/c1/check_env.py
+exec_stage_safe check_env 330 300 work/c1/check_env.py 2
 
 NOW_TS=$(date +%s)
 GPU_ELAPSED_S=$((NOW_TS - GPU_START_TS))
