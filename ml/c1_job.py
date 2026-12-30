@@ -195,6 +195,8 @@ def run(config_path, hardware):
                         teacher=adapter,
                         identity_scorer=identity,
                         seed=cfg["seed"],
+                        target_mode=cfg["target_mode"],
+                        source_blacklist=cfg["source_blacklist"],
                         ssim_floors=cfg.get("pair_ssim_floors"),
                         min_pairs=cfg["min_pairs"],
                         max_pairs=cfg["max_pairs"],

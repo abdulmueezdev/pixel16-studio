@@ -32,6 +32,7 @@ from ml.losses import (
     straight_through_palette,
 )
 from ml.model import PRESETS, THEMES, NAFNetSmall
+from ml.source_hygiene import check_source
 from ml.themes.identity import border_delta
 
 ALLOWED_LICENSES = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0"}
@@ -79,6 +80,7 @@ class PairTarDataset(Dataset):
             raise ValueError(f"dataset has no {split!r} rows")
         required = {"input", "clean", "reference", "source", "teacher"}
         for record in self.records:
+            check_source(record)
             files = record["files"]
             if not required.issubset(files):
                 raise ValueError("pair metadata is missing a required image")

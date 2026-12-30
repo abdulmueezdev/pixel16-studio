@@ -19,6 +19,7 @@ from ml.gen_pairs import (
     verify_dinov2_bundle,
 )
 from ml.remote_weights import isnet_pin, read_teacher, validate_remote_manifest
+from ml.source_hygiene import blacklisted, blocked_seeds
 from ml.teachers import verify_artifact_manifest, verify_directory_manifest
 from ml.themes.clearance import PINS, screen, verify_pins
 from ml.train_student import verify_lpips_bundle
@@ -74,6 +75,9 @@ def job_inputs(config_path):
         seeds = config.get("seeds_per_attempt")
         if type(seeds) is not int or seeds < 1:
             raise ValueError("seeds_per_attempt must be a positive integer")
+        if config.setdefault("target_mode", "projected_theme") not in ("projected_theme", "v1"):
+            raise ValueError("invalid target_mode")
+        config.setdefault("source_blacklist", [])
         config["min_pairs"] = config["max_pairs"] = scope()["C1_PAIRS_PER_THEME"]
         root = (root / os.environ.get("C1_INPUT_ROOT", config["input_root"])).resolve()
     return config, root
@@ -168,7 +172,20 @@ def preflight(config_path: str | Path) -> dict:
     row_hashes: list[str] = []
     rows = [json.loads(line) for line in source_manifest.read_text().splitlines() if line.strip()]
     screen(rows)
+    blocked = blocked_seeds(config.get("source_blacklist", []))
+    eligible = []
+    excluded = []
+    portrait_index = 0
     for index, row in enumerate(rows):
+        planned_seed = None
+        if not c1:
+            planned_seed = int(config.get("seed", 2026)) + index
+        elif row.get("preset") == "avatar" and row.get("source_kind") == "photo":
+            planned_seed = config["seed"] + config["seeds_per_attempt"] * portrait_index
+            portrait_index += 1
+        if blacklisted(row, blocked, seed=planned_seed):
+            excluded.append(planned_seed)
+            continue
         image_path, control_path, preset, source_kind = validate_source_row(
             row, source_manifest.parent, teacher_config["adapter_kind"], row_number=index + 1
         )
@@ -180,10 +197,15 @@ def preflight(config_path: str | Path) -> dict:
             control.verify()
         validate_source_geometry(source_size, control_size, preset, source_kind)
         img_hash = pixel_hash(_load_rgba(image_path))
+        if blacklisted(row, blocked, digest=img_hash):
+            excluded.append(planned_seed)
+            continue
+        eligible.append(row)
         seen_sources.add(img_hash)
         row_hashes.append(img_hash)
+    rows = eligible
     if len(rows) < minimum or len(seen_sources) < minimum:
-        raise ValueError(f"preflight needs at least {minimum} unique source images before teacher filtering")
+        raise ValueError(f"preflight needs at least {minimum} unique source images before teacher filtering; source_blacklist={excluded}")
     if c1:
         avatars = {
             h
@@ -193,7 +215,7 @@ def preflight(config_path: str | Path) -> dict:
             and row.get("theme_id", "none") == "none"
         }
         if len(avatars) < minimum:
-            raise ValueError("too few unique C1 portraits")
+            raise ValueError(f"too few unique C1 portraits; source_blacklist={excluded}")
     splits = validate_manifest_coverage(
         rows, seed=int(config.get("seed", 2026)), fallback_groups=row_hashes
     )
@@ -255,12 +277,14 @@ def preflight(config_path: str | Path) -> dict:
             "phase": "C1",
             "scope": profile(),
             "seeds_per_attempt": config["seeds_per_attempt"],
+            "target_mode": config["target_mode"],
             "eligible_portraits": len(avatars),
             "target_per_theme": config["max_pairs"],
         }
     return {
         **details,
         "status": "PREFLIGHT_PASS",
+        "source_blacklist": excluded,
         "source_rows": len(rows),
         "unique_source_files": len(seen_sources),
         "min_pairs": minimum,

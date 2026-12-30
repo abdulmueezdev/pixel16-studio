@@ -594,7 +594,12 @@ def test_preflight_shared_validation(tmp_path, monkeypatch):
             identity_group=_group_for_split("validation", preset),
         )))
     sources.write_text("\n".join(rows))
+    # Rejected sources must not contribute to coverage or change later seed positions.
+    cfg.write_text(json.dumps({**json.loads(cfg.read_text()), "source_blacklist": [2032]}))
+    sources.write_text("\n".join([*rows, rows[0], json.dumps(_source_entry(image_id="70cda03d3facb77f"))]))
     result = preflight(cfg)
+    assert result["source_blacklist"] == [2032, 2033]
+    assert result["source_rows"] == 6
     assert result["status"] == "PREFLIGHT_PASS"
     assert result["splits"]["train"] == 3
     assert result["splits"]["validation"] == 3
@@ -755,3 +760,87 @@ def test_candidate_visibility_and_training_isolation(tmp_path, monkeypatch):
         assert b"NOT_FOR_TRAINING" not in archive.read_bytes()
     bundle = Path(shutil.make_archive(str(debug), "zip", debug))
     assert sheet(bundle, tmp_path / "sheet.png") == 5
+
+
+@pytest.mark.parametrize("theme", ["medieval", "darkfantasy"])
+def test_c1_projected_theme_and_source_blacklist(tmp_path, theme):
+    from ml.gen_pairs import PALETTES
+    from ml.train_student import _palette_accuracy, _palette_tensor
+
+    cfg = json.loads(Path("work/c1/c1_config.json").read_text())
+    assert cfg["target_mode"] == "projected_theme"
+    assert cfg["source_blacklist"] == [2037, 2038]
+    image, control = _make_source_pair(tmp_path)
+    sprite = Image.new("RGBA", (64, 64))
+    draw = ImageDraw.Draw(sprite)
+    draw.rectangle((8, 8, 55, 55), fill="#624960")
+    draw.ellipse((16, 16, 48, 48), fill="#e1bc87")
+    sprite.save(tmp_path / image)
+    manifest = tmp_path / "sources.jsonl"
+    manifest.write_text((json.dumps(_source_entry(image, control)) + "\n") * 3)
+    calls = []
+
+    class Teacher:
+        adapter_kind = "canny"
+        seeds_per_attempt = 1
+
+        def generate_audited(self, source, stage, seed, deadline, **debug):
+            calls.append(seed)
+            return sprite, {"chosen": seed, "stage": stage}
+
+    teacher = Teacher()
+    teacher.theme = theme
+
+    def generate(name, **kwargs):
+        archive = tmp_path / name
+        report = generate_pairs(
+            manifest, archive, teacher=teacher, identity_scorer=None, theme=theme,
+            min_pairs=1, max_attempts=1, seed=2037, source_blacklist=cfg["source_blacklist"],
+            ssim_floors=cfg["pair_ssim_floors"], **kwargs,
+        )
+        assert report["attempts"] == report["accepted"] == 1
+        assert report["rejected"] == {"source_blacklist": 2}
+        with tarfile.open(archive) as tar:
+            record = json.loads(tar.extractfile("pairs.jsonl").read())
+            assert record["seed"] == 2039 and record["theme_id"] == theme
+            return {key: tar.extractfile(path).read() for key, path in record["files"].items()}
+
+    actual = generate("projected.tar", debug_dir=tmp_path / "debug")
+    previous = generate("v1.tar", target_mode="v1")
+    assert calls == [2039, 2039]
+    assert actual.keys() == {"clean", "teacher", "reference", "input", "source"}
+    assert [key for key in actual if actual[key] != previous[key]] == ["clean"]
+    assert Image.open(io.BytesIO(actual["teacher"])).tobytes() == sprite.tobytes()
+    target = np.array(Image.open(io.BytesIO(actual["clean"])))
+    assert target.shape == (32, 32, 4)
+    assert set(np.unique(target[..., 3])) == {0, 255}
+    table = brand(PALETTES[theme])
+    assert np.array_equal(target[5, 4, :3], table[0])
+    visible = target[..., 3] == 255
+    # Independent exact byte lookup. Nearest-index agreement alone permits off-table RGB.
+    matches = (target[:, :, None, :3] == table).all(-1)
+    assert matches[visible].any(-1).all()
+    expected = torch.from_numpy(table[matches.argmax(-1)]).permute(2, 0, 1)[None].float() / 255
+    rgba = torch.from_numpy(target).permute(2, 0, 1)[None].float() / 255
+    palette = _palette_tensor(torch.device("cpu"), theme)
+    assert _palette_accuracy(rgba, expected, rgba[:, 3:], palette) == 1.0
+
+
+def test_source_blacklist_survives_reordering_and_blocks_diagnostics(tmp_path):
+    from ml.source_hygiene import BLOCKED
+
+    rows = []
+    for image_id, digest in BLOCKED.values():
+        rows.extend([_source_entry(image_id=image_id), _source_entry(pixel_sha256={"source": digest})])
+    manifest = tmp_path / "sources.jsonl"
+    manifest.write_text("\n".join(map(json.dumps, rows)))
+    with pytest.raises(ValueError, match="source_blacklist"):
+        generate_pairs(
+            manifest, tmp_path / "pairs.tar", teacher=None, identity_scorer=None,
+            min_pairs=1, seed=9000, debug_dir=tmp_path / "debug",
+        )
+    assert not (tmp_path / "debug").exists()
+    assert not (tmp_path / "pairs.tar").exists()
+    for row in rows:
+        with pytest.raises(ValueError, match="source_blacklist"):
+            _verify_source(row)

@@ -7,6 +7,8 @@
   "dinov2_bundle": "models/dinov2-small",
   "dinov2_manifest": "manifests/dinov2_small.manifest.json",
   "seed": 2026,
+  "target_mode": "projected_theme",
+  "source_blacklist": [2037, 2038],
   "seeds_per_attempt": 1,
   "min_pairs": 450,
   "max_pairs": 450,

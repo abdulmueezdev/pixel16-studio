@@ -20,6 +20,7 @@ from PIL import Image
 from engine import framing
 from engine.spatial import SSIM_FLOORS, collapse, ssim
 from ml import candidate_debug
+from ml.source_hygiene import blacklisted, blocked_seeds, check_source
 from ml.teachers import load_teacher
 
 ALLOWED_CODE_LICENSES = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0"}
@@ -58,6 +59,7 @@ def pixel_hash(image: Image.Image) -> str:
 
 
 def _verify_source(record: dict) -> None:
+    check_source(record)
     required = ("source_id", "source_url", "license_url", "attribution")
     missing = [field for field in required if not _nonempty_str(record.get(field))]
     if missing:
@@ -174,7 +176,7 @@ def validate_manifest_coverage(
     return split_counts
 
 
-def _render_v1(frame: Image.Image, preset: str, theme_id: str = "none") -> tuple[Image.Image, float]:
+def _render_v1(frame: Image.Image, preset: str, theme_id: str = "none", *, outline_avatar=False) -> tuple[Image.Image, float]:
     if theme_id not in THEME_PROMPTS:
         raise ValueError("invalid theme")
     grid, colors = PRESET_TARGET[preset]
@@ -189,7 +191,7 @@ def _render_v1(frame: Image.Image, preset: str, theme_id: str = "none") -> tuple
         theme_id=theme_id,
         max_colors=colors,
         dither_strength=0.0,
-        outline_mode="sel-out" if preset == "icon" else "none",
+        outline_mode="sel-out" if preset == "icon" or (preset == "avatar" and outline_avatar) else "none",
         scale_factor=2,
     )
     raw = base64.b64decode(result["native_1x_png"])
@@ -296,9 +298,14 @@ def generate_pairs(
     max_seconds: float | None = None,
     require_splits: bool = False,
     theme: str | None = None,
+    target_mode: str = "projected_theme",
+    source_blacklist: list[int] | tuple[int, ...] = (),
     debug_dir: str | Path | None = None,
 ) -> dict:
     """Generate pairs from a JSONL manifest and atomically pack one uncompressed tar."""
+    if target_mode not in ("projected_theme", "v1"):
+        raise ValueError("invalid target_mode")
+    blocked = blocked_seeds(source_blacklist)
     if min_pairs < 1:
         raise ValueError("min_pairs must be at least 1")
     if max_pairs is not None and (max_pairs < 1 or max_pairs < min_pairs):
@@ -351,6 +358,20 @@ def generate_pairs(
                 if max_seconds is not None and (time.monotonic() - started) >= max_seconds:
                     stop_reason = "max_seconds"
                     break
+                theme_id = row.get("theme_id", "none")
+                stride = getattr(teacher, "seeds_per_attempt", 3) if theme_id != "none" else 1
+                planned_seed = seed + stride * row_number
+                if blacklisted(row, blocked, seed=planned_seed):
+                    rejected["source_blacklist"] += 1
+                    continue
+                image_path, control_path, preset, source_kind = validate_source_row(
+                    row, root, teacher.adapter_kind, row_number=row_number + 1
+                )
+                source = _load_rgba(image_path)
+                source_hash = pixel_hash(source)
+                if blacklisted(row, blocked, digest=source_hash):
+                    rejected["source_blacklist"] += 1
+                    continue
                 attempts += 1
                 if attempts == 1 or attempts % 5 == 0:
                     by_p = {p: sum(1 for r in accepted_records if r["preset"] == p) for p in PRESET_TARGET}
@@ -358,11 +379,6 @@ def generate_pairs(
                         f"[pairs] attempt={attempts} accepted={accepted} by_preset={by_p} rejected={dict(rejected)}",
                         flush=True,
                     )
-                image_path, control_path, preset, source_kind = validate_source_row(
-                    row, root, teacher.adapter_kind, row_number=row_number + 1
-                )
-                theme_id = row.get("theme_id", "none")
-                source = _load_rgba(image_path)
                 control = Image.open(control_path).convert("RGB")
                 validate_source_geometry(source.size, control.size, preset, source_kind)
                 audit_report = None
@@ -377,10 +393,9 @@ def generate_pairs(
                     stage = row.get("stage", "portrait")
                     if stage not in ("portrait", "body"):
                         raise ValueError("invalid identity stage")
-                    stride = getattr(teacher, "seeds_per_attempt", 3)
                     try:
                         teacher_result, audit_report = teacher.generate_audited(
-                            source, stage, seed + stride * row_number,
+                            source, stage, planned_seed,
                             started + max_seconds if max_seconds else None, **debug,
                         )
                     except TimeoutError:
@@ -418,7 +433,10 @@ def generate_pairs(
                         reject("dinov2_identity")
                         continue
                 source_native, _ = _render_v1(source, preset, theme_id)
-                clean_native, structural = _render_v1(teacher_result, preset, theme_id)
+                clean_native, structural = _render_v1(
+                    teacher_result, preset, theme_id,
+                    outline_avatar=target_mode == "projected_theme" and theme_id != "none",
+                )
                 input_native, reference_native = _native_input(
                     source, preset, np.asarray(source_native)[..., 3]
                 )
@@ -435,7 +453,7 @@ def generate_pairs(
                 if structural < floors[preset] or _native_identity_ssim(source_native, clean_native) < floors[preset]:
                     reject("ssim_floor")
                     continue
-                hashes = (pixel_hash(source), pixel_hash(teacher_result), pixel_hash(clean_native))
+                hashes = (source_hash, pixel_hash(teacher_result), pixel_hash(clean_native))
                 if hashes in seen:
                     reject("exact_pixel_duplicate")
                     continue
@@ -493,7 +511,7 @@ def generate_pairs(
             flush=True,
         )
         if accepted < min_pairs:
-            raise ValueError(f"accepted {accepted} pairs; minimum is {min_pairs}")
+            raise ValueError(f"accepted {accepted} pairs; minimum is {min_pairs}; rejected={dict(rejected)}")
         if require_splits:
             split_presets: dict[str, set[str]] = defaultdict(set)
             for item in accepted_records:

@@ -144,6 +144,7 @@ def main() -> None:
         local_path(config["source_manifest"]), dataset, teacher=teacher,
         identity_scorer=identity,
         identity_floor=config.get("dinov2_min_cosine", config.get("identity_floor", 0.72)),
+        source_blacklist=config.get("source_blacklist", []),
         ssim_floors=config.get("pair_ssim_floors"),
         min_pairs=config.get("min_pairs", 5000),
         max_pairs=config.get("max_pairs"),

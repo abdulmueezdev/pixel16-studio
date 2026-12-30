@@ -495,6 +495,8 @@ def main() -> None:
                         identity_scorer=identity,
                         identity_floor=IDENTITY_FLOOR,
                         seed=cfg["seed"],
+                        target_mode=cfg["target_mode"],
+                        source_blacklist=cfg["source_blacklist"],
                         ssim_floors=cfg.get("pair_ssim_floors"),
                         min_pairs=1,
                         max_pairs=MAX_PAIRS,

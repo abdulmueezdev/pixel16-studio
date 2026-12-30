@@ -289,6 +289,8 @@ def main() -> None:
                         debug_dir=debug_dir,
                         identity_scorer=identity,
                         seed=cfg["seed"],
+                        target_mode=cfg["target_mode"],
+                        source_blacklist=cfg["source_blacklist"],
                         ssim_floors=cfg.get("pair_ssim_floors"),
                         min_pairs=1,
                         max_pairs=MAX_PAIRS,
