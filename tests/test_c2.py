@@ -170,3 +170,48 @@ def test_inventory_rejects_unlisted_and_tampered_files(tmp_path):
     path.write_text(json.dumps(report))
     with pytest.raises(ValueError, match="invalid C2 report"):
         inventory(tmp_path, "commit", "pairs")
+
+
+def test_c2_rank_requires_both_gates_then_prefers_structure():
+    from ml.train_student import _checkpoint_rank
+
+    baseline = {"ssim": 0.82, "palette_accuracy": 0.64}
+
+    def rank(ssim, palette):
+        return _checkpoint_rank(
+            {"ssim": ssim, "palette_accuracy": palette}, baseline, themed_avatars=True
+        )
+
+    assert rank(0.79, 0.19) > rank(0.65, 0.45)
+    assert rank(0.82, 0.62) > rank(0.90, 0.61)
+    assert rank(0.81, 0.99)[0] is False
+    assert rank(0.83, 0.64) > rank(0.83, 0.63)
+
+
+def test_c2_palette_balance_scales_only_kl():
+    import math
+
+    import torch
+
+    from ml.losses import palette_ste_loss
+
+    black = torch.zeros(2, 3, 4, 4)
+    white = torch.ones_like(black)
+    palette = torch.tensor([[0.0] * 3, [1.0] * 3])
+    hist = torch.tensor([0.0, 1.0])
+    loss = palette_ste_loss(black, white, palette, hist)
+    assert loss.item() == pytest.approx(1.0 + 0.10 * math.log(1e8))
+    assert palette_ste_loss(black, black, palette, hist).item() == pytest.approx(
+        loss.item() - 1.0
+    )
+
+
+def test_c2_seams_are_relative_per_pair():
+    from ml.c2_job import seam_gate
+
+    v1 = {"a": 0.22, "b": 0.01}
+    clean = {"b": 0.04, "a": 0.03}
+    assert seam_gate({"a": 0.225, "b": 0.045}, v1, clean)
+    assert not seam_gate({"a": 0.10, "b": 0.04501}, v1, clean)
+    with pytest.raises(ValueError, match="identical"):
+        seam_gate({"a": 0.1}, v1, clean)

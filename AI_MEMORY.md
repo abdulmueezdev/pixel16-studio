@@ -68,6 +68,8 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 also uses `CODE
 
 - A23 · Extremist insignia, commercial watermarks and non-cleared likenesses are ineligible sources for all training pairs and promoted diagnostics; blacklist enforced in preflight and pair selection.
 - A24 · CTO rules border_dL <=0.03 binds PER PAIR as a generation-time reject (supersedes B55's batch-max Stage-1 gate interpretation). Evidence B55: 19/20 pairs <=0.0175, outlier 0.03106 source-inherited (src_bdL 0.0240), zero padding-seam artifacts. Median-gating rejected: medians mask systematic seams. Stage-1 tars are diagnostics-only; C2 consumes Stage-2 tars.
+- A25 · CTO recalibrates C2 promotion gates to baseline-relative on C2's own held-out split. Evidence B59: v1 itself measures avatar SSIM 0.8182 (< 0.8902 floor calibrated on TASK-10 synthetic fixtures) and worst seam 0.2266 (> 0.03 bound calibrated on 768x768 teachers). New gates: (1) student avatar SSIM >= v1 SSIM same split; (2) per-image four-edge seam <= max(v1, clean) seam + 0.005 with zero systematic padding/chroma artifacts on visual review; (3) palette_acc >= v1 - 0.02 (unchanged); (4) ONNX parity 12/12 (unchanged). Absolute floors retained as reported diagnostics. B59 fails (1) and (3) under both old and new gates; nothing is promoted by this change.
+- A26 · C2 recipe from B60. Use pixel L1 + 0.10 × summed histogram KL inside the unchanged palette ramp. The batch already produces one K-vector, so batchmean would divide by palette size. At epoch 20 raw KL 0.178945 exceeded pixel L1 0.108355. A tenfold reduction keeps weighted KL below 2% of replay totals (epochs 10/20/25/30 go from 0/11.89/5.51/5.55% to 0/1.33/0.58/0.58%). This does not establish causality. Compute v1 once before training. Rank C2 checkpoints lexicographically by (SSIM >= v1 SSIM AND palette_acc >= v1 palette_acc − 0.02, SSIM, palette_acc). The previous score selected epoch 30 over higher-SSIM epoch 10. Keep LR, batch, epochs and ramps unchanged. A25 governs promotion.
 
 ## 5. Handoff and request queue · append only
 - TASK-09 | Codex → Antigravity | A15 frozen at 9df5a09 + v2.1.0 contract changes. OpenAPI valid, five contract and route tests passed. Wave 3 removes the retired UI.
@@ -284,6 +286,72 @@ Backend gates @ b141db5 passed. python -m pytest -W error -q 195 passed in 85.46
   - pytest -W error 308 passed including post-filter floor failures and unchanged retained rows. Ruff, mypy core 14 and ML 36, OpenAPI and C2 --dry-run passed with 12 parity comparisons. Synthetic avatar SSIM remains below promotion floor. No thresholds changed, no GPU, no real training, STUDENT_PIN=None.
 
 - B59 | Antigravity → Alucard / Codex | C2 themed student training @ 2c183bb | HELD_FOR_REVIEW_GATES_FAIL_HARD_STOP | Session `pixel16-c2-20261231-030219`, `SKIP_L4=1` -> `T4 --high-mem` (`2.17/hr`, Drive off, checkpoints `/content/c2/checkpoints`), `RUN_CU_CAP=3.00`, `C2_CAP=5.00` (A21), Phase C `40.00` (A13), `EXPECTED_CU=160.43` (`drift=+0.00`), `work/c2/artifacts/first-balance.txt` written (`160.43`, preserved). **Preflight & B58 intake census exact match:** `colab sessions` idle, `Active assignments: 0`, Stage-2 tar SHAs matched B56 (`medieval.tar` `2e962d9e…`, `darkfantasy.tar` `329ac4a0…`), local MediaPipe canary PASS (`[identity] PASS head=(255, 366) edges=(768, 768)`), `PREFLIGHT_PASS` (`1195` rows, `795` eligible portraits, `source_blacklist=[2037, 2038, 2294, 2312, 2457]`), `ml.c2_pairs` census `accepted=495`, `excluded={"source_blacklist": 5}` (`1f3703c49185d703516b7c6b`, `1ed70edf5f11db95108f20f0`, `923616c150833896fc0c1fed`, `d3014cf65f780a6793b58781`, `047d4ccfd0db4969282d5591`; seeds `2294`, `2312`, `2457`), `medieval` `train=231 / validation=17`, `darkfantasy` `train=232 / validation=15` (`train=463`, `validation=32`, `pairs.tar` SHA-256 `58e8d6034bb4a3691953366357272533ac172c4014f4e2ed92a5d14288a2c7f8`). **Execution:** `exec_stage_safe` 0 retries on `reassemble`, `stage_colab`, and `train` (`1/2` each); startup `[c2-remote]`+`[c2-heartbeat]` immediate, remote MediaPipe canary PASS (`head=(82, 116) edges=(250, 256)`), DINOv2-S/14 (`facebook/dinov2-small`, rev `ed25f3a31f01632728cabb09d1542f84ab7b0056`, Apache-2.0, LVD-142M) verified, `0` `INFRA_ERROR`, `50` epochs / `2900` steps (`batch_size=8`, `best_epoch=30`), report-first inventory download + SHA-256 verification PASS (`student_fp16.onnx`, license sidecar, 6 review strips, `student-best.pt` + epochs `005..050`). Wall `14m56s`. **CUs:** pre-run `160.43`, immediate `160.10` (`0.33`), settled (`2026-12-31T03:20:27Z`, ~3m12s post-stop) **`159.92`**, exact delta **`0.51 CU`** (`<=3.00` cap), C2 cumulative **`0.51 / 5.00`** `A21` (`4.49 CU` remaining), Phase C cumulative `187.08 -> 159.92` = **`27.16 / 40.00`** `A13` (`12.84 CU` remaining). **Promotion checklist (raw numbers, `HELD_FOR_REVIEW`):** (1) **Avatar SSIM: FAIL** — student **`0.6537303060904075`** vs v1 `0.8182423026536605` vs floor `0.8901706384198982` (`dino`: student `0.21474830154329538` vs v1 `0.1273165058810264`); epoch curve `ep5=0.7866/pal=0.2450`, `ep10=0.7933/0.1883`, `ep15=0.7661/0.2867`, `ep20=0.7764/0.2424`, `ep25=0.6558/0.4460`, `ep30=0.6537/0.4535` (best), `ep35=0.6559/0.4508`, `ep40=0.6762/0.4196`, `ep45=0.6511/0.4366`, `ep50=0.6436/0.4352`. (2) **Four-edge seam `|dL| <= 0.03`: FAIL** — student `max_border_dL=0.1779631324162561` (mean `0.07875206411617114`) vs v1 `max_border_dL=0.2265640709814319` (mean `0.07283634039399756`) on 32×32 projected validation images. (3) **Palette accuracy (`ml.recalibrate_palette` re-run PASS-match): FAIL** — student **`0.4534912109375`** vs fresh v1 baseline `0.638916015625` vs minimum `0.618916015625` (`v1 - 0.02`, delta `-0.1854248046875`). (4) **ONNX opset-18 + 12/12 CPU parity: PASS** — `onnx.checker` PASS, opset `18`, 3 inputs (`image`, `preset_id`, `theme_id`) -> `simplified_rgb`, `4,548,315` params, `9,499,516 B`, `139` FP16 conv tensors, FP32 norm/head all `FLOAT`, `27/27` edge-replicate `Pad` nodes, `12/12` validation parity (`source=validation`, `theme_ids_checked=[1, 2]`, `presets_checked=["avatar"]`, `max_abs=5.602836608886719e-06`, `mean_abs=1.8844799238119474e-06`, `allclose=true`), `theme_film_updated=true`. (5) **Model SHA-256:** `d30638e03dd7e47a8f2d38da628ba5c9ab6d1f1b8c3c968081f2ab5471ea8ce1`. (6) **Visual review (all 6 strips inspected high-res):** ZERO coral/pink padding-seam artifacts across all 6 strips; clear theme-FiLM differentiation (same portrait `sample-02` darkfantasy vs `sample-03` medieval), but student applied a strong global luminance/color shift — washing out/brightening all 3 `medieval` strips (`01` v1 `0.792711`/v2 `0.643068`, `03` `0.896953`/`0.772795`, `05` `0.704827`/`0.582555`) toward ochre/peach and crushing/darkening all 3 `darkfantasy` strips (`02` `0.886933`/`0.687698`, `04` `0.815942`/`0.555656`, `06` `0.864457`/`0.685920`) toward obsidian (explaining the ep20→ep25 SSIM drop as palette loss pulled global tone). **Artifacts (gitignored `work/c2/artifacts/pixel16-c2-20261231-030219/`):** `result/report.json`, `result/student_fp16.onnx`, `result/student_fp16.onnx.license.json` (`HELD_FOR_LICENSE_REVIEW`), `result/review/sample-0{1..6}-avatar-*.png`, `result/checkpoints/student-{best,epoch-005..050}.pt`, `lineage.jsonl`, `session.log`, `reassemble-1.log`, `stage_colab-1.log`, `train-1.log`, and `work/c2/artifacts/first-balance.txt`. Cleanup: `colab stop` terminated, `colab sessions` -> `No active sessions found on server.`, `Usage rate: 0.00/hr`, `Active assignments: 0`. Zero `ml/`, `engine/`, `models/`, or `run_c2.sh` edits; `STUDENT_PIN = None` retained, v2 NOT enabled (promotion deferred to B60). HARD STOP awaiting Alucard.
+- B60 | Codex → CTO | TASK-28 C2 CPU diagnosis and recipe | HELD | B59 report verified at c0fceb8. Replayed all 11 SHA-verified checkpoint files from pixel16-c2-20261231-030219 on the same 32 validation avatars (17 medieval, 15 darkfantasy) in B58 pairs.tar (SHA-256 `58e8d6034bb4a3691953366357272533ac172c4014f4e2ed92a5d14288a2c7f8`). CPU v1 and saved best match report SSIM and palette exactly, seam maxima within 1e-8. No checkpoint clears even 0.6189 (exact cutoff 0.618916015625) or v1 SSIM. Epoch 10 wins on SSIM and would win A26 ranking. Saved best is epoch 30, with 17/32 numeric seam failures under A25 despite a lower worst seam than v1. Visual clearance remains pending. B59 parity 12/12. No GPU, promotion or pin change.
+
+**B60 · Validation replay** — SSIM uses the projected prediction against the reference. Palette accuracy uses nearest theme entries on visible clean pixels. Seams use student RGB or projected v1, taking the worst mean absolute Oklab lightness jump across four edges per image.
+
+| File / epoch | SSIM | Palette accuracy | Max seam | Mean seam |
+|---|---:|---:|---:|---:|
+| v1 | 0.8182423 | 0.6389160 | 0.2265641 | 0.0728363 |
+| best (30) | 0.6537303 | 0.4534912 | 0.1779631 | 0.0787521 |
+| 5 | 0.7866130 | 0.2449951 | 0.1504148 | 0.0714760 |
+| 10 | 0.7932986 | 0.1883240 | 0.1578767 | 0.0740848 |
+| 15 | 0.7660858 | 0.2867432 | 0.1376686 | 0.0669073 |
+| 20 | 0.7764149 | 0.2424316 | 0.1629697 | 0.0744495 |
+| 25 | 0.6558224 | 0.4460144 | 0.1774364 | 0.0788237 |
+| 30 | 0.6537303 | 0.4534912 | 0.1779631 | 0.0787521 |
+| 35 | 0.6558602 | 0.4508057 | 0.1774967 | 0.0784694 |
+| 40 | 0.6761896 | 0.4195557 | 0.1777937 | 0.0780493 |
+| 45 | 0.6511098 | 0.4365845 | 0.1828144 | 0.0784026 |
+| 50 | 0.6435512 | 0.4352112 | 0.1867935 | 0.0784016 |
+
+**B60 · Loss replay** — Frozen Apache-2.0 DINOv2-S/14 (manifest verified, revision ed25f3a31f01632728cabb09d1542f84ab7b0056). Two fixed real train batches per checkpoint, first eight per theme in tar order, CPU FP32 without augmentation, saved discriminator, schedule index epoch − 1. Historical minibatch logs were unavailable. Raw means below include inactive palette terms measured separately at epoch 10. Shares divide weighted KL by mean signed total including PatchGAN. Repeated after the scale change on identical predictions, without retraining.
+
+| Epoch | Oklab | SSIM loss | DINO | GAN | Pixel L1 | Raw KL | Palette weight | Total before | Total after | KL before | KL after |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 0.066603 | 0.449784 | 0.207709 | 0.000000 | 0.126943 | 0.272098 | 0.000000 | 0.218873 | 0.218873 | 0.00% | 0.00% |
+| 20 | 0.057297 | 0.437560 | 0.208476 | -0.126595 | 0.108355 | 0.178945 | 0.167143 | 0.251574 | 0.224656 | 11.89% | 1.33% |
+| 25 | 0.033864 | 0.331709 | 0.206364 | -0.392813 | 0.061194 | 0.050076 | 0.188571 | 0.171313 | 0.162814 | 5.51% | 0.58% |
+| 30 | 0.033316 | 0.329339 | 0.206084 | -0.166372 | 0.059306 | 0.047103 | 0.210000 | 0.178364 | 0.169462 | 5.55% | 0.58% |
+
+**B60 · Per-pair seam replay** — The numeric check uses unrounded values. Limit = max(v1, clean) + 0.005.
+
+| Pair ID | Theme | Saved best | v1 | Clean | Limit | A25 numeric |
+|---|---|---:|---:|---:|---:|---|
+| `5b4da93859a1b7f33950f552` | medieval | 0.090751 | 0.067674 | 0.066504 | 0.072674 | fail |
+| `9b1c72cdfe1b856aed6ad263` | darkfantasy | 0.115883 | 0.092828 | 0.084735 | 0.097828 | fail |
+| `94a5824876a80ea97fb79200` | medieval | 0.097132 | 0.077457 | 0.076154 | 0.082457 | fail |
+| `df84c29603e6c3b16963c400` | darkfantasy | 0.111909 | 0.069011 | 0.028748 | 0.074011 | fail |
+| `f104613f67d45c6af970feaf` | medieval | 0.011492 | 0.046782 | 0.039794 | 0.051782 | pass |
+| `64f8ab85d4f1b629e679de6b` | darkfantasy | 0.071512 | 0.106476 | 0.108879 | 0.113879 | pass |
+| `b6a46feccf15637ba8b7fe3b` | medieval | 0.084833 | 0.097505 | 0.041247 | 0.102505 | pass |
+| `6c36fe1a186ec9491eb64911` | darkfantasy | 0.089019 | 0.070373 | 0.077741 | 0.082741 | fail |
+| `cbcb8dc8bdb1d47f76a01fbe` | medieval | 0.053865 | 0.047534 | 0.043038 | 0.052534 | fail |
+| `e95ce9769fc2ae3fd3f2713d` | darkfantasy | 0.101387 | 0.061161 | 0.042416 | 0.066161 | fail |
+| `cc58a01ae1396f70a8dd42be` | medieval | 0.073314 | 0.068159 | 0.084400 | 0.089400 | pass |
+| `a9401d3189bf53a1ae2930f2` | darkfantasy | 0.031479 | 0.038599 | 0.041468 | 0.046468 | pass |
+| `9a808f4e8961d05851a276bc` | medieval | 0.068091 | 0.060043 | 0.037516 | 0.065043 | fail |
+| `1bf2764cb419fbe067767eb4` | darkfantasy | 0.046004 | 0.049010 | 0.047314 | 0.054010 | pass |
+| `5cadb2b2d770628a28b21011` | medieval | 0.032565 | 0.039260 | 0.048395 | 0.053395 | pass |
+| `961fe4f9c69f149e5fdef8d3` | darkfantasy | 0.177963 | 0.226564 | 0.204483 | 0.231564 | pass |
+| `8687c88b7ade71d116a409ed` | medieval | 0.036482 | 0.036230 | 0.034288 | 0.041230 | pass |
+| `a7dcbc8ea85cd620b34f453c` | darkfantasy | 0.151174 | 0.105657 | 0.092034 | 0.110657 | fail |
+| `72e42be148d6a9004d6249c0` | medieval | 0.141859 | 0.108948 | 0.119672 | 0.124672 | fail |
+| `240a2e4b1ab91fcc7259ef50` | darkfantasy | 0.058807 | 0.045602 | 0.029976 | 0.050602 | fail |
+| `94194a96d8c5030d348b8048` | medieval | 0.104937 | 0.098637 | 0.064033 | 0.103637 | fail |
+| `b84b2f5f60cab83fbe10eb08` | darkfantasy | 0.082475 | 0.073900 | 0.062586 | 0.078900 | fail |
+| `5dadaa7e395d9b71cd77eb4c` | medieval | 0.045227 | 0.047507 | 0.046847 | 0.052507 | pass |
+| `ab7d822c3f7625bda988615c` | darkfantasy | 0.096732 | 0.082543 | 0.066480 | 0.087543 | fail |
+| `a227076c5bb5ed113619e016` | medieval | 0.068210 | 0.069913 | 0.063549 | 0.074913 | pass |
+| `59c20c7e9d09e5d3a95b2cac` | darkfantasy | 0.060234 | 0.048394 | 0.053188 | 0.058188 | fail |
+| `143043d5d7bac8ca4a088421` | medieval | 0.058770 | 0.062678 | 0.049462 | 0.067678 | pass |
+| `7c238185abe6a159dc93ca42` | darkfantasy | 0.084955 | 0.086863 | 0.083029 | 0.091863 | pass |
+| `869bf6791f79ae6109c5937f` | medieval | 0.053019 | 0.059475 | 0.056708 | 0.064475 | pass |
+| `0061b6a5733a99fb39549b94` | darkfantasy | 0.085703 | 0.069826 | 0.055036 | 0.074826 | fail |
+| `69853071105dbc43dfc64711` | medieval | 0.065390 | 0.042351 | 0.038521 | 0.047351 | fail |
+| `a5e3dff4aec438a331d8465d` | medieval | 0.068895 | 0.073804 | 0.056605 | 0.078804 | pass |
+
+**B60 · Verification** — A25 numeric checks and pending visual review in the C2 report, absolute diagnostics retained. A26 ranking and KL regressions passed alongside per-ID seam checks. CPU `pytest -W error` 311 passed in 625.02 s. Ruff passed, mypy core 14 and ML 36 files clean, OpenAPI valid. C2 shell syntax and `--dry-run` passed with synthetic CPU parity 12/12 across both themes (max error 3.34e-6), 27 replicate pads and verified checkpoint inventory. STUDENT_PIN remains None. Real retraining and visual clearance remain outstanding.
 
 ## 6. Sync protocol
 

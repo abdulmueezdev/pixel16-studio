@@ -39,6 +39,13 @@ def verify_export(path, report):
     return len(pads)
 
 
+def seam_gate(student: dict, v1: dict, clean: dict) -> bool:
+    """Apply A25 to matched validation pair IDs before visual review."""
+    if not student or student.keys() != v1.keys() or student.keys() != clean.keys():
+        raise ValueError("seam checks require identical nonempty validation splits")
+    return all(student[k] <= max(v1[k], clean[k]) + 0.005 for k in student)
+
+
 def run(archive: Path, output: Path, encoder, *, synthetic: bool, checkpoints: Path):
     """Train the actual NAFNet, export its best epoch and evaluate identical splits."""
     device = torch.device("cpu" if synthetic else "cuda")
@@ -96,9 +103,15 @@ def run(archive: Path, output: Path, encoder, *, synthetic: bool, checkpoints: P
     if palette != training["promotion_gate"]:
         raise ValueError("fresh palette recalibration mismatch")
     avatar = training["validation"]["by_preset"]["avatar"]
-    report["checks"] = {
+    v1 = training["v1_reference"]
+    report["absolute_diagnostics"] = {
         "avatar_ssim": avatar["ssim"] >= SSIM_FLOORS["avatar"],
         "border": avatar["max_border_dL"] <= 0.03,
+    }
+    report["visual_review"] = "PENDING"
+    report["checks"] = {
+        "avatar_ssim": avatar["ssim"] >= v1["by_preset"]["avatar"]["ssim"],
+        "border": seam_gate(training["validation"]["seams"], v1["seams"], v1["clean_seams"]),
         "palette": palette["pass"],
         "parity": True,
         "theme_film_updated": True,

@@ -259,6 +259,8 @@ def evaluate(model, dataset: PairTarDataset, dino, device: torch.device, palette
     if model is not None:
         model.eval()
     values: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+    seams: dict[str, float] = {}
+    clean_seams: dict[str, float] = {}
     for index in range(len(dataset)):
         row = dataset[index]
         source = row["input"].unsqueeze(0).to(device)
@@ -286,7 +288,16 @@ def evaluate(model, dataset: PairTarDataset, dino, device: torch.device, palette
             )
             metric_tensor = torch.from_numpy(projected.astype(np.float32)).permute(2, 0, 1).unsqueeze(0).to(device)
         lightness = oklab(metric_tensor[0].permute(1, 2, 0).cpu().numpy())[..., 0]
-        values[row["preset"]]["border_dL"].append(border_delta(lightness))
+        seam = border_delta(lightness)
+        values[row["preset"]]["border_dL"].append(seam)
+        if themed_avatars:
+            pair_id = dataset.records[index]["id"]
+            if pair_id in seams:
+                raise ValueError("duplicate validation pair ID")
+            seams[pair_id] = seam
+            if model is None:
+                clean = row["clean"][:3].permute(1, 2, 0).numpy()
+                clean_seams[pair_id] = border_delta(oklab(clean)[..., 0])
         dino_score = float(dino(metric_tensor, truth.float()).item())
         row_palette = _palette_tensor(device, row["theme_id"]) if themed_avatars else palette
         palette_score = _palette_accuracy(metric_tensor, truth.float(), alpha, row_palette)
@@ -309,6 +320,8 @@ def evaluate(model, dataset: PairTarDataset, dino, device: torch.device, palette
         scores["structural_pass"] = scores["ssim"] >= SSIM_FLOORS[preset]
         by_preset[preset] = scores
     return {
+        **({"seams": seams} if themed_avatars else {}),
+        **({"clean_seams": clean_seams} if clean_seams else {}),
         "by_preset": by_preset,
         "structural_gate_pass": all(scores["structural_pass"] for scores in by_preset.values()),
         "dino": float(np.mean([scores["dino"] for scores in by_preset.values()])),
@@ -329,6 +342,20 @@ def _palette_promotion_gate(student: dict, v1_reference: dict) -> dict[str, obje
         "student_palette_accuracy": observed,
         "pass": observed >= threshold,
     }
+
+
+def _checkpoint_rank(metrics: dict, v1: dict, *, themed_avatars: bool) -> tuple[bool, float, float]:
+    if themed_avatars:
+        passes = metrics["ssim"] >= v1["ssim"] and bool(_palette_promotion_gate(metrics, v1)["pass"])
+        return passes, metrics["ssim"], metrics["palette_accuracy"]
+
+    avatar = metrics["by_preset"]["avatar"]
+    return (
+        metrics["structural_gate_pass"],
+        float(avatar["structural_pass"] and metrics["by_preset"]["scene"]["structural_pass"]),
+        avatar["palette_accuracy"] + 0.5 * metrics["palette_accuracy"]
+        + metrics["ssim"] - 5.0 * metrics["dino"],
+    )
 
 
 def _augment(source: torch.Tensor, target: torch.Tensor, *, rng: random.Random, palette: torch.Tensor):
@@ -408,7 +435,8 @@ def train(
         for index, record in enumerate(dataset.records):
             buckets[record["theme_id"] if themed_avatars else record["preset"]].append(index)
         step = int(resume_checkpoint.get("step", 0)) if resume_checkpoint else 0
-        best_rank: tuple[bool, bool, float] | None = None
+        v1_reference = evaluate(None, validation, dino, device, palette, themed_avatars=themed_avatars)
+        best_rank: tuple[bool, float, float] | None = None
         best_state: dict[str, torch.Tensor] | None = None
         best_metrics: dict | None = None
         best_epoch = first_epoch - 1
@@ -476,18 +504,7 @@ def train(
             if epoch % 5 == 0 or epoch == epochs:
                 directory.mkdir(parents=True, exist_ok=True)
                 eval_metrics = evaluate(model, validation, dino, device, palette, themed_avatars=themed_avatars)
-                avatar_m = eval_metrics["by_preset"]["avatar"]
-                photo_gate = bool(avatar_m["structural_pass"] and (
-                    avatar_m["border_pass"] if themed_avatars else eval_metrics["by_preset"]["scene"]["structural_pass"]
-                ))
-                rank = (
-                    bool(eval_metrics["structural_gate_pass"]),
-                    photo_gate,
-                    float(avatar_m["palette_accuracy"])
-                    + 0.5 * float(eval_metrics["palette_accuracy"])
-                    + float(eval_metrics["ssim"])
-                    - 5.0 * float(eval_metrics["dino"]),
-                )
+                rank = _checkpoint_rank(eval_metrics, v1_reference, themed_avatars=themed_avatars)
                 payload = {
                     "epoch": epoch,
                     "step": step,
@@ -510,13 +527,12 @@ def train(
                     f"[train] epoch={epoch}/{epochs} step={step} "
                     f"val_ssim={eval_metrics['ssim']:.4f} val_dino={eval_metrics['dino']:.5f} "
                     f"val_pal={eval_metrics['palette_accuracy']:.4f} "
-                    f"gate={eval_metrics['structural_gate_pass']} best_epoch={best_epoch}",
+                    f"rank_pass={rank[0]} best_epoch={best_epoch}",
                     flush=True,
                 )
         if best_state is not None:
             model.load_state_dict({k: v.to(device) for k, v in best_state.items()})
         metrics = best_metrics if best_metrics is not None else evaluate(model, validation, dino, device, palette, themed_avatars=themed_avatars)
-        v1_reference = evaluate(None, validation, dino, device, palette, themed_avatars=themed_avatars)
     palette_gate = _palette_promotion_gate(metrics, v1_reference)
     print(
         "[promotion] palette_accuracy "

@@ -212,6 +212,10 @@ def straight_through_palette(
     return quantized.permute(0, 3, 1, 2), soft.mean(dim=(0, 1, 2))
 
 
+# A26: usage is one batch-wide K-vector. Keep the coefficient independent of K.
+HISTOGRAM_KL_SCALE = 0.10
+
+
 def palette_ste_loss(
     prediction: torch.Tensor,
     target: torch.Tensor,
@@ -228,7 +232,7 @@ def palette_ste_loss(
             raise ValueError("target palette histogram must be nonnegative and match K")
         target_histogram = target_histogram / target_histogram.sum().clamp_min(1e-8)
     balance = F.kl_div(usage.clamp_min(1e-8).log(), target_histogram, reduction="sum")
-    return pixel + balance
+    return pixel + HISTOGRAM_KL_SCALE * balance
 
 
 def distillation_loss(

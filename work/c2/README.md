@@ -29,10 +29,11 @@ The launcher checks committed code, CPU preflight, source licenses, adapter and 
 
 ## Promotion checklist
 
-A separate review must confirm every item on real C2 evidence.
+A separate review must confirm every item on real C2 evidence under A25. Report the absolute avatar SSIM floor (0.8901706384198982) and seam limit (0.03) as diagnostics. A24 still applies at pair generation.
 
-- [ ] Held-out avatar SSIM ≥ 0.8901706384198982.
-- [ ] Worst four-edge seam |dL| ≤ 0.03 on every validation image. Inspect the review strips for border artifacts.
+- [ ] Held-out avatar SSIM ≥ deterministic v1 SSIM on the same C2 split.
+- [ ] On every validation image, worst four-edge seam |dL| ≤ max(v1 seam, clean target seam) + 0.005 for that pair.
+- [ ] Visual review confirms zero systematic padding or chroma artifacts.
 - [ ] Palette accuracy ≥ fresh deterministic v1 baseline − 0.02 on C2's own validation split, using the matching theme palette.
 - [ ] ONNX opset 18 passes the checker and CPU parity on 12 held-out samples covering both theme IDs. Confirm FP16 convolution weights, FP32 normalization and edge replication.
 - [ ] Verify the model digest, both banks and LoRAs, encoder manifest, per-source rights and restrictions. The generated license sidecar is pending review and grants no publication approval.
