@@ -1,7 +1,8 @@
-"""Remote Colab worker for C1 bulk pair generation (250 pairs/theme = 500 total).
+"""Remote Colab worker for C1 bulk Stage 2 pair generation (train+val pairs).
 
 Uses the B53-proven SDEdit teacher path with TASK-25 projected_theme targets,
-A23 source blacklist, a Stage-1 20-pair auto-gate, and zero edits to ml/ or engine/.
+A23 source blacklist, A24 per-pair border_dL <= 0.03 rejection at generation time,
+budget-aware early stop, and zero edits to ml/ or engine/.
 """
 
 from __future__ import annotations
@@ -10,13 +11,12 @@ import gc
 import io
 import json
 import os
-import shutil
 import sys
 import tarfile
-import tempfile
 import threading
 import time
 import traceback
+from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -61,10 +61,14 @@ SDEDIT_STRENGTH = float(os.environ.get("SDEDIT_STRENGTH", "0.40"))
 ADAPTER_CONDITIONING_SCALE = float(os.environ.get("ADAPTER_CONDITIONING_SCALE", "0.80"))
 LORA_ADAPTER_WEIGHTS = float(os.environ.get("LORA_ADAPTER_WEIGHTS", "0.45"))
 IDENTITY_FLOOR = float(os.environ.get("SDEDIT_IDENTITY_FLOOR", "0.72"))
-STAGE1_PAIRS_PER_THEME = int(os.environ.get("STAGE1_PAIRS_PER_THEME", "10"))
+BORDER_DL_MAX = float(os.environ.get("BORDER_DL_MAX", "0.03"))
 BULK_MAX_PAIRS = int(os.environ.get("BULK_MAX_PAIRS", "250"))
-BULK_MAX_ATTEMPTS = int(os.environ.get("BULK_MAX_ATTEMPTS", "600"))
-BULK_MAX_SECONDS_PER_THEME = float(os.environ.get("BULK_MAX_SECONDS_PER_THEME", "3600.0"))
+BULK_MAX_ATTEMPTS = int(os.environ.get("BULK_MAX_ATTEMPTS", "750"))
+BULK_MAX_SECONDS_PER_THEME = float(os.environ.get("BULK_MAX_SECONDS_PER_THEME", "5400.0"))
+MIN_PAIRS_PER_THEME_FLOOR = int(os.environ.get("MIN_PAIRS_PER_THEME_FLOOR", "150"))
+MIN_COMBINED_VAL_FLOOR = int(os.environ.get("MIN_COMBINED_VAL_FLOOR", "12"))
+FINAL_VERIFY_RESERVE_S = 90.0
+NEXT_TEACHER_LOAD_S = 45.0
 SEEDS_PER_ATTEMPT = 1
 
 THEME_SDEDIT_PROMPTS = {
@@ -81,8 +85,6 @@ THEME_SDEDIT_PROMPTS = {
 }
 
 KNOWN_ARTIFACTS = (
-    "medieval_stage1.tar",
-    "darkfantasy_stage1.tar",
     "medieval.tar",
     "darkfantasy.tar",
 )
@@ -143,7 +145,7 @@ def _border_dl(image: Image.Image) -> float:
     return float(border_delta(oklab(rgb)[..., 0]))
 
 
-def _dist(values: list[float]) -> dict[str, float | None]:
+def _dist(values: list[float]) -> dict[str, float | int | None]:
     if not values:
         return {"n": 0, "min": None, "p25": None, "median": None, "mean": None, "p75": None, "max": None}
     arr = np.asarray(values, dtype=np.float64)
@@ -242,7 +244,7 @@ def _verify_and_attach_lora(
 
 
 class SDEditThemedTeacher:
-    """Adapter exposing the SDEdit teacher path to ml.gen_pairs.generate_pairs."""
+    """Adapter exposing the SDEdit teacher path with A24 per-pair border_dL rejection."""
 
     adapter_kind = "canny"
     seeds_per_attempt = SEEDS_PER_ATTEMPT
@@ -261,7 +263,7 @@ class SDEditThemedTeacher:
         adapter_conditioning_scale: float = ADAPTER_CONDITIONING_SCALE,
         lora_adapter_weights: float = LORA_ADAPTER_WEIGHTS,
         identity_floor: float = IDENTITY_FLOOR,
-        cache_dir: Path | None = None,
+        border_dl_max: float = BORDER_DL_MAX,
     ) -> None:
         self._teacher = teacher
         self.theme = theme
@@ -273,14 +275,13 @@ class SDEditThemedTeacher:
         self._adapter_conditioning_scale = float(adapter_conditioning_scale)
         self._lora_adapter_weights = float(lora_adapter_weights)
         self._identity_floor = float(identity_floor)
-        self._cache_dir = (Path(cache_dir) / theme) if cache_dir is not None else None
-        if self._cache_dir is not None:
-            self._cache_dir.mkdir(parents=True, exist_ok=True)
+        self._border_dl_max = float(border_dl_max)
         self.provenance = {
             **getattr(teacher, "provenance", {}),
             "teacher_path": TEACHER_PATH,
             "lora": lora_evidence,
             "lora_adapter_weights": self._lora_adapter_weights,
+            "border_dl_max": self._border_dl_max,
             "prompt": self._prompt,
         }
         self.attempt_log: list[dict] = []
@@ -292,53 +293,33 @@ class SDEditThemedTeacher:
                 return im.convert("RGB"), "precomputed"
         return canny_edges(source).convert("RGB"), "recomputed"
 
-    def _cache_paths(self, source: Image.Image, seed: int) -> tuple[Path, Path, Path] | None:
-        if self._cache_dir is None:
-            return None
-        key = f"{pixel_hash(source)}_{seed}"
-        return (
-            self._cache_dir / f"{key}.png",
-            self._cache_dir / f"{key}.json",
-            self._cache_dir / f"{key}.reject.json",
-        )
+    def _estimate_attempt_seconds(self) -> float:
+        recent = [float(a["seconds"]) for a in self.attempt_log[-10:] if a.get("seconds") is not None]
+        base = (sum(recent) / len(recent)) if len(recent) >= 5 else 4.0
+        clamped = min(15.0, max(3.0, base))
+        return clamped + 2.0
 
     def _log_progress(self, msg: str, attempt_idx: int) -> None:
-        if attempt_idx <= 20 or attempt_idx % 5 == 0 or "status=ok" in msg:
+        if attempt_idx <= 20 or attempt_idx % 5 == 0 or "err=border_dL" in msg:
             print(msg, flush=True)
 
     def generate_audited(self, source: Image.Image, stage: str, seed: int, deadline, **debug):
         del stage, debug
-        if deadline is not None and time.monotonic() >= deadline:
-            raise TimeoutError("pair time cap reached")
-        attempt_idx = len(self.attempt_log) + 1
-        self._counters[self.theme]["att"] = attempt_idx
+        if deadline is not None:
+            rem = deadline - time.monotonic()
+            est_s = self._estimate_attempt_seconds()
+            if rem <= est_s:
+                next_att = len(self.attempt_log) + 1
+                print(
+                    f"[c1-bulk] theme={self.theme} budget-aware early stop before att={next_att} "
+                    f"(rem={rem:.1f}s < est={est_s:.1f}s)",
+                    flush=True,
+                )
+                raise TimeoutError("budget-aware early stop before cap")
 
-        cache_paths = self._cache_paths(source, seed)
-        if cache_paths is not None:
-            png_p, meta_p, rej_p = cache_paths
-            if png_p.is_file() and meta_p.is_file():
-                cached = json.loads(meta_p.read_text())
-                with Image.open(png_p) as im:
-                    teacher_result = im.convert("RGBA")
-                rec = {**cached["record"], "attempt": attempt_idx, "cached_stage1": True}
-                self.attempt_log.append(rec)
-                self._counters[self.theme]["acc"] += 1
-                self._log_progress(
-                    f"[c1-bulk] theme={self.theme} att={attempt_idx} seed={seed} "
-                    f"status=ok cached=1 cos={rec.get('cosine', 0):.4f} S={rec.get('teacher_hsv_s_mean', 0):.3f}",
-                    attempt_idx,
-                )
-                return teacher_result, cached["audit_report"]
-            if rej_p.is_file():
-                cached = json.loads(rej_p.read_text())
-                rec = {**cached["record"], "attempt": attempt_idx, "cached_stage1": True}
-                self.attempt_log.append(rec)
-                self._log_progress(
-                    f"[c1-bulk] theme={self.theme} att={attempt_idx} seed={seed} "
-                    f"status=reject cached=1 err={rec.get('error')}",
-                    attempt_idx,
-                )
-                raise IdentityRejected(cached["error_message"])
+        attempt_idx = len(self.attempt_log) + 1
+        theme_counters = self._counters.setdefault(self.theme, {"att": 0, "acc": 0, "rej_bdl": 0})
+        theme_counters["att"] = attempt_idx
 
         t0 = time.monotonic()
         control, ctrl_src = self._control_for(source)
@@ -358,17 +339,14 @@ class SDEditThemedTeacher:
         if teacher_result.size != source.size:
             elapsed = round(time.monotonic() - t0, 2)
             err_msg = f"teacher_geometry_mismatch: {teacher_result.size} != {source.size}"
-            record = {
+            self.attempt_log.append({
                 "attempt": attempt_idx,
                 "seed": seed,
                 "status": "identity_rejected",
                 "error": "teacher_geometry_mismatch",
                 "seconds": elapsed,
                 "control_source": ctrl_src,
-            }
-            self.attempt_log.append(record)
-            if cache_paths is not None:
-                cache_paths[2].write_text(json.dumps({"error_message": err_msg, "record": record}))
+            })
             self._log_progress(
                 f"[c1-bulk] theme={self.theme} att={attempt_idx} seed={seed} "
                 f"status=reject err=teacher_geometry_mismatch s={elapsed:.2f}",
@@ -390,7 +368,7 @@ class SDEditThemedTeacher:
 
         if cos < self._identity_floor:
             err_msg = f"dinov2_identity cosine {cos:.4f} < {self._identity_floor:.2f}"
-            record = {
+            self.attempt_log.append({
                 "attempt": attempt_idx,
                 "seed": seed,
                 "status": "identity_rejected",
@@ -400,10 +378,7 @@ class SDEditThemedTeacher:
                 "teacher_hsv_s_mean": round(s_mean, 6),
                 "border_dL": round(b_dl, 6),
                 "control_source": ctrl_src,
-            }
-            self.attempt_log.append(record)
-            if cache_paths is not None:
-                cache_paths[2].write_text(json.dumps({"error_message": err_msg, "record": record}))
+            })
             self._log_progress(
                 f"[c1-bulk] theme={self.theme} att={attempt_idx} seed={seed} "
                 f"status=reject err=dinov2_identity s={elapsed:.2f} cos={cos:.4f} "
@@ -412,8 +387,30 @@ class SDEditThemedTeacher:
             )
             raise IdentityRejected(err_msg)
 
-        self._counters[self.theme]["acc"] += 1
-        record = {
+        if b_dl > self._border_dl_max:
+            err_msg = f"border_dL {b_dl:.6f} > {self._border_dl_max:.2f}"
+            self.attempt_log.append({
+                "attempt": attempt_idx,
+                "seed": seed,
+                "status": "identity_rejected",
+                "error": "border_dL",
+                "seconds": elapsed,
+                "cosine": round(cos, 6),
+                "teacher_hsv_s_mean": round(s_mean, 6),
+                "border_dL": round(b_dl, 6),
+                "control_source": ctrl_src,
+            })
+            theme_counters["rej_bdl"] = theme_counters.get("rej_bdl", 0) + 1
+            self._log_progress(
+                f"[c1-bulk] theme={self.theme} att={attempt_idx} seed={seed} "
+                f"status=reject err=border_dL s={elapsed:.2f} cos={cos:.4f} "
+                f"S={s_mean:.3f} border={b_dl:.4f}",
+                attempt_idx,
+            )
+            raise IdentityRejected(err_msg)
+
+        theme_counters["acc"] += 1
+        self.attempt_log.append({
             "attempt": attempt_idx,
             "seed": seed,
             "status": "accepted_by_teacher",
@@ -422,14 +419,14 @@ class SDEditThemedTeacher:
             "teacher_hsv_s_mean": round(s_mean, 6),
             "border_dL": round(b_dl, 6),
             "control_source": ctrl_src,
-        }
-        self.attempt_log.append(record)
+        })
         audit_report = {
             "teacher_path": TEACHER_PATH,
             "chosen": seed,
             "sdedit_strength": self._strength,
             "adapter_conditioning_scale": self._adapter_conditioning_scale,
             "lora_adapter_weights": self._lora_adapter_weights,
+            "border_dl_max": self._border_dl_max,
             "prompt": self._prompt,
             "control_source": ctrl_src,
             "attempts": [
@@ -442,9 +439,6 @@ class SDEditThemedTeacher:
                 }
             ],
         }
-        if cache_paths is not None:
-            teacher_result.save(cache_paths[0], format="PNG")
-            cache_paths[1].write_text(json.dumps({"record": record, "audit_report": audit_report}))
         self._log_progress(
             f"[c1-bulk] theme={self.theme} att={attempt_idx} seed={seed} "
             f"status=ok s={elapsed:.2f} cos={cos:.4f} S={s_mean:.3f} border={b_dl:.4f} ctrl={ctrl_src}",
@@ -453,9 +447,98 @@ class SDEditThemedTeacher:
         return teacher_result, audit_report
 
 
-def summarize_tar(tar_path: Path, theme: str, *, blocked_seeds_cfg: list[int] | tuple[int, ...] = (2037, 2038)) -> dict:
-    """Measure projected_theme palette, identity, border_dL, and C2 validity directly from a pair tar."""
-    del blocked_seeds_cfg
+def fast_tar_census(tar_path: Path, theme: str, *, border_dl_max: float = BORDER_DL_MAX) -> dict:
+    """Fast metadata-only census from pairs.jsonl (zero PNG decoding on Colab CPU)."""
+    split_counts: dict[str, int] = {"train": 0, "validation": 0, "test": 0}
+    groups_by_split: dict[str, set[str]] = {"train": set(), "validation": set(), "test": set()}
+    sources_by_split: dict[str, set[str]] = {"train": set(), "validation": set(), "test": set()}
+    cosines: list[float] = []
+    border_dls: list[float] = []
+    v1_ssims: list[float] = []
+    hsv_s_means: list[float] = []
+    blacklist_violations = 0
+    c2_errors: list[str] = []
+    accepted = 0
+
+    if not tar_path.is_file():
+        return {
+            "theme": theme,
+            "tar_exists": False,
+            "accepted": 0,
+            "split_counts": split_counts,
+            "identity_group_counts_by_split": {k: 0 for k in split_counts},
+            "identity_group_overlap_train_val": 0,
+            "source_overlap_train_val": 0,
+            "border_dl_over_003": 0,
+            "blacklist_violations": 0,
+            "c2_validation_errors": 0,
+            "c2_error_samples": [],
+            "cos": _dist([]),
+            "border_dL": _dist([]),
+            "v1_ssim": _dist([]),
+            "teacher_hsv_s_mean": _dist([]),
+            "_groups_by_split": groups_by_split,
+            "_sources_by_split": sources_by_split,
+        }
+
+    with tarfile.open(tar_path, "r:") as tf:
+        stream = tf.extractfile("pairs.jsonl")
+        rows = [json.loads(line) for line in stream if line.strip()] if stream is not None else []
+        for rec in rows:
+            accepted += 1
+            sp = str(rec.get("split", "unknown"))
+            split_counts[sp] = split_counts.get(sp, 0) + 1
+            ig = rec.get("identity_group")
+            if ig:
+                groups_by_split.setdefault(sp, set()).add(str(ig))
+            src_sha = (rec.get("pixel_sha256") or {}).get("source")
+            if src_sha:
+                sources_by_split.setdefault(sp, set()).add(str(src_sha))
+            if blacklisted(rec):
+                blacklist_violations += 1
+            try:
+                validate_row(rec)
+            except (ValueError, KeyError, TypeError) as exc:
+                c2_errors.append(f"id={rec.get('id')} seed={rec.get('seed')}: {exc}")
+
+            audit = rec.get("identity_audit") or {}
+            chosen_seed = rec.get("seed")
+            chosen_att = next(
+                (a for a in audit.get("attempts", []) if a.get("seed") == chosen_seed),
+                {},
+            )
+            if chosen_att.get("cosine") is not None:
+                cosines.append(float(chosen_att["cosine"]))
+            if chosen_att.get("border_dL") is not None:
+                border_dls.append(float(chosen_att["border_dL"]))
+            if chosen_att.get("teacher_hsv_s_mean") is not None:
+                hsv_s_means.append(float(chosen_att["teacher_hsv_s_mean"]))
+            if rec.get("v1_ssim") is not None:
+                v1_ssims.append(float(rec["v1_ssim"]))
+
+    return {
+        "theme": theme,
+        "tar_exists": True,
+        "accepted": accepted,
+        "split_counts": split_counts,
+        "identity_group_counts_by_split": {k: len(v) for k, v in groups_by_split.items()},
+        "identity_group_overlap_train_val": len(groups_by_split["train"] & groups_by_split["validation"]),
+        "source_overlap_train_val": len(sources_by_split["train"] & sources_by_split["validation"]),
+        "border_dl_over_003": sum(1 for x in border_dls if x > border_dl_max),
+        "blacklist_violations": blacklist_violations,
+        "c2_validation_errors": len(c2_errors),
+        "c2_error_samples": c2_errors[:5],
+        "cos": _dist(cosines),
+        "border_dL": _dist(border_dls),
+        "v1_ssim": _dist(v1_ssims),
+        "teacher_hsv_s_mean": _dist(hsv_s_means),
+        "_groups_by_split": groups_by_split,
+        "_sources_by_split": sources_by_split,
+    }
+
+
+def summarize_tar(tar_path: Path, theme: str, *, border_dl_max: float = BORDER_DL_MAX) -> dict:
+    """Measure projected_theme palette, identity, border_dL, split overlap, and C2 validity."""
     table = brand(PALETTES[theme])
     pal_t = _palette_tensor(torch.device("cpu"), theme)
 
@@ -468,6 +551,8 @@ def summarize_tar(tar_path: Path, theme: str, *, blocked_seeds_cfg: list[int] | 
     v1_ssims: list[float] = []
     hsv_s_means: list[float] = []
     split_counts: dict[str, int] = {"train": 0, "validation": 0, "test": 0}
+    groups_by_split: dict[str, set[str]] = {"train": set(), "validation": set(), "test": set()}
+    sources_by_split: dict[str, set[str]] = {"train": set(), "validation": set(), "test": set()}
     blacklist_violations = 0
     c2_errors: list[str] = []
     binary_alpha_all_pass = True
@@ -482,6 +567,10 @@ def summarize_tar(tar_path: Path, theme: str, *, blocked_seeds_cfg: list[int] | 
             "c2_error_samples": [],
             "binary_alpha_all_pass": False,
             "split_counts": split_counts,
+            "identity_group_counts_by_split": {k: 0 for k in split_counts},
+            "identity_group_overlap_train_val": 0,
+            "source_overlap_train_val": 0,
+            "border_dl_over_003": 0,
             "palette_acc": _dist([]),
             "exact_palette_membership": _dist([]),
             "v1_spatial_vs_clean_acc": _dist([]),
@@ -490,14 +579,32 @@ def summarize_tar(tar_path: Path, theme: str, *, blocked_seeds_cfg: list[int] | 
             "clean_border_dL": _dist([]),
             "v1_ssim": _dist([]),
             "teacher_hsv_s_mean": _dist([]),
+            "_raw": {
+                "palette_acc": [],
+                "exact_palette_membership": [],
+                "v1_spatial_vs_clean_acc": [],
+                "cos": [],
+                "border_dL": [],
+                "clean_border_dL": [],
+                "v1_ssim": [],
+                "teacher_hsv_s_mean": [],
+                "groups_by_split": groups_by_split,
+                "sources_by_split": sources_by_split,
+            },
         }
 
     with tarfile.open(tar_path, "r:") as tf:
         stream = tf.extractfile("pairs.jsonl")
         rows = [json.loads(line) for line in stream if line.strip()] if stream is not None else []
         for rec in rows:
-            sp = rec.get("split", "unknown")
+            sp = str(rec.get("split", "unknown"))
             split_counts[sp] = split_counts.get(sp, 0) + 1
+            ig = rec.get("identity_group")
+            if ig:
+                groups_by_split.setdefault(sp, set()).add(str(ig))
+            src_sha = (rec.get("pixel_sha256") or {}).get("source")
+            if src_sha:
+                sources_by_split.setdefault(sp, set()).add(str(src_sha))
             if blacklisted(rec):
                 blacklist_violations += 1
             try:
@@ -568,6 +675,10 @@ def summarize_tar(tar_path: Path, theme: str, *, blocked_seeds_cfg: list[int] | 
         "c2_error_samples": c2_errors[:5],
         "binary_alpha_all_pass": binary_alpha_all_pass,
         "split_counts": split_counts,
+        "identity_group_counts_by_split": {k: len(v) for k, v in groups_by_split.items()},
+        "identity_group_overlap_train_val": len(groups_by_split["train"] & groups_by_split["validation"]),
+        "source_overlap_train_val": len(sources_by_split["train"] & sources_by_split["validation"]),
+        "border_dl_over_003": sum(1 for x in border_dls if x > border_dl_max),
         "palette_acc": _dist(pal_accs),
         "exact_palette_membership": _dist(exact_mems),
         "v1_spatial_vs_clean_acc": _dist(v1_spatial_accs),
@@ -585,94 +696,9 @@ def summarize_tar(tar_path: Path, theme: str, *, blocked_seeds_cfg: list[int] | 
             "clean_border_dL": clean_border_dls,
             "v1_ssim": v1_ssims,
             "teacher_hsv_s_mean": hsv_s_means,
+            "groups_by_split": groups_by_split,
+            "sources_by_split": sources_by_split,
         },
-    }
-
-
-def evaluate_stage1_gate(
-    tar_by_theme: dict[str, Path],
-    *,
-    expected_per_theme: int = STAGE1_PAIRS_PER_THEME,
-) -> dict:
-    """Evaluate Stage-1 auto-gate across first 20 accepted pairs (10/theme)."""
-    per_theme: dict[str, dict] = {}
-    combined_raw: dict[str, list[float]] = {
-        "palette_acc": [],
-        "exact_palette_membership": [],
-        "v1_spatial_vs_clean_acc": [],
-        "cos": [],
-        "border_dL": [],
-        "clean_border_dL": [],
-        "v1_ssim": [],
-        "teacher_hsv_s_mean": [],
-    }
-    total_accepted = 0
-    total_blacklist = 0
-    total_c2_err = 0
-    binary_ok = True
-    fail_reasons: list[str] = []
-
-    for theme, tar_path in tar_by_theme.items():
-        summary = summarize_tar(tar_path, theme)
-        raw = summary.pop("_raw")
-        per_theme[theme] = summary
-        total_accepted += summary["accepted"]
-        total_blacklist += summary["blacklist_violations"]
-        total_c2_err += summary["c2_validation_errors"]
-        binary_ok = binary_ok and summary["binary_alpha_all_pass"]
-        for key, vals in raw.items():
-            combined_raw[key].extend(vals)
-        if summary["accepted"] != expected_per_theme:
-            fail_reasons.append(f"{theme}: accepted={summary['accepted']} != {expected_per_theme}")
-
-    expected_total = expected_per_theme * len(tar_by_theme)
-    combined = {k: _dist(v) for k, v in combined_raw.items()}
-
-    if total_accepted != expected_total:
-        fail_reasons.append(f"total_accepted={total_accepted} != {expected_total}")
-    if total_blacklist > 0:
-        fail_reasons.append(f"blacklist_violations={total_blacklist}")
-    if total_c2_err > 0:
-        fail_reasons.append(f"c2_validation_errors={total_c2_err}")
-    if not binary_ok:
-        fail_reasons.append("binary_alpha_failed")
-
-    pal_min = combined["palette_acc"]["min"]
-    pal_mean = combined["palette_acc"]["mean"]
-    exact_min = combined["exact_palette_membership"]["min"]
-    cos_med = combined["cos"]["median"]
-    bdl_max = combined["border_dL"]["max"]
-    bdl_med = combined["border_dL"]["median"]
-
-    if pal_min is None or pal_min < 0.99:
-        fail_reasons.append(f"palette_acc_min={pal_min} < 0.99")
-    if pal_mean is None or pal_mean < 0.99:
-        fail_reasons.append(f"palette_acc_mean={pal_mean} < 0.99")
-    if exact_min is None or exact_min < 0.99:
-        fail_reasons.append(f"exact_palette_membership_min={exact_min} < 0.99")
-    if cos_med is None or cos_med < 0.72:
-        fail_reasons.append(f"cos_median={cos_med} < 0.72")
-    if bdl_max is None or bdl_max > 0.03:
-        fail_reasons.append(f"border_dL_max={bdl_max} > 0.03")
-    if bdl_med is None or bdl_med > 0.03:
-        fail_reasons.append(f"border_dL_median={bdl_med} > 0.03")
-
-    return {
-        "verdict": "PASS" if not fail_reasons else "FAIL",
-        "expected_total": expected_total,
-        "total_accepted": total_accepted,
-        "blacklist_violations": total_blacklist,
-        "c2_validation_errors": total_c2_err,
-        "binary_alpha_all_pass": binary_ok,
-        "thresholds": {
-            "palette_acc_min": 0.99,
-            "palette_acc_mean": 0.99,
-            "cos_median": 0.72,
-            "border_dL_max": 0.03,
-        },
-        "combined": combined,
-        "per_theme": per_theme,
-        "fail_reasons": fail_reasons,
     }
 
 
@@ -722,6 +748,7 @@ def _run_generate(
             max_pairs=max_pairs,
             max_attempts=max_attempts,
             max_seconds=max_seconds,
+            require_splits=False,
         )
     except ValueError as exc:
         if "accepted 0 pairs" not in str(exc):
@@ -731,29 +758,31 @@ def _run_generate(
 
 def main() -> None:
     hardware = os.environ["C1_HARDWARE"]
-    budget_s = float(os.environ.get("BULK_BUDGET_S", "7200.0"))
+    budget_s = float(os.environ.get("BULK_BUDGET_S", "4500.0"))
     started = time.monotonic()
     print(
-        f"[c1-remote] hardware={hardware} teacher_path={TEACHER_PATH} bulk starting "
-        f"(target={BULK_MAX_PAIRS}/theme stage1={STAGE1_PAIRS_PER_THEME}/theme "
-        f"max_attempts={BULK_MAX_ATTEMPTS}/theme max_s={BULK_MAX_SECONDS_PER_THEME:.0f} "
-        f"strength={SDEDIT_STRENGTH} adapter_scale={ADAPTER_CONDITIONING_SCALE} "
-        f"lora_weight={LORA_ADAPTER_WEIGHTS} floor={IDENTITY_FLOOR} budget_s={budget_s:.0f}s)...",
+        f"[c1-remote] hardware={hardware} teacher_path={TEACHER_PATH} Stage-2 bulk starting "
+        f"(target={BULK_MAX_PAIRS}/theme max_attempts={BULK_MAX_ATTEMPTS}/theme "
+        f"max_s={BULK_MAX_SECONDS_PER_THEME:.0f} strength={SDEDIT_STRENGTH} "
+        f"adapter_scale={ADAPTER_CONDITIONING_SCALE} lora_weight={LORA_ADAPTER_WEIGHTS} "
+        f"floor={IDENTITY_FLOOR} border_dl_max={BORDER_DL_MAX} budget_s={budget_s:.0f}s)...",
         flush=True,
     )
 
-    counters = {t: {"att": 0, "acc": 0} for t in PALETTES}
+    counters = {t: {"att": 0, "acc": 0, "rej_bdl": 0} for t in PALETTES}
     stop_event = threading.Event()
 
     def heartbeat() -> None:
         while not stop_event.wait(60.0):
             elapsed = int(time.monotonic() - started)
-            parts = [f"{t}:att={counters[t]['att']},acc={counters[t]['acc']}" for t in PALETTES]
+            parts = [
+                f"{t}:att={counters[t]['att']},acc={counters[t]['acc']},bdl={counters[t]['rej_bdl']}"
+                for t in PALETTES
+            ]
             print(f"[c1-heartbeat] elapsed={elapsed}s {' '.join(parts)}", flush=True)
 
     hb = threading.Thread(target=heartbeat, daemon=True)
     hb.start()
-    cache_root = Path(tempfile.mkdtemp(prefix="c1-stage1-cache-"))
 
     try:
         cfg, root = job_inputs(Path("/content/pixel16/work/c1/c1_config.json"))
@@ -773,23 +802,27 @@ def main() -> None:
 
         # Omit recipe_root so ensure_job_weights fetches only the minimal SDXL base manifest.
         sdedit_cfg = {k: v for k, v in cfg.items() if k != "recipe_root"}
-        sdedit_cfg["phase"] = "C1-sdedit-bulk"
+        sdedit_cfg["phase"] = "C1-sdedit-bulk-stage2"
 
         report: dict = {
-            "phase": "C1-bulk-sdedit-projected-theme",
+            "phase": "C1-bulk-stage2-sdedit-projected-theme",
             "teacher_path": TEACHER_PATH,
             "sdedit_strength": SDEDIT_STRENGTH,
             "adapter_conditioning_scale": ADAPTER_CONDITIONING_SCALE,
             "lora_adapter_weights": LORA_ADAPTER_WEIGHTS,
             "identity_floor": IDENTITY_FLOOR,
+            "border_dl_max": BORDER_DL_MAX,
             "target_mode": cfg["target_mode"],
             "source_blacklist": cfg["source_blacklist"],
             "hardware": hardware,
             "seeds_per_attempt": SEEDS_PER_ATTEMPT,
-            "stage1_pairs_per_theme": STAGE1_PAIRS_PER_THEME,
             "max_pairs_per_theme": BULK_MAX_PAIRS,
             "max_attempts_per_theme": BULK_MAX_ATTEMPTS,
             "max_seconds_per_theme": BULK_MAX_SECONDS_PER_THEME,
+            "floors_config": {
+                "min_pairs_per_theme": MIN_PAIRS_PER_THEME_FLOOR,
+                "min_combined_validation": MIN_COMBINED_VAL_FLOOR,
+            },
             "bulk_budget_s": budget_s,
             "stages": [],
         }
@@ -817,115 +850,33 @@ def main() -> None:
                 root / cfg["dinov2_bundle"], root / cfg["dinov2_manifest"], "cuda"
             )
 
-        stage1_tars: dict[str, Path] = {}
-        stage1_elapsed: dict[str, float] = {}
-        lora_evidence_by_theme: dict[str, dict] = {}
-        df_teacher = None
-        df_lora_evidence: dict | None = None
-
-        # --- Stage 1: first 10 accepted pairs/theme (20 total) ---
-        for theme in ("medieval", "darkfantasy"):
-            elapsed_total = time.monotonic() - started
-            s1_max_s = min(900.0, max(120.0, budget_s - elapsed_total - 240.0))
-            with _stage(output, report, f"stage1_{theme}"):
+        bulk_order = ("medieval", "darkfantasy")
+        for idx, theme in enumerate(bulk_order):
+            counters[theme] = {"att": 0, "acc": 0, "rej_bdl": 0}
+            with _stage(output, report, f"{theme}_bulk"):
+                report.setdefault(theme, {})
                 teacher = load_teacher(config, troot, defer_placement=True)
                 lora = output / theme / "lora" / f"{theme}.safetensors"
                 lora_ev = _verify_and_attach_lora(
                     teacher, theme, lora, LORA_ADAPTER_WEIGHTS, device="cuda"
                 )
-                lora_evidence_by_theme[theme] = lora_ev
-                adapter = SDEditThemedTeacher(
-                    teacher,
-                    theme,
-                    lora_ev,
-                    identity,
-                    controls,
-                    counters,
-                    prompt=THEME_SDEDIT_PROMPTS[theme],
-                    cache_dir=cache_root,
-                )
-                s1_tar = output / f"{theme}_stage1.tar"
-                s1_pairs = _run_generate(
-                    manifest_path,
-                    s1_tar,
-                    theme,
-                    adapter,
-                    identity,
-                    cfg,
-                    max_pairs=STAGE1_PAIRS_PER_THEME,
-                    max_attempts=BULK_MAX_ATTEMPTS,
-                    max_seconds=s1_max_s,
-                )
-                stage1_tars[theme] = s1_tar
-                stage1_elapsed[theme] = float(s1_pairs["elapsed_seconds"])
-                report.setdefault("stage1", {})[theme] = {
-                    "pairs": s1_pairs,
-                    "attempt_log": adapter.attempt_log,
-                }
-                if theme == "darkfantasy":
-                    # Keep darkfantasy teacher resident in VRAM for zero-reload Stage-2 start.
-                    df_teacher = teacher
-                    df_lora_evidence = lora_ev
-                    del adapter
-                else:
-                    del adapter, teacher
-                    _release()
-
-        # --- Stage-1 auto-gate (20 pairs) ---
-        with _stage(output, report, "stage1_auto_gate"):
-            gate = evaluate_stage1_gate(stage1_tars, expected_per_theme=STAGE1_PAIRS_PER_THEME)
-            report["stage1_gate"] = gate
-            print(
-                f"[c1-bulk] STAGE1_GATE verdict={gate['verdict']} "
-                f"total={gate['total_accepted']}/{gate['expected_total']} "
-                f"pal_min={gate['combined']['palette_acc']['min']} "
-                f"pal_mean={gate['combined']['palette_acc']['mean']} "
-                f"cos_med={gate['combined']['cos']['median']} "
-                f"border_max={gate['combined']['border_dL']['max']} "
-                f"fail_reasons={gate['fail_reasons']}",
-                flush=True,
-            )
-
-        if gate["verdict"] != "PASS":
-            if df_teacher is not None:
-                del df_teacher
-                df_teacher = None
-            _release()
-            report["total_seconds"] = round(time.monotonic() - started, 2)
-            report["status"] = "STAGE1_GATE_FAILED"
-            _save(output, report)
-            print("[c1-remote] Stage-1 auto-gate FAILED; stopping cleanly (exit 3)", flush=True)
-            sys.exit(3)
-
-        # --- Stage 2: Bulk 250/theme (darkfantasy first to reuse loaded teacher) ---
-        bulk_order = ("darkfantasy", "medieval")
-        for idx, theme in enumerate(bulk_order):
-            counters[theme] = {"att": 0, "acc": 0}
-            elapsed_total = time.monotonic() - started
-            budget_left = budget_s - elapsed_total
-            if idx == 0:
-                theme_max_s = min(
-                    BULK_MAX_SECONDS_PER_THEME,
-                    max(300.0, min(budget_left - 120.0, (budget_left - 180.0) * 0.55)),
-                )
-            else:
-                theme_max_s = min(
-                    BULK_MAX_SECONDS_PER_THEME,
-                    max(300.0, budget_left - 120.0),
-                )
-            with _stage(output, report, f"{theme}_bulk"):
-                report.setdefault(theme, {})
-                if theme == "darkfantasy" and df_teacher is not None and df_lora_evidence is not None:
-                    teacher = df_teacher
-                    lora_ev = df_lora_evidence
-                    df_teacher = None
-                    print("[c1-bulk] reusing resident darkfantasy teacher (0s reload)", flush=True)
-                else:
-                    teacher = load_teacher(config, troot, defer_placement=True)
-                    lora = output / theme / "lora" / f"{theme}.safetensors"
-                    lora_ev = _verify_and_attach_lora(
-                        teacher, theme, lora, LORA_ADAPTER_WEIGHTS, device="cuda"
+                budget_left = budget_s - (time.monotonic() - started)
+                if idx == 0:
+                    theme_max_s = min(
+                        BULK_MAX_SECONDS_PER_THEME,
+                        max(300.0, (budget_left - FINAL_VERIFY_RESERVE_S - NEXT_TEACHER_LOAD_S) * 0.50),
                     )
+                else:
+                    theme_max_s = min(
+                        BULK_MAX_SECONDS_PER_THEME,
+                        max(60.0, budget_left - FINAL_VERIFY_RESERVE_S),
+                    )
+                print(
+                    f"[c1-bulk] starting {theme}_bulk budget_left={budget_left:.1f}s "
+                    f"theme_max_s={theme_max_s:.1f}s max_pairs={BULK_MAX_PAIRS} "
+                    f"max_attempts={BULK_MAX_ATTEMPTS} border_dl_max={BORDER_DL_MAX}",
+                    flush=True,
+                )
                 adapter = SDEditThemedTeacher(
                     teacher,
                     theme,
@@ -934,7 +885,6 @@ def main() -> None:
                     controls,
                     counters,
                     prompt=THEME_SDEDIT_PROMPTS[theme],
-                    cache_dir=cache_root,
                 )
                 archive = output / f"{theme}.tar"
                 pairs = _run_generate(
@@ -948,60 +898,139 @@ def main() -> None:
                     max_attempts=BULK_MAX_ATTEMPTS,
                     max_seconds=theme_max_s,
                 )
-                total_gen_s = round(stage1_elapsed[theme] + float(pairs["elapsed_seconds"]), 3)
-                sum_att_s = round(sum(float(a.get("seconds", 0.0)) for a in adapter.attempt_log), 2)
+                total_gen_s = round(float(pairs["elapsed_seconds"]), 3)
+                att_secs = [float(a["seconds"]) for a in adapter.attempt_log if a.get("seconds") is not None]
+                sum_att_s = round(sum(att_secs), 2)
+                mean_att_s = round(sum(att_secs) / len(att_secs), 3) if att_secs else None
                 acc_n = int(pairs["accepted"])
                 eff_s_per_pair = round(total_gen_s / acc_n, 2) if acc_n > 0 else None
+                teacher_rej = dict(
+                    Counter(
+                        str(a.get("error", "unknown"))
+                        for a in adapter.attempt_log
+                        if a.get("status") == "identity_rejected"
+                    )
+                )
                 report[theme]["theme_max_seconds"] = round(theme_max_s, 1)
                 report[theme]["prompt"] = THEME_SDEDIT_PROMPTS[theme]
                 report[theme]["pairs"] = pairs
-                report[theme]["stage1_pairs_elapsed_seconds"] = round(stage1_elapsed[theme], 3)
+                report[theme]["teacher_rejections"] = teacher_rej
                 report[theme]["total_generation_seconds"] = total_gen_s
                 report[theme]["sum_attempt_seconds"] = sum_att_s
+                report[theme]["mean_attempt_seconds"] = mean_att_s
                 report[theme]["effective_s_per_pair"] = eff_s_per_pair
                 report[theme]["attempt_log"] = adapter.attempt_log
+                print(
+                    f"[c1-bulk] finished {theme}_bulk accepted={acc_n} "
+                    f"attempts={pairs['attempts']} stop={pairs['stop_reason']} "
+                    f"splits={pairs['accepted_by_split']} teacher_rej={teacher_rej} "
+                    f"s/pair={eff_s_per_pair}",
+                    flush=True,
+                )
                 del adapter, teacher
                 _release()
-                if stage1_tars[theme].is_file():
-                    stage1_tars[theme].unlink()
 
-        # --- Stage 3: Final verification + digests ---
+        # --- Final fast metadata verification + digests ---
         with _stage(output, report, "final_verify"):
             tar_sha256: dict[str, str] = {}
             tar_bytes: dict[str, int] = {}
             final_summary: dict[str, dict] = {}
-            for theme in ("medieval", "darkfantasy"):
+            combined_splits: dict[str, int] = {"train": 0, "validation": 0, "test": 0}
+            combined_groups: dict[str, set[str]] = {"train": set(), "validation": set(), "test": set()}
+            combined_sources: dict[str, set[str]] = {"train": set(), "validation": set(), "test": set()}
+            total_bdl_over = 0
+            total_bl_viol = 0
+            total_c2_err = 0
+
+            for theme in bulk_order:
                 tar_p = output / f"{theme}.tar"
                 if tar_p.is_file():
                     tar_sha256[tar_p.name] = sha256_file(tar_p)
                     tar_bytes[tar_p.name] = tar_p.stat().st_size
-                s = summarize_tar(tar_p, theme)
-                s.pop("_raw", None)
+                s = fast_tar_census(tar_p, theme)
+                g_by_s = s.pop("_groups_by_split")
+                src_by_s = s.pop("_sources_by_split")
+                for sp, cnt in s["split_counts"].items():
+                    combined_splits[sp] = combined_splits.get(sp, 0) + cnt
+                for sp, gset in g_by_s.items():
+                    combined_groups.setdefault(sp, set()).update(gset)
+                for sp, sset in src_by_s.items():
+                    combined_sources.setdefault(sp, set()).update(sset)
+                total_bdl_over += s["border_dl_over_003"]
+                total_bl_viol += s["blacklist_violations"]
+                total_c2_err += s["c2_validation_errors"]
+
                 pairs_info = report.get(theme, {}).get("pairs", {})
                 s["attempts"] = int(pairs_info.get("attempts", 0))
                 s["acceptance_rate"] = round(s["accepted"] / s["attempts"], 4) if s["attempts"] else 0.0
                 s["stop_reason"] = pairs_info.get("stop_reason")
                 s["rejected"] = pairs_info.get("rejected", {})
+                s["teacher_rejections"] = report.get(theme, {}).get("teacher_rejections", {})
                 s["total_generation_seconds"] = report.get(theme, {}).get("total_generation_seconds")
+                s["mean_attempt_seconds"] = report.get(theme, {}).get("mean_attempt_seconds")
                 s["effective_s_per_pair"] = report.get(theme, {}).get("effective_s_per_pair")
                 final_summary[theme] = s
+
+            combined_overlap = len(combined_groups["train"] & combined_groups["validation"])
+            combined_src_overlap = len(combined_sources["train"] & combined_sources["validation"])
+            med_acc = final_summary["medieval"]["accepted"]
+            df_acc = final_summary["darkfantasy"]["accepted"]
+            combined_val = combined_splits.get("validation", 0)
+
+            fail_reasons: list[str] = []
+            if med_acc < MIN_PAIRS_PER_THEME_FLOOR:
+                fail_reasons.append(f"medieval_accepted={med_acc} < {MIN_PAIRS_PER_THEME_FLOOR}")
+            if df_acc < MIN_PAIRS_PER_THEME_FLOOR:
+                fail_reasons.append(f"darkfantasy_accepted={df_acc} < {MIN_PAIRS_PER_THEME_FLOOR}")
+            if combined_val < MIN_COMBINED_VAL_FLOOR:
+                fail_reasons.append(f"combined_validation={combined_val} < {MIN_COMBINED_VAL_FLOOR}")
+            for theme in bulk_order:
+                sc = final_summary[theme]["split_counts"]
+                if sc.get("train", 0) < 1:
+                    fail_reasons.append(f"{theme}_train=0")
+                if sc.get("validation", 0) < 1:
+                    fail_reasons.append(f"{theme}_validation=0")
+            if combined_overlap > 0:
+                fail_reasons.append(f"combined_identity_group_train_val_overlap={combined_overlap}")
+            if combined_src_overlap > 0:
+                fail_reasons.append(f"combined_source_train_val_overlap={combined_src_overlap}")
+            if total_bdl_over > 0:
+                fail_reasons.append(f"border_dl_over_003={total_bdl_over}")
+            if total_bl_viol > 0:
+                fail_reasons.append(f"blacklist_violations={total_bl_viol}")
+            if total_c2_err > 0:
+                fail_reasons.append(f"c2_validation_errors={total_c2_err}")
+
+            floors = {
+                "verdict": "PASS" if not fail_reasons else "FAIL",
+                "medieval_accepted": med_acc,
+                "darkfantasy_accepted": df_acc,
+                "combined_splits": combined_splits,
+                "combined_validation": combined_val,
+                "combined_identity_group_train_val_overlap": combined_overlap,
+                "combined_source_train_val_overlap": combined_src_overlap,
+                "total_border_dl_over_003": total_bdl_over,
+                "total_blacklist_violations": total_bl_viol,
+                "total_c2_validation_errors": total_c2_err,
+                "fail_reasons": fail_reasons,
+            }
             report["tar_sha256"] = tar_sha256
             report["tar_bytes"] = tar_bytes
             report["final_summary"] = final_summary
+            report["floors"] = floors
 
         report["total_seconds"] = round(time.monotonic() - started, 2)
-        report["status"] = "complete"
+        report["status"] = "complete" if floors["verdict"] == "PASS" else "FLOORS_NOT_MET"
         _save(output, report)
         print(
-            f"[c1-remote] bulk complete total_seconds={report['total_seconds']} "
-            f"medieval={report['final_summary']['medieval']['accepted']} "
-            f"darkfantasy={report['final_summary']['darkfantasy']['accepted']}",
+            f"[c1-remote] Stage-2 bulk status={report['status']} total_seconds={report['total_seconds']} "
+            f"medieval={med_acc} darkfantasy={df_acc} combined_val={combined_val} "
+            f"overlap={combined_overlap} bdl_over={total_bdl_over} fails={fail_reasons}",
             flush=True,
         )
     finally:
         stop_event.set()
         hb.join(timeout=5.0)
-        shutil.rmtree(cache_root, ignore_errors=True)
         _release()
 
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+set -o pipefail
 
 cd "$(dirname "$0")/../.."
 PYTHON="$PWD/.venv/bin/python"
 STAGE=$(mktemp -d)
-SESSION="pixel16-c1-bulk-$(date +%Y%m%d-%H%M%S)"
+SESSION="pixel16-c1-bulk-s2-$(date +%Y%m%d-%H%M%S)"
 CREATED=0
 START_TS=$(date +%s)
 GPU_START_TS=""
@@ -14,23 +15,23 @@ TAIL_PID=""
 EXEC_LOG=""
 
 BULK_MAX_PAIRS="${BULK_MAX_PAIRS:-250}"
-BULK_MAX_ATTEMPTS="${BULK_MAX_ATTEMPTS:-600}"
-BULK_MAX_SECONDS_PER_THEME="${BULK_MAX_SECONDS_PER_THEME:-3600}"
-STAGE1_PAIRS_PER_THEME="${STAGE1_PAIRS_PER_THEME:-10}"
+BULK_MAX_ATTEMPTS="${BULK_MAX_ATTEMPTS:-750}"
+BULK_MAX_SECONDS_PER_THEME="${BULK_MAX_SECONDS_PER_THEME:-5400}"
 SDEDIT_STRENGTH="${SDEDIT_STRENGTH:-0.40}"
 ADAPTER_CONDITIONING_SCALE="${ADAPTER_CONDITIONING_SCALE:-0.80}"
 LORA_ADAPTER_WEIGHTS="${LORA_ADAPTER_WEIGHTS:-0.45}"
 SDEDIT_IDENTITY_FLOOR="${SDEDIT_IDENTITY_FLOOR:-0.72}"
+BORDER_DL_MAX="${BORDER_DL_MAX:-0.03}"
 SKIP_L4="${SKIP_L4:-1}"
 C1_STAGES="pairs"
 C1_LORA_STEPS="600"
 C1_RESUME_DIR="${C1_RESUME_DIR:-work/c1/artifacts/pixel16-c1-p3b-20261230-130206}"
-RUN_CU_CAP="${C1_BULK_CU_CAP:-5.80}"
+RUN_CU_CAP="${C1_BULK_CU_CAP:-3.20}"
 C1_CAP=30.00
 C1_CAP_DECISION="A21"
 BASELINE_CU="${C1_BASELINE_CU:-187.08}"
-EXPECTED_CU="${C1_BULK_EXPECTED_CU:-162.99}"
-RESERVE_S=540
+EXPECTED_CU="${C1_BULK_EXPECTED_CU:-162.76}"
+RESERVE_S=510
 
 MEDIEVAL_LORA_SHA="946570339cb41e1594a4b302067bb60b1ff13f07d782aced9acadde3ee4339ad"
 DARKFANTASY_LORA_SHA="04f825de65f087dc7b822f79d7623ba3bef84f71abbe8fae6f3e9d13b917b235"
@@ -149,12 +150,14 @@ drift = start - expected
 cum_spent = baseline - start
 headroom = c1_cap - cum_spent
 print(
-    f"[bulk] enforcing {decision} (+A22+A23) | "
+    f"[bulk] enforcing {decision} (+A22+A23+A24) | "
     f"start_cu={start:.2f} drift={drift:+.2f} "
     f"cum_c1_spent={cum_spent:.2f}/{c1_cap:.2f} headroom={headroom:.2f} run_cap={run_cap:.2f}"
 )
-if abs(drift) > 0.25:
-    raise SystemExit(f"unexpected CU drift {drift:+.2f} (> 0.25 CU) from expected {expected:.2f}")
+if abs(drift) > 0.05:
+    raise SystemExit(
+        f"REAL CU drift detected: {drift:+.2f} (> 0.05 CU) from expected {expected:.2f}"
+    )
 if headroom < run_cap:
     raise SystemExit(f"{decision} headroom {headroom:.2f} < run cap {run_cap:.2f}")
 PY
@@ -192,14 +195,15 @@ for theme in ("medieval", "darkfantasy"):
     print(f"[bulk] verified {theme}: lora={lsha[:12]}... bank={bsha[:12]}... step=600 OK")
 PY
 
-echo "[bulk] running local CPU identity canary (MUST PASS before allocation)..."
-CUDA_VISIBLE_DEVICES="" LIBGL_ALWAYS_SOFTWARE=1 "$PYTHON" -m ml.pair_canary --c1 --manifest work/prod/sources.jsonl
-
 echo "[bulk] packing committed HEAD into pixel16-source.tar..."
 git archive --format=tar HEAD -- ml engine assets/palettes work/c1/c1_config.json > "$STAGE/pixel16-source.tar"
 tar -rf "$STAGE/pixel16-source.tar" work/c1/c1_bulk_pairs_remote.py
 mkdir -p "$STAGE/project"
 tar -xf "$STAGE/pixel16-source.tar" -C "$STAGE/project"
+
+echo "[bulk] running local CPU identity canary on archived HEAD (MUST PASS before allocation)..."
+CUDA_VISIBLE_DEVICES="" LIBGL_ALWAYS_SOFTWARE=1 PYTHONPATH="$STAGE/project" \
+  "$PYTHON" -m ml.pair_canary --c1 --manifest work/prod/sources.jsonl
 
 echo "[bulk] running CPU-only C1 preflight on archived HEAD..."
 PREFLIGHT_OUT=$(CUDA_VISIBLE_DEVICES="" PYTHONPATH="$STAGE/project" C1_INPUT_ROOT="$PWD/work/prod" \
@@ -275,16 +279,24 @@ rate = float(sys.argv[1]) if sys.argv[1] else 0.0
 run_cap = float(sys.argv[2])
 if rate <= 0:
     raise SystemExit("missing or non-positive usage rate")
-# Realistic T4 estimate: staging 360s + weights/load 150s + 500 pairs ~3400s + download 300s
-projected_s = 360 + 150 + 3400 + 300
-projected_cu = (projected_s / 3600.0) * rate
+# T4 estimates: staging 250s + weights/load 140s + gen + download
+proj_full_s = 250 + 140 + 4100 + 300
+proj_floor_s = 250 + 140 + 2500 + 240
+proj_full_cu = (proj_full_s / 3600.0) * rate
+proj_floor_cu = (proj_floor_s / 3600.0) * rate
 print(
     f"[bulk] post-alloc projection: rate={rate:.2f}/hr "
-    f"proj_s={projected_s:.0f}s proj_cu={projected_cu:.2f}/{run_cap:.2f}"
+    f"proj_full_cu={proj_full_cu:.2f}/{run_cap:.2f} "
+    f"proj_floor_cu={proj_floor_cu:.2f}/{run_cap:.2f}"
 )
-if projected_cu > run_cap:
+if proj_floor_cu > run_cap:
     raise SystemExit(
-        f"ABORT: projected spend {projected_cu:.2f} CU exceeds hard cap {run_cap:.2f} CU"
+        f"ABORT: floor projection {proj_floor_cu:.2f} CU exceeds hard cap {run_cap:.2f} CU"
+    )
+if proj_full_cu > run_cap:
+    print(
+        f"[bulk] WARN: full 500-pair projection {proj_full_cu:.2f} CU > cap {run_cap:.2f} CU; "
+        f"budget-aware early stop will flush accepted pairs cleanly within cap"
     )
 PY
 
@@ -526,12 +538,12 @@ PY
     --env "BULK_MAX_PAIRS=$BULK_MAX_PAIRS" \
     --env "BULK_MAX_ATTEMPTS=$BULK_MAX_ATTEMPTS" \
     --env "BULK_MAX_SECONDS_PER_THEME=$BULK_MAX_SECONDS_PER_THEME" \
-    --env "STAGE1_PAIRS_PER_THEME=$STAGE1_PAIRS_PER_THEME" \
     --env "BULK_BUDGET_S=$REMOTE_BUDGET_S" \
     --env "SDEDIT_STRENGTH=$SDEDIT_STRENGTH" \
     --env "ADAPTER_CONDITIONING_SCALE=$ADAPTER_CONDITIONING_SCALE" \
     --env "LORA_ADAPTER_WEIGHTS=$LORA_ADAPTER_WEIGHTS" \
     --env "SDEDIT_IDENTITY_FLOOR=$SDEDIT_IDENTITY_FLOOR" \
+    --env "BORDER_DL_MAX=$BORDER_DL_MAX" \
     -f work/c1/c1_bulk_pairs_remote.py >"$EXEC_LOG" 2>&1 &
   JOB_PID=$!
 
@@ -603,7 +615,7 @@ decision = sys.argv[6]
 run_s = start - cur
 cum_s = baseline - cur
 headroom = c1_cap - cum_s
-stop = 1 if (run_s >= run_cap - 0.30 or cum_s >= c1_cap - 0.30) else 0
+stop = 1 if (run_s >= run_cap - 0.25 or cum_s >= c1_cap - 0.25) else 0
 print(
     f"enforcing {decision} | RUN_SPENT={run_s:.2f}/{run_cap:.2f} "
     f"CUM_SPENT={cum_s:.2f}/{c1_cap:.2f} HEADROOM={headroom:.2f} CUR={cur:.2f} STOP={stop}"
@@ -613,7 +625,7 @@ PY
           echo "[bulk-watchdog] $hit"
           if grep -q "STOP=1" <<<"$hit"; then
             echo "cu_cap_reached" >"$KILL_REASON_FILE"
-            echo "[bulk-watchdog] CU threshold reached; terminating remote exec for download & cleanup"
+            echo "[bulk-watchdog] CU emergency threshold reached; terminating remote exec for download & cleanup"
             pkill -9 -P "$JOB_PID" 2>/dev/null || true
             kill -9 "$JOB_PID" 2>/dev/null || true
             break
@@ -675,18 +687,6 @@ for stage in report.get("stages", []):
             print(stage["traceback"], file=sys.stderr)
 PY
   JOB_RC=2
-elif [[ "$REPORT_STATUS" == "STAGE1_GATE_FAILED" ]]; then
-  echo "[bulk] Stage-1 auto-gate FAILED; downloading stage1 tars for inspection..."
-  for tar_name in medieval_stage1.tar darkfantasy_stage1.tar; do
-    download_chunked_safe "/content/m6/c1/$tar_name" "$ARTIFACTS/$tar_name" || echo "[bulk-dl] WARN: absent $tar_name"
-  done
-  "$PYTHON" - "$ARTIFACTS/report.json" <<'PY' || true
-import json, sys
-from pathlib import Path
-report = json.loads(Path(sys.argv[1]).read_text())
-print(json.dumps(report.get("stage1_gate", {}), indent=2))
-PY
-  JOB_RC=3
 else
   for tar_name in medieval.tar darkfantasy.tar; do
     if download_chunked_safe "/content/m6/c1/$tar_name" "$ARTIFACTS/$tar_name"; then
@@ -712,6 +712,10 @@ PY
       JOB_RC=1
     fi
   done
+  if [[ "$REPORT_STATUS" == "FLOORS_NOT_MET" ]]; then
+    echo "[bulk] WARN: Stage-2 floors NOT MET; downloaded tars for audit"
+    JOB_RC=4
+  fi
 fi
 
 echo "[bulk] GPU_USED=$GPU_USED SESSION=$SESSION ARTIFACTS=$ARTIFACTS REPORT_STATUS=$REPORT_STATUS JOB_RC=$JOB_RC"
