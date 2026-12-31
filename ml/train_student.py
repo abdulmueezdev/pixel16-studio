@@ -28,6 +28,8 @@ from ml.losses import (
     LPIPSFeatureDistance,
     PatchDiscriminator,
     distillation_loss,
+    palette_cross_entropy,
+    palette_labels,
     patchgan_discriminator_loss,
     straight_through_palette,
 )
@@ -403,6 +405,9 @@ def train(
     resume_checkpoint: dict | None = None,
     themed_avatars: bool = False,
 ) -> dict:
+    classification = isinstance(model, NAFNetSmall) and model.classification
+    if classification and not themed_avatars:
+        raise ValueError("palette classification requires C2 themed avatars")
     if epochs < 1 or batch_size < 1:
         raise ValueError("epochs and batch size must be positive")
     torch.manual_seed(seed)
@@ -470,6 +475,17 @@ def train(
                     ])
                     source_rgb = _as_rgb(torch.stack(sources))
                     augmented_target = torch.stack(targets)
+                    if classification:
+                        labels = palette_labels(augmented_target, palette)
+                        optimizer.zero_grad(set_to_none=True)
+                        with autocast:
+                            logits = model(source_rgb, preset_batch, theme_batch, return_logits=True)
+                            loss = palette_cross_entropy(logits, labels)
+                        scaler.scale(loss).backward()
+                        scaler.step(optimizer)
+                        scaler.update()
+                        step += 1
+                        continue
                     target_rgb = _as_rgb(augmented_target)
                     with torch.no_grad():
                         # Match each batch's actual color distribution instead of forcing uniform 1/32 usage.

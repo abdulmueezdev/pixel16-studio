@@ -46,7 +46,8 @@ def seam_gate(student: dict, v1: dict, clean: dict) -> bool:
     return all(student[k] <= max(v1[k], clean[k]) + 0.005 for k in student)
 
 
-def run(archive: Path, output: Path, encoder, *, synthetic: bool, checkpoints: Path):
+def run(archive: Path, output: Path, encoder, *, synthetic: bool, checkpoints: Path,
+        variant: str = "regression"):
     """Train the actual NAFNet, export its best epoch and evaluate identical splits."""
     device = torch.device("cpu" if synthetic else "cuda")
     counts = {}
@@ -56,7 +57,9 @@ def run(archive: Path, output: Path, encoder, *, synthetic: bool, checkpoints: P
                 raise ValueError("real and synthetic execution modes cannot mix")
             counts[split] = len(dataset)
     torch.manual_seed(2026)
-    model = NAFNetSmall()
+    if variant not in ("regression", "classification"):
+        raise ValueError("invalid C2 variant")
+    model = NAFNetSmall(classification=variant == "classification")
     training = train(
         archive,
         model=model,
@@ -89,6 +92,7 @@ def run(archive: Path, output: Path, encoder, *, synthetic: bool, checkpoints: P
     pads = verify_export(path, exported)
     report = {
         "phase": "C2",
+        **({"variant": variant} if model.classification else {}),
         "synthetic": synthetic,
         "device": str(device),
         "counts": counts,

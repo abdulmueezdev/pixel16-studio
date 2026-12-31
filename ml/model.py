@@ -99,6 +99,8 @@ class NAFNetSmall(nn.Module):
         encoder_blocks: Sequence[int] = ENCODER_BLOCKS,
         middle_blocks: int = MIDDLE_BLOCKS,
         decoder_blocks: Sequence[int] = DECODER_BLOCKS,
+        *,
+        classification: bool = False,
     ) -> None:
         super().__init__()
         if width != 24 or tuple(encoder_blocks) != ENCODER_BLOCKS:
@@ -135,6 +137,16 @@ class NAFNetSmall(nn.Module):
         )
         self.film = nn.ModuleList(PresetFiLM(16, c) for c in channels)
         self.output_norm = LayerNorm2d(width)
+        self.palettes: torch.Tensor
+        self.classification = classification
+        if classification:
+            from engine.color import brand
+            from ml.gen_pairs import PALETTES
+
+            tables = [torch.tensor(brand(PALETTES[t]) if t != "none" else brand()) for t in THEMES]
+            self.register_buffer("palettes", torch.stack(tables).float() / 255)
+            self.class_head = nn.Conv2d(width, 32, 3, padding=0)
+            return
         self.rgb_head = nn.Conv2d(width, 3, 3, padding=0)
         # Zero-init residual head so epoch 0 starts at exact input identity.
         nn.init.zeros_(self.rgb_head.weight)
@@ -207,6 +219,8 @@ class NAFNetSmall(nn.Module):
         image: torch.Tensor,
         preset: str | int | torch.Tensor = "avatar",
         theme_id: str | int | torch.Tensor | list[str | int] | tuple[str | int, ...] = "none",
+        *,
+        return_logits: bool = False,
     ):
         if image.ndim != 4 or image.shape[1] != 3:
             raise ValueError("expected B×3×H×W RGB input")
@@ -232,6 +246,17 @@ class NAFNetSmall(nn.Module):
             level = len(self.up) - index - 1
             x = up(F.pad(upsample(x), (1, 1, 1, 1), mode="replicate")) + skips[level]
             x = self.film[level](block(x), condition, theme_condition)
+        if self.classification:
+            features = F.pad(self.output_norm(x), (1, 1, 1, 1), mode="replicate")
+            logits = self.class_head(features)[..., :original_h, :original_w]
+            if return_logits:
+                return logits
+            indices = logits.argmax(1).flatten(1)
+            tables = torch.index_select(self.palettes, 0, theme_ids)
+            rgb = tables.gather(1, indices.unsqueeze(-1).expand(-1, -1, 3))
+            return rgb.transpose(1, 2).reshape(-1, 3, original_h, original_w)
+        if return_logits:
+            raise ValueError("logits require palette classification")
         delta = self.rgb_head(F.pad(self.output_norm(x), (1, 1, 1, 1), mode="replicate"))
         result = torch.clamp(image + delta, 0.0, 1.0)
         return result[..., :original_h, :original_w]

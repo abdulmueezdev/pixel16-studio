@@ -12,7 +12,9 @@ from work.c2.rehearsal import synthetic_pairs
 
 
 @pytest.mark.weights_required
-def test_c2_dry_run_is_isolated(tmp_path, monkeypatch):
+@pytest.mark.parametrize("variant", ["regression", "classification"])
+def test_c2_dry_run_is_isolated(tmp_path, monkeypatch, variant):
+    monkeypatch.setenv("C2_VARIANT", variant)
     monkeypatch.setenv("TMPDIR", str(tmp_path))
     result = subprocess.run(
         ["bash", "work/c2/run_c2.sh", "--dry-run"],

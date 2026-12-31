@@ -25,7 +25,11 @@ def _prepare_canvas(rgb_chw: torch.Tensor, height: int, width: int) -> np.ndarra
     return canvas.transpose(2, 0, 1)[None].astype(np.float32)
 
 
-def _fp16_convolution_weights(model: onnx.ModelProto) -> int:
+def _fp16_convolution_weights(model: onnx.ModelProto, *, classification: bool = False) -> int:
+    skip: tuple[str, ...] = ("rgb_head", "class_head", "palettes")
+    if classification:
+        # Rounding the unscaled skip path can flip close class decisions.
+        skip += ("intro.", "down.", "up.")
     initializers = {item.name: item for item in model.graph.initializer}
     converted = 0
     converted_names = set()
@@ -36,7 +40,7 @@ def _fp16_convolution_weights(model: onnx.ModelProto) -> int:
             continue
         weight = initializers.get(node.input[1])
         if (weight is None or weight.data_type != TensorProto.FLOAT
-                or "rgb_head" in weight.name.lower()):
+                or any(key in weight.name.lower() for key in skip)):
             continue
         value = numpy_helper.to_array(weight).astype(np.float16)
         new_name = weight.name + "_fp16"
@@ -76,7 +80,7 @@ def export_model(
     themed: bool = False,
     themed_avatars: bool = False,
 ) -> dict:
-    if themed_avatars:
+    if themed_avatars or model.classification:
         themed = True
     if opset < 14:
         raise ValueError("M6 requires ONNX opset 14 or newer")
@@ -102,7 +106,7 @@ def export_model(
         raise RuntimeError("ONNX export returned no program")
     onnx_program.save(str(output_path))
     graph = onnx.load(str(output_path))
-    conv_count = _fp16_convolution_weights(graph)
+    conv_count = _fp16_convolution_weights(graph, classification=model.classification)
     # Exporter node metadata includes per-node debug payloads that add hundreds
     # of KB but are not needed for inference or parity checking.
     for node in graph.graph.node:
@@ -168,6 +172,8 @@ def export_model(
             max_error = max(max_error, float(delta.max()))
             mean_error += float(delta.mean())
             count += 1
+            if model.classification and not np.array_equal(expected, actual):
+                raise AssertionError(f"palette index parity failed for theme {theme_id}: {delta.max()}")
             if not np.allclose(expected, actual, atol=2e-2, rtol=2e-2):
                 raise AssertionError(f"ONNX Runtime parity failed for preset {preset_id}: {delta.max()}")
         parity = {
@@ -194,9 +200,10 @@ def main() -> None:
     parser.add_argument("--width", type=int, default=256)
     parser.add_argument("--validation-archive")
     parser.add_argument("--themed", action="store_true")
+    parser.add_argument("--classification", action="store_true")
     args = parser.parse_args()
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
-    model = NAFNetSmall()
+    model = NAFNetSmall(classification=args.classification)
     model.load_state_dict(checkpoint.get("model", checkpoint))
     print(json.dumps(export_model(
         model,

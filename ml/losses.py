@@ -193,6 +193,23 @@ def patchgan_discriminator_loss(
     return (F.relu(1 + fake).mean() + F.relu(1 - real).mean()) * 0.5
 
 
+def palette_labels(clean: torch.Tensor, palette: torch.Tensor) -> torch.Tensor:
+    """Map RGBA to exact nearest Oklab classes, ignoring invisible pixels."""
+    target = rgb_to_oklab(clean[:, :3]).movedim(1, -1)
+    table = rgb_to_oklab(palette.T[None, :, :, None])[0, :, :, 0].T
+    indices = (target.unsqueeze(-2) - table).square().sum(-1).argmin(-1)
+    visible = clean[:, 3] > 0.5
+    if not torch.equal(palette[indices][visible], clean[:, :3].movedim(1, -1)[visible]):
+        raise ValueError("visible clean target outside theme palette")
+    return indices.masked_fill(~visible, -100)
+
+
+def palette_cross_entropy(logits: torch.Tensor, labels: torch.Tensor) -> torch.Tensor:
+    """Mean over visible pixels, with zero gradient for an empty mask."""
+    loss = F.cross_entropy(logits, labels, reduction="sum")
+    return loss / (labels != -100).sum().clamp_min(1)
+
+
 def straight_through_palette(
     prediction: torch.Tensor,
     palette: torch.Tensor,

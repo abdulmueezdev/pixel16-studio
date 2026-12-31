@@ -21,12 +21,14 @@ def rehearse(directory: Path):
     )
     canary()
     pairs = directory / "synthetic.tar"
-    synthetic_pairs(pairs)
+    variant = os.environ.get("C2_VARIANT", "regression")
+    synthetic_pairs(pairs, classification=variant == "classification")
     run(
         pairs,
         directory,
         PatchFixture(),
         synthetic=True,
+        variant=variant,
         checkpoints=directory / "checkpoints",
     )
     publish(directory, "synthetic")
@@ -41,15 +43,18 @@ def heartbeat(stop):
         stop.wait(180)
 
 
-def verify_inputs(pairs: Path, digest: str) -> None:
+def verify_inputs(pairs: Path, digest: str) -> str:
     from ml.teachers import sha256_file
 
     staged = json.loads(pairs.with_name("config.json").read_text())
+    variant = staged.pop("variant", "regression")
     if (
-        staged != {"phase": "C2", "pairs_sha256": digest}
+        variant not in ("regression", "classification")
+        or staged != {"phase": "C2", "pairs_sha256": digest}
         or sha256_file(pairs) != staged["pairs_sha256"]
     ):
         raise ValueError("staged pair archive digest mismatch")
+    return variant
 
 
 def remote():
@@ -67,7 +72,7 @@ def remote():
     if hardware not in ("T4", "L4") or hardware not in torch.cuda.get_device_name(0):
         raise RuntimeError("C2 hardware mismatch")
     pairs = Path("/content/m6/pairs.tar")
-    verify_inputs(pairs, os.environ["C2_PAIRS_SHA"])
+    variant = verify_inputs(pairs, os.environ["C2_PAIRS_SHA"])
     canary(cache=Path("/content/mediapipe"))
     output = Path("/content/c2")
     output.mkdir()
@@ -82,7 +87,7 @@ def remote():
     )
     encoder = DINOv2IdentityFloor(bundle, manifest, "cuda").model
     print("[c2] verified DINOv2 and C2 inputs", flush=True)
-    run(pairs, output, encoder, synthetic=False, checkpoints=output / "checkpoints")
+    run(pairs, output, encoder, synthetic=False, variant=variant, checkpoints=output / "checkpoints")
     report = json.loads((output / "report.json").read_text())
     evidence = {
         "status": "HELD_FOR_LICENSE_REVIEW",

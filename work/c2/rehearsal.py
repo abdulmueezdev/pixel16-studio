@@ -21,7 +21,7 @@ class PatchFixture(torch.nn.Module):
         return SimpleNamespace(hidden_states=[tokens] * 13)
 
 
-def synthetic_pairs(path):
+def synthetic_pairs(path, *, classification=False):
     """Build disjoint training and validation groups in a temporary archive."""
     rows = []
     with tarfile.open(path, "x:") as archive:
@@ -40,6 +40,12 @@ def synthetic_pairs(path):
                 target = source.copy()
                 color = "#78803a" if theme == "medieval" else "#991839"
                 target.paste(color, (6 + i, 15, 27, 29))
+                if classification:
+                    from engine.color import brand
+
+                    colors = brand(PALETTES[theme])
+                    for index, box in enumerate(((0, 0, 32, 32), (10, 4, 22, 15), (6 + i, 15, 27, 29))):
+                        target.paste(tuple(map(int, colors[index])) + (255,), box)
                 files = {}
                 for label, frame in (("input", source), ("clean", target)):
                     buf = io.BytesIO()

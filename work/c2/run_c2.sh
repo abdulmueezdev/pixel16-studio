@@ -3,12 +3,14 @@ set -Eeuo pipefail
 cd "$(dirname "$0")/../.."
 PYTHON="$PWD/.venv/bin/python"
 export CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+export C2_VARIANT="${C2_VARIANT:-regression}"
+[[ $C2_VARIANT == regression || $C2_VARIANT == classification ]] || { echo "invalid C2 variant"; exit 2; }
 STAGE=$(mktemp -d)
 trap 'rm -rf -- "$STAGE"' EXIT
 
 pack_inputs() {
   digest=$(sha256sum "$STAGE/pairs.tar" | cut -d' ' -f1)
-  printf '{"phase":"C2","pairs_sha256":"%s"}\n' "$digest" >"$STAGE/config.json"
+  printf '{"phase":"C2","pairs_sha256":"%s","variant":"%s"}\n' "$digest" "$C2_VARIANT" >"$STAGE/config.json"
   tar -C "$STAGE" -cf "$STAGE/inputs.tar" config.json pairs.tar
 }
 
@@ -57,6 +59,9 @@ CUDA_VISIBLE_DEVICES="" LIBGL_ALWAYS_SOFTWARE=1 "$PYTHON" -m ml.pair_canary --ma
   cd "$STAGE/project"
   "$PYTHON" -m ml.preflight --config work/c1/c1_config.json
   "$PYTHON" -m ml.c2_pairs "$first" "$second" --output "$STAGE/pairs.tar"
+  if [[ $C2_VARIANT == classification ]]; then
+    OMP_NUM_THREADS=3 "$PYTHON" -m ml.c2_canary "$STAGE/pairs.tar"
+  fi
 )
 tar -xOf "$STAGE/pairs.tar" pairs.jsonl >"$OUT/lineage.jsonl"
 pack_inputs

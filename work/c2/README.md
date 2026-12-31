@@ -1,5 +1,13 @@
 # C2 themed avatar student
 
+## A28 verdict
+
+**C2 closed at v1.5. Ship v1.** The B64 real overfit canary reached 0.821411 at step 300, below 0.95. No R4 allocation or further recipe iterations. The live procedure below is historical.
+
+Regression remains the default. For the CPU classification rehearsal use `C2_VARIANT=classification bash work/c2/run_c2.sh --dry-run`. The runner records the variant in staged config. Classification predicts one of 32 theme colors per pixel and trains solely with visible cross-entropy. The output head, palette and unscaled skip path retain FP32 precision for exact ArgMax parity. The rehearsal uses palette-exact synthetic targets and cannot clear the real canary.
+
+The pre-allocation check `OMP_NUM_THREADS=3 python -m ml.c2_canary work/c2/artifacts/task27-b56-intake/pairs.tar` verifies the B58 digest, checks every visible target and fits the first four training pairs per theme. Columns are step, cross-entropy, train palette accuracy and projected SSIM against the reference. Failure exits nonzero before any Colab call.
+
 ## CPU identity preflight
 
 Install the CPU test dependencies in `ml/requirements-test.txt`. Run `python -m ml.pair_canary` to verify the CC0 portrait, cache the three pinned MediaPipe models under `work/mediapipe/` and exercise the real analyzer. The first run needs access to the pinned model URLs if the cache is empty. Run `python -m pytest -W error -m weights_required` on the host to check real inference and the dry-run launcher. Missing weights or an unavailable runtime fail these checks.
