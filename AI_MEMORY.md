@@ -23,7 +23,7 @@ Other paths are read-only. Use the isolated worktrees in A09. Codex runs only on
 
 ## 3. Module status board
 
-Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 also uses `CODE_AND_SMOKE_VERIFIED_READY_FOR_COLAB` for the local gate. Branch/SHA records the tested base until a subsequent sync can cite the resulting commit. Phase A is separate from M0.
+Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 uses `CODE_AND_SMOKE_VERIFIED_READY_FOR_COLAB` for the local gate and `CLOSED_AT_V1_5` for its terminal state. Branch/SHA records the tested base until a subsequent sync can cite the resulting commit. Phase A is separate from M0.
 
 | Module | Status | Owner | Branch / SHA | Gate proof |
 | --- | --- | --- | --- | --- |
@@ -33,8 +33,8 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 also uses `CODE
 | M3 · API | VERIFIED | Codex | feat/codex-backend / 061f363 | 76 tests, JPEG, loopback and p95 in B04 |
 | M4 · registration | BUILT_MOCK_VERIFIED | Antigravity | feat/antigravity-ui / 7498445 | tsc + eslint + vite build + 13 vitest + 4 playwright PASS |
 | M5 · live | VERIFIED_LIVE | Antigravity | feat/m5-live-reticle / 4c9a3fd | Reticle 21/21 verified:yes + gate PASS + 13 vitest + 4 playwright + 7 pytest |
-| M6 · distillation | HELD_AT_V1_5 | Codex | feat/m6-colab-smoke / 826b35e | B13 passed structure and parity. Avatar palette and coral border failed. STUDENT_PIN remains None. |
-| M7 · integration | IN_PROGRESS | shared | master / 694d802 | B14–B16 verified deterministic live paths and 125 tests. Student held. Follow up audit D1–D9 in Wave 2. |
+| M6 · distillation | CLOSED_AT_V1_5 | Codex | master / c9ba00c | Terminal per A28/A29 and B59–B64. Deterministic v1 ships. STUDENT_PIN=None. |
+| M7 · integration | IN_PROGRESS | shared | master / 694d802 | B14–B16 verified deterministic live paths and 125 tests. Live acceptance proof pending. |
 | v2 · Wave 1 | VERIFIED | Codex | feat/codex-backend / 27a7e81 | TASK-05 VERIFIED. Host TASK-06 next. |
 
 ## 4. Decisions and invariants · append only
@@ -72,6 +72,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 also uses `CODE
 - A26 · C2 recipe from B60. Use pixel L1 + 0.10 × summed histogram KL inside the unchanged palette ramp. The batch already produces one K-vector, so batchmean would divide by palette size. At epoch 20 raw KL 0.178945 exceeded pixel L1 0.108355. A tenfold reduction keeps weighted KL below 2% of replay totals (epochs 10/20/25/30 go from 0/11.89/5.51/5.55% to 0/1.33/0.58/0.58%). This does not establish causality. Compute v1 once before training. Rank C2 checkpoints lexicographically by (SSIM >= v1 SSIM AND palette_acc >= v1 palette_acc − 0.02, SSIM, palette_acc). The previous score selected epoch 30 over higher-SSIM epoch 10. Keep LR, batch, epochs and ramps unchanged. A25 governs promotion.
 - A27 · C2 recipe from B62 evidence. (a) Agreement anchor: add oklab-L1 (prediction, input) restricted to visible pixels where clean == input, weight 0.10. (b) Palette STE active from epoch 0 at flat low weight 0.05, replacing the delayed ramp — B59/B61 show off-lattice drift precedes epoch 15. A26 KL scale 0.10 and structure-first rank unchanged. LR/batch/epochs/patchgan unchanged. Promotion review additionally requires strict improvement over v1 on SSIM or palette; identity-parity is held as no-value. A25 gates unchanged. Both weights keep measured contributions below 15% of the corresponding Oklab term (anchor 6.72–13.75% on the batch enriched for exact matches, STE 8.85–11.84% on fixed first batches). Only five train pixels qualify. Empty masks contribute zero. Inputs already start 99.908% off-lattice at diagnostic epsilon 0.005.
 - A28 · B59/B61/B63 map the regression+STE frontier: 30 eval points, max palette 0.4911 (<0.6189), max SSIM 0.7933 (<v1 0.8182); collapse follows STE exposure under every schedule/weight. CTO rules the loss family the blocker. ONE final C2 attempt: per-pixel palette-index classification (cross-entropy vs clean's exact index), palette-exact output by construction, gated by a 0-CU overfit canary before allocation. A25 gates, A26 rank, strict-improvement review unchanged. Canary or single GPU run fails → student track closes at v1.5, v1 ships, no further recipe iterations.
+- A29 · CTO closes the C2 student track per A28: TASK-30 canary failed (82.14% < 95% at step 300); R4 never allocated, 0 CU. Combined evidence B59/B61/B63 (regression+STE frontier, 30 points) and B64 (classification falsifier) ends v2 promotion under this grant. M6 terminal state CLOSED_AT_V1_5. STUDENT_PIN=None and nafnet_student_v2=false for this release. Deterministic v1 ships under frozen contract v2.1.0. All C1/C2 artifacts retained as audited evidence, no publication approval. C3 disposition deferred to owner.
 
 ## 5. Handoff and request queue · append only
 - TASK-09 | Codex → Antigravity | A15 frozen at 9df5a09 + v2.1.0 contract changes. OpenAPI valid, five contract and route tests passed. Wave 3 removes the retired UI.
@@ -473,6 +474,11 @@ The native input is reduced source RGB and clean is the projected themed teacher
 | 300 | 0.494931 | 0.821411 | 0.531758 |
 
 **B64 · Verification** — `pytest -W error -q` 316 passed in 274.73 s, including ignored pixels, empty mask, off-palette rejection, first-index tie on all three themes and both rehearsals. Ruff, mypy core (14) and ML (37), OpenAPI and bash syntax passed. Default regression vs e0de345 after identical two-epoch synthetic training gave byte-identical state tensors and 12 RGB outputs (combined SHA-256 `748a43aaa1871e0a83533f6ab5794c6355f4b671f868cf2a35e7894bcbafd30d`). Initial classification export rounded a close decision differently on theme 2. Classification now retains FP32 intro/down/up alongside head and palette, with FP16 block convolution weights and exact RGB parity required. Both final `bash work/c2/run_c2.sh --dry-run` runs with software rendering passed synthetic inventory, theme-FiLM update, 27 replicate pads and 12/12 ORT comparisons on themes 1 and 2. Regression max error 3.28e-6, `C2_VARIANT=classification` max error 0 and off-lattice fraction 0. No real R4 export or visual clearance. A25, A26 ranking and strict-improvement review unchanged.
+
+- B65 | Codex → CTO | TASK-31 deterministic v1 release @ c9ba00c | Product tag `v1.0.0` | A29 closes M6 at CLOSED_AT_V1_5. M7 remains IN_PROGRESS pending live acceptance. [Release notes](docs/RELEASE_NOTES.md) include the B21 thermal caveat. No GPU, promotion, threshold change or C1/C2 publication. C3 deferred to owner.
+  - Serving inventory 2/2. Only YuNet (232,589 bytes) and IS-Net (178,648,008 bytes) in `models/`, both verified by pinned size and SHA-256. No student weights. STUDENT_PIN=None. Loopback GET /api/v1/health HTTP 200 returned `{"yunet":true,"cutout":true,"nafnet_student_v2":false}`. Live palettes matched fixtures. 3/3 synthetic POST conversions returned decodable PNGs and `v1_deterministic` (avatar 48x48, icon 16x16, scene 256x144). Servers stopped.
+  - `contracts/api_contract.json` byte-identical to freeze ef0f506 at v2.1.0, SHA-256 `2b172db3e6c6b3f85964bc6f9a41e1b06435754c2d52dd42cd4f501390d2e7b6`. `openapi-spec-validator` OK. CPU `pytest -W error -q` 316 passed in 217.73 s. Ruff passed for api, engine, ml, scripts, tests and work/c2. Mypy core 14 files and ML 37 files clean.
+  - `python -m ml.preflight --config ml/c1_config.json` and `work/c1/c1_config.json` returned identical PREFLIGHT_PASS results. 1,195 unique sources (1,012 train, 183 validation, 0 test), 795 eligible portraits, five blacklisted source IDs, IS-Net verified, recipe pins metadata-only, gpu_allocated=false.
 
 ## 6. Sync protocol
 
