@@ -107,7 +107,7 @@
         ]
       },
       "args": {
-        "path": "/home/alucard/projects/pixel16-studio-ui/web/tests/fixtures/live-portrait.png"
+        "path": "tests/fixtures/live-portrait.png"
       },
       "action": "upload",
       "source": {
