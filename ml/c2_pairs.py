@@ -13,6 +13,7 @@ from PIL import Image
 
 from ml.gen_pairs import PALETTES, _verify_source, pixel_hash
 from ml.remote_weights import validate_remote_manifest
+from ml.source_hygiene import blacklisted, blocked_seeds
 from ml.themes.clearance import screen
 from ml.train_student import PairTarDataset
 
@@ -47,8 +48,13 @@ def validate_row(row):
         raise ValueError("invalid C1 lineage, split or identity audit")
 
 
-def prepare(archives: list[Path], output: Path):
-    """Combine C1 tars without extracting arbitrary paths or changing held-out assignments."""
+def prepare(archives: list[Path], output: Path, *, census: dict | None = None):
+    """Return retained split counts and optionally populate the A23 exclusion census."""
+    config = json.loads(
+        (Path(__file__).resolve().parents[1] / "work/c1/c1_config.json").read_text()
+    )
+    blocked = blocked_seeds(config["source_blacklist"])
+    excluded = []
     counts: Counter = Counter()
     assignments: dict = {}
     records: dict[str, list[str]] = {theme: [] for theme in PALETTES}
@@ -66,6 +72,20 @@ def prepare(archives: list[Path], output: Path):
                     raise ValueError("missing pairs.jsonl")
                 for line in stream:
                     row = json.loads(line)
+                    # Match across themes before strict training validation or copying any grid.
+                    if not row.get("synthetic") and blacklisted(row, blocked):
+                        excluded.append(
+                            {
+                                "reason": "source_blacklist",
+                                "id": row["id"],
+                                "theme": row["theme_id"],
+                                "split": row["split"],
+                                "seed": row["seed"],
+                                "image_id": row.get("image_id"),
+                                "source_sha256": row["pixel_sha256"]["source"],
+                            }
+                        )
+                        continue
                     validate_row(row)
                     theme, split = row["theme_id"], row["split"]
                     if not re.fullmatch("[a-f0-9]{24}", row["id"]):
@@ -100,6 +120,12 @@ def prepare(archives: list[Path], output: Path):
                         member.size = len(blob)
                         dst.addfile(member, io.BytesIO(blob))
                     records[theme].append(json.dumps(row))
+        if census is not None:
+            census.update(
+                accepted=len(seen),
+                excluded={"source_blacklist": len(excluded)},
+                exclusions=excluded,
+            )
         if not all(counts[t, s] for t in PALETTES for s in ("train", "validation")):
             raise ValueError("both C1 themes need train and validation rows")
         if sum(counts[t, "validation"] for t in PALETTES) < 12:
@@ -126,7 +152,11 @@ if __name__ == "__main__":
     args = parser.parse_args()
     manifest = Path(__file__).with_name("manifests") / "dinov2_small.manifest.json"
     validate_remote_manifest(
-        json.loads(manifest.read_text()), "Apache-2.0",
-        expected_model="DINOv2-S/14", expected_training_data="LVD-142M",
+        json.loads(manifest.read_text()),
+        "Apache-2.0",
+        expected_model="DINOv2-S/14",
+        expected_training_data="LVD-142M",
     )
-    print(json.dumps(prepare(args.archives, args.output)))
+    report: dict = {}
+    report["split_counts"] = prepare(args.archives, args.output, census=report)
+    print(json.dumps(report))

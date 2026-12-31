@@ -769,7 +769,7 @@ def test_c1_projected_theme_and_source_blacklist(tmp_path, theme):
 
     cfg = json.loads(Path("work/c1/c1_config.json").read_text())
     assert cfg["target_mode"] == "projected_theme"
-    assert cfg["source_blacklist"] == [2037, 2038]
+    assert cfg["source_blacklist"] == [2037, 2038, 2294, 2312, 2457]
     image, control = _make_source_pair(tmp_path)
     sprite = Image.new("RGBA", (64, 64))
     draw = ImageDraw.Draw(sprite)

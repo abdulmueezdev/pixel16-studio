@@ -1,6 +1,6 @@
-"""A23 exclusions. B53 seed assignments alone are unstable across manifest edits."""
+"""A23 exclusions. Seed assignments alone are unstable across manifest edits."""
 
-# Verified against both B53 pairs.jsonl files and the original RGBA pixel hashes.
+# Verified against B53 and B56 pairs.jsonl files and the original RGBA pixel hashes.
 BLOCKED = {
     2037: (
         "f0c3abb348daf11a",
@@ -9,6 +9,18 @@ BLOCKED = {
     2038: (
         "70cda03d3facb77f",
         "256ec1860d7f5428ffcf4a824ca378d44d5b027dc800e5e6be549a474cdebb04",
+    ),
+    2294: (
+        "d0b3e5d06a57cd34",
+        "75857afee412894bfe28fe941ee686f3b5a5d5348d44bb5a7e5e37f4c6230e35",
+    ),
+    2312: (
+        "cf12aa9cf437f455",
+        "ced060f6e3db16de8d14fc214978ade630900ee9b1116f474673fea7b6800b23",
+    ),
+    2457: (
+        "aa809e1068a563a0",
+        "27a86fe0a3c39f28d26339c6f4b531847f523e362b65d2adacea9e1b747d824d",
     ),
 }
 
