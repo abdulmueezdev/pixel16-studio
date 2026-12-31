@@ -1,6 +1,8 @@
 # Pixel16 Studio v1.0.0
 
-Pixel16 Studio ships the deterministic v1 converter. The product tag is `v1.0.0`. The [OpenAPI contract](../contracts/api_contract.json) stays at **v2.1.0** and the local API uses `/api/v1`. M7 live acceptance remains pending.
+Pixel16 Studio ships the deterministic v1 converter. The product tag is `v1.0.0`. The [OpenAPI contract](../contracts/api_contract.json) stays at **v2.1.0** and the local API uses `/api/v1`.
+
+**M7 live acceptance PASSED.** Export invariants passed on 10/10 live conversions. Reticle verified 9/9 preset and theme combinations, and its gate passed. See [B66](../AI_MEMORY.md).
 
 ## Convert an image
 
@@ -55,3 +57,11 @@ Across 30 evaluations, the regression student peaked at 0.7933 SSIM and 0.4911 p
 ## Latency caveat
 
 In the [B21 comparison](../AI_MEMORY.md), both revisions reached 100°C and throttled on AC power. Avatar and scene p95 latency exceeded their targets on both builds. The comparison points to thermal limits and found no evidence that framing or grading changes caused the slowdown. Repeat measurements under stable cooling before using these timings for capacity planning.
+
+After cooldown, the [B66 re-measurement](../AI_MEMORY.md) repeated the B21 protocol with two warmups and 20 serial measurements per preset. All three p95 latency results cleared the original gates without any threshold changes.
+
+| Preset | Cooled p95 | Gate |
+| --- | ---: | ---: |
+| Avatar | 2030.13 ms | ≤2500 ms |
+| Icon | 6.89 ms | ≤60 ms |
+| Scene | 361.50 ms | ≤600 ms |

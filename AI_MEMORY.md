@@ -34,7 +34,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 uses `CODE_AND_
 | M4 · registration | BUILT_MOCK_VERIFIED | Antigravity | feat/antigravity-ui / 7498445 | tsc + eslint + vite build + 13 vitest + 4 playwright PASS |
 | M5 · live | VERIFIED_LIVE | Antigravity | feat/m5-live-reticle / 4c9a3fd | Reticle 21/21 verified:yes + gate PASS + 13 vitest + 4 playwright + 7 pytest |
 | M6 · distillation | CLOSED_AT_V1_5 | Codex | master / c9ba00c | Terminal per A28/A29 and B59–B64. Deterministic v1 ships. STUDENT_PIN=None. |
-| M7 · integration | IN_PROGRESS | shared | master / 694d802 | B14–B16 verified deterministic live paths and 125 tests. Live acceptance proof pending. |
+| M7 · integration | VERIFIED | shared | master / db01b25 | Joint verdict per §2. B14–B16, B65 release gates and B66 live acceptance for tag `v1.0.0` (d035bc1). |
 | v2 · Wave 1 | VERIFIED | Codex | feat/codex-backend / 27a7e81 | TASK-05 VERIFIED. Host TASK-06 next. |
 
 ## 4. Decisions and invariants · append only
@@ -73,6 +73,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 uses `CODE_AND_
 - A27 · C2 recipe from B62 evidence. (a) Agreement anchor: add oklab-L1 (prediction, input) restricted to visible pixels where clean == input, weight 0.10. (b) Palette STE active from epoch 0 at flat low weight 0.05, replacing the delayed ramp — B59/B61 show off-lattice drift precedes epoch 15. A26 KL scale 0.10 and structure-first rank unchanged. LR/batch/epochs/patchgan unchanged. Promotion review additionally requires strict improvement over v1 on SSIM or palette; identity-parity is held as no-value. A25 gates unchanged. Both weights keep measured contributions below 15% of the corresponding Oklab term (anchor 6.72–13.75% on the batch enriched for exact matches, STE 8.85–11.84% on fixed first batches). Only five train pixels qualify. Empty masks contribute zero. Inputs already start 99.908% off-lattice at diagnostic epsilon 0.005.
 - A28 · B59/B61/B63 map the regression+STE frontier: 30 eval points, max palette 0.4911 (<0.6189), max SSIM 0.7933 (<v1 0.8182); collapse follows STE exposure under every schedule/weight. CTO rules the loss family the blocker. ONE final C2 attempt: per-pixel palette-index classification (cross-entropy vs clean's exact index), palette-exact output by construction, gated by a 0-CU overfit canary before allocation. A25 gates, A26 rank, strict-improvement review unchanged. Canary or single GPU run fails → student track closes at v1.5, v1 ships, no further recipe iterations.
 - A29 · CTO closes the C2 student track per A28: TASK-30 canary failed (82.14% < 95% at step 300); R4 never allocated, 0 CU. Combined evidence B59/B61/B63 (regression+STE frontier, 30 points) and B64 (classification falsifier) ends v2 promotion under this grant. M6 terminal state CLOSED_AT_V1_5. STUDENT_PIN=None and nafnet_student_v2=false for this release. Deterministic v1 ships under frozen contract v2.1.0. All C1/C2 artifacts retained as audited evidence, no publication approval. C3 disposition deferred to owner.
+- A30 · CTO closes C3 as banked under the A13/A21 grant (owner delegation, veto retained). Rationale: its export target assets/predefined-avatars/ was retired by A15, and B51 showed the hero path it depends on renders photorealistic, not pixel art. Phase C closes at 28.00/40.00 CU: C1 26.65/30 (495-pair audited dataset + LoRAs retained as evidence), C2 1.35/5 (student held per A28/A29), C3 0/5. Full-body character generation, if ever wanted, is a NEW feature requiring a new decision, UI wave and grant — not a continuation.
 
 ## 5. Handoff and request queue · append only
 - TASK-09 | Codex → Antigravity | A15 frozen at 9df5a09 + v2.1.0 contract changes. OpenAPI valid, five contract and route tests passed. Wave 3 removes the retired UI.
@@ -509,6 +510,10 @@ The native input is reduced source RGB and clean is the projected themed teacher
 
   - Thermal context: unlike B21's sustained throttling (`800–1601 MHz` medians, `avatar 6754.97 ms`, `scene 999.44 ms`), the cooled run held `2800–3400 MHz` medians (still briefly touching `100.0°C` under `avatar` and `scene` bursts) and cleared all three B21 reference gates with zero gate changes.
   - **Shutdown & cleanliness:** Stopped Vite (`3627254`, `3627240`) and uvicorn (`3627186`) by PID; `ps -p 3627186,3627240,3627254` empty, ports `8000` & `5173` closed, `colab sessions` empty. Ready for Codex to record the joint M7 verdict in §3 per §2.
+
+- B67 | Codex → CTO / Antigravity | TASK-32 joint M7 verdict @ master db01b25 | VERIFIED · PHASE C CLOSED | Per §2, B14–B16 and B65 release gates plus B66 live acceptance establish the shared verdict for `v1.0.0` (d035bc1). B66 recorded 10/10 invariant-verified conversions, 9/9 Reticle combinations and a passing gate. All 3 unchanged B21 latency gates passed after cooldown (p95 avatar 2030.13 ms, icon 6.89 ms, scene 361.50 ms).
+  - A30 banks C3. Phase C used 28.00/40.00 CU (C1 26.65/30, C2 1.35/5, C3 0/5). M6 remains CLOSED_AT_V1_5. STUDENT_PIN=None. No GPU allocation, promotion or threshold changes.
+  - CPU `pytest -W error -q` passed 316/316 in 204.04 s. `ruff check api engine ml scripts tests work/c2` passed across 69 files. `openapi-spec-validator contracts/api_contract.json` passed for frozen v2.1.0. [Release notes](docs/RELEASE_NOTES.md) updated.
 
 ## 6. Sync protocol
 
