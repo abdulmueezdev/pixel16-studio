@@ -237,13 +237,16 @@ def _project_and_ssim(
     return projected, score
 
 
-def _palette_accuracy(prediction: torch.Tensor, target: torch.Tensor, alpha: torch.Tensor, palette: torch.Tensor):
+OFF_LATTICE_EPSILON = 0.005
+
+
+def _palette_metrics(prediction: torch.Tensor, target: torch.Tensor, alpha: torch.Tensor, palette: torch.Tensor):
     from ml.losses import rgb_to_oklab
 
     pred_lab = rgb_to_oklab(_as_rgb(prediction)).permute(0, 2, 3, 1)
     target_lab = rgb_to_oklab(_as_rgb(target)).permute(0, 2, 3, 1)
     palette_lab = rgb_to_oklab(palette.T[None, :, :, None]).squeeze(0).squeeze(-1).T
-    pred_id = (pred_lab.unsqueeze(-2) - palette_lab).square().sum(-1).argmin(-1)
+    distance_sq, pred_id = (pred_lab.unsqueeze(-2) - palette_lab).square().sum(-1).min(-1)
     target_id = (target_lab.unsqueeze(-2) - palette_lab).square().sum(-1).argmin(-1)
     visible = alpha[:, 0] > 0.5
     if not bool(visible.any()):
@@ -251,7 +254,12 @@ def _palette_accuracy(prediction: torch.Tensor, target: torch.Tensor, alpha: tor
     accuracy = float((pred_id[visible] == target_id[visible]).float().mean().item())
     if not math.isfinite(accuracy):
         raise ValueError("Non-finite palette accuracy")
-    return accuracy
+    off_lattice = (distance_sq[visible] > OFF_LATTICE_EPSILON**2).float().mean()
+    return accuracy, float(off_lattice.item())
+
+
+def _palette_accuracy(prediction: torch.Tensor, target: torch.Tensor, alpha: torch.Tensor, palette: torch.Tensor):
+    return _palette_metrics(prediction, target, alpha, palette)[0]
 
 
 @torch.inference_mode()
@@ -300,7 +308,9 @@ def evaluate(model, dataset: PairTarDataset, dino, device: torch.device, palette
                 clean_seams[pair_id] = border_delta(oklab(clean)[..., 0])
         dino_score = float(dino(metric_tensor, truth.float()).item())
         row_palette = _palette_tensor(device, row["theme_id"]) if themed_avatars else palette
-        palette_score = _palette_accuracy(metric_tensor, truth.float(), alpha, row_palette)
+        palette_score, off_lattice = _palette_metrics(metric_tensor, truth.float(), alpha, row_palette)
+        if themed_avatars:
+            values[row["preset"]]["off_lattice_fraction"].append(off_lattice)
         if not all(math.isfinite(score) for score in (dino_score, ssim_score, palette_score)):
             raise ValueError("Non-finite validation metric")
         values[row["preset"]]["dino"].append(dino_score)
@@ -454,13 +464,13 @@ def train(
                     target = torch.stack([row["clean"] for row in rows]).to(device)
                     preset_batch = [row["preset"] for row in rows]
                     theme_batch = [row["theme_id"] for row in rows]
-                    source_rgb, target_rgb = _as_rgb(source), _as_rgb(target)
                     sources, targets = zip(*[
-                        _augment(source_rgb[i], target_rgb[i], rng=rng, palette=palette)
+                        _augment(source[i], target[i], rng=rng, palette=palette)
                         for i in range(len(rows))
                     ])
-                    source_rgb = torch.stack(sources)
-                    target_rgb = torch.stack(targets)
+                    source_rgb = _as_rgb(torch.stack(sources))
+                    augmented_target = torch.stack(targets)
+                    target_rgb = _as_rgb(augmented_target)
                     with torch.no_grad():
                         # Match each batch's actual color distribution instead of forcing uniform 1/32 usage.
                         _, target_histogram = straight_through_palette(target_rgb.detach(), palette)
@@ -488,6 +498,8 @@ def train(
                         terms = distillation_loss(
                             prediction,
                             target_rgb,
+                            source=source_rgb if themed_avatars else None,
+                            alpha=augmented_target[:, 3:4],
                             dino=dino, epoch=epoch-1,
                             discriminator=discriminator,
                             palette=palette,
@@ -523,11 +535,15 @@ def train(
                     best_metrics = eval_metrics
                     best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
                     torch.save(payload, directory / "student-best.pt")
+                diagnostic = ""
+                if themed_avatars:
+                    fraction = eval_metrics["by_preset"]["avatar"]["off_lattice_fraction"]
+                    diagnostic = f"off_lattice_fraction={fraction:.6f} "
                 print(
                     f"[train] epoch={epoch}/{epochs} step={step} "
                     f"val_ssim={eval_metrics['ssim']:.4f} val_dino={eval_metrics['dino']:.5f} "
                     f"val_pal={eval_metrics['palette_accuracy']:.4f} "
-                    f"rank_pass={rank[0]} best_epoch={best_epoch}",
+                    f"{diagnostic}rank_pass={rank[0]} best_epoch={best_epoch}",
                     flush=True,
                 )
         if best_state is not None:

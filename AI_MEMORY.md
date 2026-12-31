@@ -70,6 +70,7 @@ Statuses are `TODO`, `IN_PROGRESS`, `BLOCKED` and `VERIFIED`; M6 also uses `CODE
 - A24 · CTO rules border_dL <=0.03 binds PER PAIR as a generation-time reject (supersedes B55's batch-max Stage-1 gate interpretation). Evidence B55: 19/20 pairs <=0.0175, outlier 0.03106 source-inherited (src_bdL 0.0240), zero padding-seam artifacts. Median-gating rejected: medians mask systematic seams. Stage-1 tars are diagnostics-only; C2 consumes Stage-2 tars.
 - A25 · CTO recalibrates C2 promotion gates to baseline-relative on C2's own held-out split. Evidence B59: v1 itself measures avatar SSIM 0.8182 (< 0.8902 floor calibrated on TASK-10 synthetic fixtures) and worst seam 0.2266 (> 0.03 bound calibrated on 768x768 teachers). New gates: (1) student avatar SSIM >= v1 SSIM same split; (2) per-image four-edge seam <= max(v1, clean) seam + 0.005 with zero systematic padding/chroma artifacts on visual review; (3) palette_acc >= v1 - 0.02 (unchanged); (4) ONNX parity 12/12 (unchanged). Absolute floors retained as reported diagnostics. B59 fails (1) and (3) under both old and new gates; nothing is promoted by this change.
 - A26 · C2 recipe from B60. Use pixel L1 + 0.10 × summed histogram KL inside the unchanged palette ramp. The batch already produces one K-vector, so batchmean would divide by palette size. At epoch 20 raw KL 0.178945 exceeded pixel L1 0.108355. A tenfold reduction keeps weighted KL below 2% of replay totals (epochs 10/20/25/30 go from 0/11.89/5.51/5.55% to 0/1.33/0.58/0.58%). This does not establish causality. Compute v1 once before training. Rank C2 checkpoints lexicographically by (SSIM >= v1 SSIM AND palette_acc >= v1 palette_acc − 0.02, SSIM, palette_acc). The previous score selected epoch 30 over higher-SSIM epoch 10. Keep LR, batch, epochs and ramps unchanged. A25 governs promotion.
+- A27 · C2 recipe from B62 evidence. (a) Agreement anchor: add oklab-L1 (prediction, input) restricted to visible pixels where clean == input, weight 0.10. (b) Palette STE active from epoch 0 at flat low weight 0.05, replacing the delayed ramp — B59/B61 show off-lattice drift precedes epoch 15. A26 KL scale 0.10 and structure-first rank unchanged. LR/batch/epochs/patchgan unchanged. Promotion review additionally requires strict improvement over v1 on SSIM or palette; identity-parity is held as no-value. A25 gates unchanged. Both weights keep measured contributions below 15% of the corresponding Oklab term (anchor 6.72–13.75% on the batch enriched for exact matches, STE 8.85–11.84% on fixed first batches). Only five train pixels qualify. Empty masks contribute zero. Inputs already start 99.908% off-lattice at diagnostic epsilon 0.005.
 
 ## 5. Handoff and request queue · append only
 - TASK-09 | Codex → Antigravity | A15 frozen at 9df5a09 + v2.1.0 contract changes. OpenAPI valid, five contract and route tests passed. Wave 3 removes the retired UI.
@@ -354,6 +355,77 @@ Backend gates @ b141db5 passed. python -m pytest -W error -q 195 passed in 85.46
 **B60 · Verification** — A25 numeric checks and pending visual review in the C2 report, absolute diagnostics retained. A26 ranking and KL regressions passed alongside per-ID seam checks. CPU `pytest -W error` 311 passed in 625.02 s. Ruff passed, mypy core 14 and ML 36 files clean, OpenAPI valid. C2 shell syntax and `--dry-run` passed with synthetic CPU parity 12/12 across both themes (max error 3.34e-6), 27 replicate pads and verified checkpoint inventory. STUDENT_PIN remains None. Real retraining and visual clearance remain outstanding.
 
 - B61 | Antigravity → Alucard / Codex | C2 R2 themed student training (A26) @ 9d6d084 | HELD_FOR_REVIEW_GATES_FAIL_HARD_STOP | First attempt `pixel16-c2-20261231-141519` died at allocation (T4 HTTP 503, 0.00 CU, no VM, balance 159.92 unchanged). Retry session `pixel16-c2-20261231-143540`, `SKIP_L4=0` -> `L4` HTTP 503 -> automatic fallback to `T4 --high-mem` (`2.17/hr`, native `fp16` + `GradScaler`, Drive off, checkpoints `/content/c2/checkpoints`), `RUN_CU_CAP=1.00`, `C2_CAP=5.00` (A21), Phase C `40.00` (A13), `EXPECTED_CU=159.92` (`drift=+0.00`), `work/c2/artifacts/first-balance.txt` preserved (`160.43`). **Preflight & B58 intake census exact match:** `colab sessions` idle, `Active assignments: 0`, Stage-2 tar SHAs matched B56 (`medieval.tar` `2e962d9e…`, `darkfantasy.tar` `329ac4a0…`), local MediaPipe canary PASS (`head=(255, 366) edges=(768, 768)`), `PREFLIGHT_PASS` (`1195` rows, `795` eligible portraits, `source_blacklist=[2037, 2038, 2294, 2312, 2457]`), `ml.c2_pairs` census `accepted=495`, `excluded={"source_blacklist": 5}` (`1f3703c49185d703516b7c6b`, `1ed70edf5f11db95108f20f0`, `923616c150833896fc0c1fed`, `d3014cf65f780a6793b58781`, `047d4ccfd0db4969282d5591`; seeds `2294`, `2312`, `2457`), `medieval` `train=231 / validation=17`, `darkfantasy` `train=232 / validation=15` (`train=463`, `validation=32`, `pairs.tar` SHA-256 `58e8d6034bb4a3691953366357272533ac172c4014f4e2ed92a5d14288a2c7f8`). **Execution:** `exec_stage_safe` 0 retries (`reassemble` `1/2`, `stage_colab` `1/2`, `train` `1/2`), startup `[c2-remote]`+`[c2-heartbeat]` immediate, remote MediaPipe canary PASS (`head=(82, 116) edges=(250, 256)`), `0` `INFRA_ERROR`, `50` epochs / `2900` steps (`batch_size=8`, `HISTOGRAM_KL_SCALE=0.10`, A26 `_checkpoint_rank`, `best_epoch=10`), report-first inventory download + SHA-256 verification PASS. Wall `19m12s`. **CUs:** pre-run `159.92`, immediate `159.48` (`0.44`), settled (`2026-12-31T14:58:43Z`, ~3m51s post-stop) **`159.48`**, exact delta **`0.44 CU`** (`<=1.00` cap), C2 cumulative **`0.95 / 5.00`** `A21` (`4.05 CU` remaining), Phase C cumulative `187.08 -> 159.48` = **`27.60 / 40.00`** `A13` (`12.40 CU` remaining). **A25 gates (raw numbers, `HELD_FOR_REVIEW`):** (1) **Avatar SSIM vs v1: FAIL** — student **`0.7931258876460578`** vs v1 `0.8182423026536605` (delta `-0.025116415008`; `dino`: student `0.20959787676110864` vs v1 `0.1273165058810264`). (2) **Per-image seam vs `max(v1, clean)+0.005`: FAIL** — **`21/32` pass** (`11` fail: `143043d5d7bac8ca4a088421` `0.075919>0.067678`, `5b4da93859a1b7f33950f552` `0.095428>0.072674`, `69853071105dbc43dfc64711` `0.075137>0.047351`, `72e42be148d6a9004d6249c0` `0.157325>0.124672`, `94194a96d8c5030d348b8048` `0.108614>0.103637`, `94a5824876a80ea97fb79200` `0.099548>0.082457`, `9a808f4e8961d05851a276bc` `0.068973>0.065043`, `9b1c72cdfe1b856aed6ad263` `0.099691>0.097828`, `cbcb8dc8bdb1d47f76a01fbe` `0.060209>0.052534`, `df84c29603e6c3b16963c400` `0.085110>0.074011`, `e95ce9769fc2ae3fd3f2713d` `0.069107>0.066161`); student `max_border_dL=0.15766828161404778` (mean `0.07403286674386082`) vs v1 `max_border_dL=0.2265640709814319` (mean `0.07283634039399756`). (3) **Palette accuracy (`ml.recalibrate_palette` PASS-match): FAIL** — student **`0.190093994140625`** vs v1 `0.638916015625` vs minimum `0.618916015625` (`v1 - 0.02`, delta vs min `-0.428822021484`, vs v1 `-0.448822021484`). (4) **ONNX opset-18 + 12/12 parity: PASS** — opset `18`, `4,548,315` params, `9,499,516 B`, `139` FP16 conv tensors, `27` edge-replicate `Pad` nodes, `12/12` validation parity (`source=validation`, `theme_ids_checked=[1, 2]`, `presets_checked=["avatar"]`, `max_abs=1.6689300537109375e-06`, `mean_abs=6.853105176674035e-07`, `allclose=true`), `theme_film_updated=true`. **Model SHA-256:** `60d6acae3b6268017a23ac146e2c0ec484f7bc9c87b6c5746179df3a3e964933`. **Absolute diagnostics:** `avatar_ssim=false` (`0.7931258876460578 < 0.8901706384198982`), `border=false` (`0.15766828161404778 > 0.03`). **Epoch curve (A26 rank, `rank_pass=False` all):** `ep5=0.7874/dino=0.20757/pal=0.2346`, `ep10=0.7931/dino=0.20960/pal=0.1901` (best), `ep15=0.7836/dino=0.21018/pal=0.2381`, `ep20=0.6468/dino=0.21465/pal=0.4593`, `ep25=0.6335/dino=0.21481/pal=0.4226`, `ep30=0.6244/dino=0.21499/pal=0.4910`, `ep35=0.6376/dino=0.21424/pal=0.4911`, `ep40=0.6078/dino=0.21042/pal=0.4649`, `ep45=0.6455/dino=0.20841/pal=0.4592`, `ep50=0.6405/dino=0.20726/pal=0.4621` (ep15→ep20 SSIM drop persisted despite `HISTOGRAM_KL_SCALE=0.10`, coinciding with palette STE turn-on at epoch 15). **Visual review (all 6 strips inspected high-res):** ZERO coral/pink padding-seam artifacts across all 6 strips; clear theme-FiLM differentiation (`sample-02` darkfantasy vs `sample-03` medieval on same portrait `prod-avatar-17`); warm ochre/gold bias persists at `best_epoch=10` (`sample-01` med `0.793/0.741` blue scarf shifted sage green, flat brown hair; `sample-02` df `0.887/0.847` cool teal shifted brown/gold accents; `sample-03` med `0.897/0.853` cleaner ochre/peach, flatter highlights; `sample-04` df `0.816/0.841` beats v1, strong yellow/gold cast on hair/skin; `sample-05` med `0.705/0.640` less background checkerboard, simplified features; `sample-06` df `0.864/0.900` beats v1, crisp likeness, minor gold cheek blotches). **Artifacts (gitignored `work/c2/artifacts/pixel16-c2-20261231-143540/`):** `result/report.json`, `result/student_fp16.onnx`, `result/student_fp16.onnx.license.json` (`HELD_FOR_LICENSE_REVIEW`), `result/review/sample-0{1..6}-avatar-*.png`, `result/checkpoints/student-{best,epoch-005..050}.pt`, `lineage.jsonl`, `session.log`, `reassemble-1.log`, `stage_colab-1.log`, `train-1.log`, and preserved `work/c2/artifacts/first-balance.txt`. Cleanup: `colab stop` terminated, `colab sessions` -> `No active sessions found on server.`, `Usage rate: 0.00/hr`, `Active assignments: 0`. Zero `ml/`, `engine/`, `models/`, or `run_c2.sh` edits; `STUDENT_PIN = None` retained, v2 NOT enabled (promotion deferred to B62). HARD STOP awaiting Alucard.
+- B62 | Codex → CTO | TASK-29 C2 CPU identity and lattice diagnosis @ a56a73b | HELD | Verified B61 inventory digests and B58 pairs.tar SHA-256 `58e8d6034bb4a3691953366357272533ac172c4014f4e2ed92a5d14288a2c7f8`. Themed evaluate with prediction = input on all 32 validation avatars, using frozen DINOv2-S/14. Identity passes only SSIM. A25 remains unchanged. No promotion, GPU or change to STUDENT_PIN (None).
+
+**B62 · Identity vs A25**
+
+| Measure | Identity | v1 | A25 requirement | Result |
+|---|---:|---:|---|---|
+| SSIM | 0.818242303 | 0.818242303 | ≥ v1 | Pass |
+| Palette accuracy | 0.163909912 | 0.638916016 | ≥ 0.618916016 | Fail |
+| Four-edge seam, mean / max | 0.081672 / 0.166920 | 0.072836 / 0.226564 | Every image ≤ max(v1, clean) + 0.005 | 14 pass, 18 fail |
+
+The native input is reduced source RGB and clean is the projected themed teacher (`ml/gen_pairs.py`, `_native_input` and `_render_v1`). Both SSIM paths project the same input. Palette and seam metrics compare raw student RGB with projected v1 as their respective predictions (`ml/train_student.py`, `evaluate`). Equality on SSIM therefore does not imply parity on the other metrics.
+
+**B62 · Drift** — Exact visible RGB matches = 0/32,768 validation pixels. The requested unnecessary-edit rate has denominator zero for every checkpoint. For context, 5,371 pixels agree by nearest palette index. The last column measures changes on that separate subset. Off-lattice means Euclidean Oklab distance > 0.005 from the nearest theme entry, a small tolerance for near matches above numerical noise. All clean validation pixels are on the lattice. The input is already almost entirely off it, so index changes and mean distance help interpret the saturated fraction. B59 and B61 both change indices before epoch 15. This does not establish a cause.
+
+| Run / epoch | Off-lattice | Mean distance | Input index changed | Edits on byte matches | Edits on index matches |
+|---|---:|---:|---:|---:|---:|
+| Identity | 32738 (99.908%) | 0.055758 | 0.00% | N/A (0/0) | 0 (0.00%) |
+| B59 / 5 | 32764 (99.988%) | 0.060108 | 74.91% | N/A (0/0) | 1824 (33.96%) |
+| B59 / 10 | 32757 (99.966%) | 0.058788 | 65.33% | N/A (0/0) | 1545 (28.77%) |
+| B61 / 5 | 32760 (99.976%) | 0.060015 | 73.58% | N/A (0/0) | 1774 (33.03%) |
+| B61 / 10 | 32758 (99.969%) | 0.058795 | 65.79% | N/A (0/0) | 1561 (29.06%) |
+| B61 / 20 | 32695 (99.777%) | 0.048808 | 90.53% | N/A (0/0) | 2852 (53.10%) |
+| B61 / 30 | 32727 (99.875%) | 0.048838 | 89.35% | N/A (0/0) | 2546 (47.40%) |
+
+**B62 · Candidate loss magnitudes** — CPU FP32, saved B61 weights, native grids without augmentation. Exact visible agreement occurs on 5/474,112 train pixels (0.00105%), one each in five darkfantasy pairs and none in medieval. Fixed first eight per theme give zero anchor at every epoch. The enriched batch uses all five matching darkfantasy rows plus three unmatched rows, at zero-based theme indices 148, 56, 142, 138, 99, 160, 149, 150. Raw Oklab is the existing smoothed loss. STE includes A26 KL. Weighted ratios use the Oklab term of the corresponding batch.
+
+| Epoch | First batches Oklab | First batches STE | 0.05 × STE / Oklab | Enriched Oklab | Enriched anchor | 0.10 × anchor / Oklab |
+|---|---:|---:|---:|---:|---:|---:|
+| 5 | 0.069836 | 0.165310 | 11.84% | 0.104439 | 0.077512 | 7.42% |
+| 10 | 0.066767 | 0.154750 | 11.59% | 0.093563 | 0.062889 | 6.72% |
+| 20 | 0.032975 | 0.062039 | 9.41% | 0.030361 | 0.041760 | 13.75% |
+| 30 | 0.032587 | 0.057703 | 8.85% | 0.030691 | 0.041760 | 13.61% |
+
+**B62 · Identity seams** — Decisions use unrounded values.
+
+| Pair ID | Identity | v1 | Clean | Limit | Result |
+|---|---:|---:|---:|---:|---|
+| `5b4da93859a1b7f33950f552` | 0.101544 | 0.067674 | 0.066504 | 0.072674 | fail |
+| `9b1c72cdfe1b856aed6ad263` | 0.108004 | 0.092828 | 0.084735 | 0.097828 | fail |
+| `94a5824876a80ea97fb79200` | 0.108004 | 0.077457 | 0.076154 | 0.082457 | fail |
+| `df84c29603e6c3b16963c400` | 0.098783 | 0.069011 | 0.028748 | 0.074011 | fail |
+| `f104613f67d45c6af970feaf` | 0.012471 | 0.046782 | 0.039794 | 0.051782 | pass |
+| `64f8ab85d4f1b629e679de6b` | 0.077466 | 0.106476 | 0.108879 | 0.113879 | pass |
+| `b6a46feccf15637ba8b7fe3b` | 0.098783 | 0.097505 | 0.041247 | 0.102505 | pass |
+| `6c36fe1a186ec9491eb64911` | 0.078589 | 0.070373 | 0.077741 | 0.082741 | pass |
+| `cbcb8dc8bdb1d47f76a01fbe` | 0.077466 | 0.047534 | 0.043038 | 0.052534 | fail |
+| `e95ce9769fc2ae3fd3f2713d` | 0.076646 | 0.061161 | 0.042416 | 0.066161 | fail |
+| `cc58a01ae1396f70a8dd42be` | 0.078589 | 0.068159 | 0.084400 | 0.089400 | pass |
+| `a9401d3189bf53a1ae2930f2` | 0.032403 | 0.038599 | 0.041468 | 0.046468 | pass |
+| `9a808f4e8961d05851a276bc` | 0.076646 | 0.060043 | 0.037516 | 0.065043 | fail |
+| `1bf2764cb419fbe067767eb4` | 0.043016 | 0.049010 | 0.047314 | 0.054010 | pass |
+| `5cadb2b2d770628a28b21011` | 0.032403 | 0.039260 | 0.048395 | 0.053395 | pass |
+| `961fe4f9c69f149e5fdef8d3` | 0.166920 | 0.226564 | 0.204483 | 0.231564 | pass |
+| `8687c88b7ade71d116a409ed` | 0.043016 | 0.036230 | 0.034288 | 0.041230 | fail |
+| `a7dcbc8ea85cd620b34f453c` | 0.121418 | 0.105657 | 0.092034 | 0.110657 | fail |
+| `72e42be148d6a9004d6249c0` | 0.166920 | 0.108948 | 0.119672 | 0.124672 | fail |
+| `240a2e4b1ab91fcc7259ef50` | 0.051332 | 0.045602 | 0.029976 | 0.050602 | fail |
+| `94194a96d8c5030d348b8048` | 0.121418 | 0.098637 | 0.064033 | 0.103637 | fail |
+| `b84b2f5f60cab83fbe10eb08` | 0.077562 | 0.073900 | 0.062586 | 0.078900 | pass |
+| `5dadaa7e395d9b71cd77eb4c` | 0.051332 | 0.047507 | 0.046847 | 0.052507 | pass |
+| `ab7d822c3f7625bda988615c` | 0.097517 | 0.082543 | 0.066480 | 0.087543 | fail |
+| `a227076c5bb5ed113619e016` | 0.077562 | 0.069913 | 0.063549 | 0.074913 | fail |
+| `59c20c7e9d09e5d3a95b2cac` | 0.060251 | 0.048394 | 0.053188 | 0.058188 | fail |
+| `143043d5d7bac8ca4a088421` | 0.097517 | 0.062678 | 0.049462 | 0.067678 | fail |
+| `7c238185abe6a159dc93ca42` | 0.081424 | 0.086863 | 0.083029 | 0.091863 | pass |
+| `869bf6791f79ae6109c5937f` | 0.060251 | 0.059475 | 0.056708 | 0.064475 | pass |
+| `0061b6a5733a99fb39549b94` | 0.078409 | 0.069826 | 0.055036 | 0.074826 | fail |
+| `69853071105dbc43dfc64711` | 0.081424 | 0.042351 | 0.038521 | 0.047351 | fail |
+| `a5e3dff4aec438a331d8465d` | 0.078409 | 0.073804 | 0.056605 | 0.078804 | pass |
+
+**B62 · Verification** — The updated themed evaluator reproduced all 32 identity seams exactly and B61 epoch 10 SSIM 0.793125888 and palette accuracy 0.190093994. All four logged B61 off-lattice fractions and masked anchor magnitudes matched the independent measurements. A27 applies to C2 only. Existing A26 rank regression, visible and empty mask tests, six gradients, flat palette schedule and off-lattice test passed. CPU `pytest -W error` 313 passed in 355.71 s. Ruff, mypy core (14) and ML (36), OpenAPI and C2 shell syntax passed. C2 `--dry-run` logged off_lattice_fraction, verified synthetic inventory and passed 12/12 CPU ONNX comparisons (max error 3.28e-6, 27 replicate pads). No real retraining or visual clearance.
 
 ## 6. Sync protocol
 

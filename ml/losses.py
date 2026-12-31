@@ -33,13 +33,16 @@ class DinoPatchDistance(nn.Module):
         ).mean()
 
 
-def weights(epoch):
-    palette = 0.0 if epoch < 15 else 0.15 + 0.15 * min(epoch - 15, 35) / 35
+def weights(epoch, *, themed_avatars=True):
+    palette = 0.05
+    if not themed_avatars:
+        palette = 0.0 if epoch < 15 else 0.15 + 0.15 * min(epoch - 15, 35) / 35
     return {
         "oklab": 1.0,
         "ssim": 0.20,
         "dino": 0.30,
         "palette": palette,
+        "anchor": 0.10 if themed_avatars else 0.0,
         "patchgan": 0.03 if epoch >= 10 else 0.0,
     }
 
@@ -240,15 +243,26 @@ def distillation_loss(
     target: torch.Tensor,
     *,
     epoch: int,
+    source: torch.Tensor | None = None,
+    alpha: torch.Tensor | None = None,
     dino: Callable[[torch.Tensor, torch.Tensor], torch.Tensor],
     discriminator: nn.Module,
     palette: torch.Tensor,
     target_histogram: torch.Tensor | None = None,
 ) -> dict[str, torch.Tensor]:
-    coefficients = weights(epoch)
+    coefficients = weights(epoch, themed_avatars=source is not None)
     x, y = rgb_to_oklab(prediction), rgb_to_oklab(target)
     zero = prediction.new_zeros(())
+    anchor = zero
+    if source is not None:
+        # Paired flips and nearest crops preserve exact byte equality. On this
+        # mask the target Lab tensor is also the source Lab tensor.
+        agreement = (source == target).all(dim=1, keepdim=True)
+        if alpha is not None:
+            agreement = agreement & (alpha > 0.5)
+        anchor = ((x - y).abs().mean(1, keepdim=True) * agreement).sum() / agreement.sum().clamp_min(1)
     terms = {
+        "anchor": anchor,
         "oklab": ((x - y).square() + 1e-6).sqrt().mean(),
         "ssim": lab_ssim_loss(x, y),
         "dino": dino(prediction, target),

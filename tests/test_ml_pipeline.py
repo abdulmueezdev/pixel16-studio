@@ -51,7 +51,8 @@ def test_frozen_patch_schedule():
     torch.testing.assert_close(a / 5, b / 9)
     torch.testing.assert_close(a / 5, c / 12)
     assert weights(9)["patchgan"] == 0 and weights(10)["patchgan"] == .03
-    assert [weights(i)["palette"] for i in (14, 15, 50, 51)] == [0, .15, .3, .3]
+    assert [weights(i, themed_avatars=False)["palette"] for i in (14, 15, 50, 51)] == [0, .15, .3, .3]
+    assert all(weights(i)["palette"] == .05 and weights(i)["anchor"] == .10 for i in range(51))
 
 
 def test_nafnet_small_parameters_and_preset_shapes():
@@ -118,7 +119,7 @@ def test_replicate_padding_prevents_pink_synthetic_portrait_border():
     assert float((last_row_redness - prior_row_redness).abs().max()) < 0.02
 
 
-def test_all_five_loss_terms_backpropagate_finite_gradients():
+def test_all_six_loss_terms_backpropagate_finite_gradients():
     torch.set_num_threads(1)
     prediction = torch.rand(2, 3, 24, 24, requires_grad=True)
     target = torch.rand(2, 3, 24, 24)
@@ -126,9 +127,9 @@ def test_all_five_loss_terms_backpropagate_finite_gradients():
     dino = DinoPatchDistance(TinyEncoder())
     discriminator = PatchDiscriminator(channels=8)
     terms = distillation_loss(prediction, target, epoch=50, dino=dino, discriminator=discriminator,
-                              palette=palette)
-    assert set(terms) == {"oklab", "dino", "patchgan", "ssim", "palette", "total"}
-    for name in ("oklab", "dino", "patchgan", "ssim", "palette"):
+                              palette=palette, source=target)
+    assert set(terms) == {"oklab", "dino", "patchgan", "ssim", "palette", "anchor", "total"}
+    for name in ("oklab", "dino", "patchgan", "ssim", "palette", "anchor"):
         prediction.grad = None
         terms[name].backward(retain_graph=True)
         assert prediction.grad is not None and torch.isfinite(prediction.grad).all(), name
@@ -844,3 +845,40 @@ def test_source_blacklist_survives_reordering_and_blocks_diagnostics(tmp_path):
     for row in rows:
         with pytest.raises(ValueError, match="source_blacklist"):
             _verify_source(row)
+
+
+def test_agreement_anchor_exact_visible_and_empty():
+    from ml.losses import oklab_l1
+
+    prediction = torch.rand(1, 3, 8, 8, requires_grad=True)
+    source = torch.zeros_like(prediction)
+    alpha = torch.ones_like(source[:, :1])
+    palette = torch.tensor([[0., 0., 0.], [1., 1., 1.]])
+
+    def anchor(target):
+        return distillation_loss(
+            prediction, target, source=source, alpha=alpha, epoch=0,
+            dino=nn.L1Loss(), discriminator=nn.Identity(), palette=palette,
+        )["anchor"]
+
+    torch.testing.assert_close(anchor(source), oklab_l1(prediction, source))
+    different = source.clone()
+    different[:, 0] += 1 / 255
+    assert anchor(different).item() == 0
+    different[:, :, 0] = 0
+    alpha[:, :, 0, 1:] = 0
+    torch.testing.assert_close(
+        anchor(different), oklab_l1(prediction[:, :, :1, :1], source[:, :, :1, :1])
+    )
+    anchor(different).backward()
+    assert prediction.grad[:, :, 1:].count_nonzero() == 0
+    assert prediction.grad[:, :, :, 1:].count_nonzero() == 0
+
+
+def test_off_lattice_counts_only_visible_pixels():
+    from ml.train_student import _palette_metrics
+
+    palette = torch.tensor([[0., 0., 0.], [1., 1., 1.]])
+    rgb = torch.tensor([0., 0.5, 0.5]).expand(1, 3, 1, 3)
+    alpha = torch.tensor([[[[1., 1., 0.]]]])
+    assert _palette_metrics(rgb, rgb, alpha, palette) == (1.0, 0.5)

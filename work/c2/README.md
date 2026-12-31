@@ -35,6 +35,7 @@ A separate review must confirm every item on real C2 evidence under A25. Report 
 - [ ] On every validation image, worst four-edge seam |dL| ≤ max(v1 seam, clean target seam) + 0.005 for that pair.
 - [ ] Visual review confirms zero systematic padding or chroma artifacts.
 - [ ] Palette accuracy ≥ fresh deterministic v1 baseline − 0.02 on C2's own validation split, using the matching theme palette.
+- [ ] A27 review requires strict improvement over same-split v1 on SSIM or palette accuracy. Hold identity parity as no added value. Off-lattice fraction (visible pixels farther than 0.005 Oklab from the theme table) is diagnostic only.
 - [ ] ONNX opset 18 passes the checker and CPU parity on 12 held-out samples covering both theme IDs. Confirm FP16 convolution weights, FP32 normalization and edge replication.
 - [ ] Verify the model digest, both banks and LoRAs, encoder manifest, per-source rights and restrictions. The generated license sidecar is pending review and grants no publication approval.
 - [ ] Verify the held candidate with the three-input serving loader. The existing request theme maps to the ONNX int64 FiLM input `theme_id` with neutral `none=0`, `medieval=1` and `darkfantasy=2`. The other inputs are `image` and `preset_id`.
